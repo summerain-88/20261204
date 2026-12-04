@@ -1,0 +1,9 @@
+# Keep the reference documents local; this project is being published as a public website.
+/最終系統規格書.pdf
+/網頁整理系統規劃書.pdf
+/系統開發需求定義書.docx
+
+# Local development artifacts
+node_modules/
+.DS_Store
+Thumbs.db

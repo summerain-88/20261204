@@ -1,0 +1,488 @@
+import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, normalizeUrlInput, parseBookmarkHtml, searchScore, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES } from './src/core.js';
+import { mockAuth, mockStore } from './src/mock-store.js';
+
+const $ = selector => document.querySelector(selector);
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', toastTimer: null };
+const DAY = 86400000;
+
+function toast(message, kind = 'success') {
+  const element = $('#toast');
+  element.textContent = message;
+  element.dataset.kind = kind;
+  element.classList.add('show');
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => element.classList.remove('show'), 3200);
+}
+
+function setBusy(button, busy, busyText = '處理中…') {
+  if (!button) return;
+  if (busy) {
+    button.dataset.originalText = button.textContent;
+    button.textContent = busyText;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+  } else {
+    button.textContent = button.dataset.originalText || button.textContent;
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
+
+function activeBookmarks() { return state.bookmarks.filter(item => !item.deletedAt); }
+function trashedBookmarks() { return state.bookmarks.filter(item => item.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt); }
+function favoriteBookmarks() { return activeBookmarks().filter(item => item.isFavorite).sort((a, b) => (a.favoriteOrder ?? 999) - (b.favoriteOrder ?? 999)); }
+function getBookmark(id) { return state.bookmarks.find(item => item.id === id); }
+function getFolder(id) { return state.folders.find(folder => folder.id === id); }
+function countInFolder(folderId) { return activeBookmarks().filter(item => item.folderId === folderId).length; }
+function refresh(snapshot) { state.user = snapshot.user; state.folders = snapshot.folders; state.bookmarks = snapshot.bookmarks; }
+async function reload() { refresh(await mockStore.load()); render(); }
+
+function topFolders() { return state.folders.filter(folder => !folder.parentId).sort((a, b) => a.sortOrder - b.sortOrder); }
+function childFolders(parentId) { return state.folders.filter(folder => folder.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder); }
+
+function renderFolderNav() {
+  const count = id => activeBookmarks().filter(item => item.folderId && folderDescendants(id, state.folders).has(item.folderId)).length;
+  const folderButton = (folder, nested = false) => `<button class="folder-nav-item ${nested ? 'nested' : ''} ${state.folderId === folder.id && state.view === 'all' ? 'active' : ''}" data-folder="${esc(folder.id)}"><span class="folder-glyph">${nested ? '↳' : '▱'}</span><span class="folder-name">${esc(folder.name)}</span><span class="folder-count">${count(folder.id)}</span></button>${childFolders(folder.id).map(child => folderButton(child, true)).join('')}`;
+  $('#folderNav').innerHTML = topFolders().map(folder => folderButton(folder)).join('') || '<p class="folder-nav-empty">新增資料夾開始整理</p>';
+  $('#allCount').textContent = activeBookmarks().length;
+  $('#trashCount').textContent = trashedBookmarks().length;
+}
+
+function titleForView() {
+  if (state.query) return ['搜尋結果', '以下是符合關鍵字的收藏。'];
+  if (state.view === 'home') return ['首頁', '常用收藏與最近整理的網頁都在這裡。'];
+  if (state.view === 'trash') return ['回收桶', `移除的網頁會保留 ${TRASH_DAYS} 天，你可以在期限內還原或永久刪除。`];
+  if (state.folderId && getFolder(state.folderId)) return [getFolder(state.folderId).name, `資料夾 · ${folderPath(state.folderId, state.folders)}`];
+  return ['所有網頁', '依資料夾、標籤或關鍵字，快速找回已收藏的內容。'];
+}
+
+function setPageHeader() {
+  const [title, description] = titleForView();
+  $('#breadcrumbCurrent').textContent = title;
+  if (state.query) {
+    $('#pageTitle').innerHTML = `搜尋結果，<em>都在這裡。</em>`;
+    $('#pageDescription').textContent = `搜尋「${state.query}」 · 標題與網址相符的結果會優先顯示。`;
+  } else if (state.view === 'home') {
+    $('#pageTitle').innerHTML = `好連結，<em>值得被好好收藏。</em>`;
+    $('#pageDescription').textContent = description;
+  } else {
+    $('#pageTitle').textContent = title;
+    $('#pageDescription').textContent = description;
+  }
+  $('#welcomeBanner').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query));
+  $('#toolbar').classList.toggle('hidden', state.view === 'trash');
+  document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.folderId && !state.query));
+  document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.folderId && !state.query));
+  $('#clearSearch').classList.toggle('hidden', !state.query);
+  renderFolderNav();
+}
+
+function bookmarkCard(item, options = {}) {
+  const host = normalizeUrlInput(item.url)?.hostname || item.url;
+  const folder = getFolder(item.folderId);
+  const letter = host.replace(/^www\./, '').charAt(0).toUpperCase();
+  const favoriteControls = options.favoriteControls ? `<span class="favorite-order"><button class="tiny-icon" data-action="favorite-up" data-id="${esc(item.id)}" aria-label="常用網頁上移" title="上移">↑</button><button class="tiny-icon" data-action="favorite-down" data-id="${esc(item.id)}" aria-label="常用網頁下移" title="下移">↓</button></span>` : '';
+  return `<article class="bookmark-card" data-open="${esc(item.id)}" tabindex="0" role="link" aria-label="開啟 ${esc(item.title)}">
+    <div class="bookmark-card-top"><span class="site-mark">${esc(letter || '網')}</span><div class="bookmark-site"><span class="bookmark-domain">${esc(host)}</span><span class="bookmark-folder">${esc(folder ? folderPath(folder.id, state.folders) : '未分類')}</span></div><div class="card-actions"><button class="icon-button ${item.isFavorite ? 'is-favorite' : ''}" data-action="favorite" data-id="${esc(item.id)}" aria-label="${item.isFavorite ? '移出常用' : '加入常用'}" title="${item.isFavorite ? '移出常用' : '加入常用'}">${item.isFavorite ? '★' : '☆'}</button><button class="icon-button" data-action="edit" data-id="${esc(item.id)}" aria-label="編輯收藏" title="編輯">✎</button><button class="icon-button danger-icon" data-action="trash" data-id="${esc(item.id)}" aria-label="移至回收桶" title="移至回收桶">×</button></div></div>
+    <h3>${esc(item.title)}</h3>${item.notes ? `<p class="bookmark-note">${esc(item.notes)}</p>` : ''}${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}
+    <div class="bookmark-card-footer">${favoriteControls}<span>${item.lastOpenedAt ? `最近開啟 ${esc(shortDate(item.lastOpenedAt))}` : `收藏於 ${esc(shortDate(item.createdAt))}`}</span><span class="open-count">已開啟 ${Number(item.openCount) || 0} 次　↗</span></div>
+  </article>`;
+}
+
+function emptyState(title, message, button = true) {
+  return `<div class="empty-state"><span class="empty-symbol">✳</span><h2>${esc(title)}</h2><p>${esc(message)}</p>${button ? '<button class="primary-button" data-action="add">＋ 新增網頁</button>' : ''}</div>`;
+}
+
+function resultsForQuery() {
+  return activeBookmarks().map(item => ({ item, score: searchScore(item, state.query, state.folders) })).filter(result => result.score > 0).sort((a, b) => b.score - a.score || b.item.updatedAt - a.item.updatedAt).map(result => result.item);
+}
+
+function renderHome() {
+  const favorites = favoriteBookmarks();
+  const recent = activeBookmarks().sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
+  const favoriteGrid = favorites.length ? `<div class="favorites-grid">${favorites.map(item => bookmarkCard(item, { favoriteControls: true })).join('')}</div>` : emptyState('常用清單還是空的', '在所有網頁將常用收藏加到首頁，最多可放 10 筆。', false);
+  const recentMarkup = recent.length ? `<div class="recent-list">${recent.map(item => {
+    const host = normalizeUrlInput(item.url)?.hostname || item.url;
+    return `<button class="recent-row" data-open="${esc(item.id)}"><span class="recent-mark">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="recent-time">${esc(shortDate(item.createdAt))}</span><span class="recent-arrow">↗</span></button>`;
+  }).join('')}</div>` : '<p class="quiet-empty">新增收藏後，最近收藏會顯示在這裡。</p>';
+  $('#contentArea').innerHTML = `<section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div><h2>常用收藏</h2><p>首頁快速開啟 · 最多 ${MAX_FAVORITES} 筆</p></div></div><span class="section-count">${favorites.length} / ${MAX_FAVORITES}</span></div>${favoriteGrid}</section><section class="recent-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp muted">↗</span><div><h2>最近收藏</h2><p>最近收進來的網頁</p></div></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>`;
+}
+
+function renderBookmarks() {
+  let items = state.query ? resultsForQuery() : activeBookmarks();
+  if (state.folderId) {
+    const ids = folderDescendants(state.folderId, state.folders);
+    items = items.filter(item => item.folderId && ids.has(item.folderId));
+  }
+  if (state.sortBy === 'title') items.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'));
+  else if (state.sortBy === 'opened') items.sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
+  else if (!state.query) items.sort((a, b) => b.createdAt - a.createdAt);
+  const selector = `<div class="collection-tools"><span class="result-count">${items.length} 個網頁</span><label class="sort-select">排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label></div>`;
+  const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有收藏' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
+  $('#contentArea').innerHTML = `${selector}${items.length ? `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>` : empty}`;
+  $('#sortSelect')?.addEventListener('change', event => { state.sortBy = event.target.value; render(); });
+}
+
+function renderTrash() {
+  const items = trashedBookmarks();
+  const list = items.length ? `<div class="trash-list">${items.map(item => {
+    const host = normalizeUrlInput(item.url)?.hostname || item.url;
+    const remaining = Math.max(0, Math.ceil((item.deleteExpiresAt - Date.now()) / DAY));
+    const folder = getFolder(item.folderId);
+    return `<article class="trash-row"><span class="site-mark small-mark">${esc(host.charAt(0).toUpperCase())}</span><div class="trash-copy"><strong>${esc(item.title)}</strong><span>${esc(host)}${folder ? `　·　${esc(folderPath(folder.id, state.folders))}` : ''}</span></div><div class="trash-dates"><span>刪除於 ${esc(formatDate(item.deletedAt))}</span><small>${remaining ? `預計 ${esc(formatDate(item.deleteExpiresAt))} 清除 · 剩 ${remaining} 天` : '已到清除期限'}</small></div><div class="trash-actions"><button class="small-button" data-action="restore" data-id="${esc(item.id)}">還原</button><button class="small-button destructive" data-action="permanent" data-id="${esc(item.id)}">永久刪除</button></div></article>`;
+  }).join('')}</div>` : emptyState('回收桶目前是空的', '移除的收藏會在這裡保留 30 天。', false);
+  $('#contentArea').innerHTML = `<div class="trash-notice"><span>ⓘ</span><p>收藏會在刪除 30 天後永久清除。你可以在到期前還原，或選擇立即永久刪除。</p></div>${list}`;
+}
+
+function render() {
+  if (!state.user) return;
+  setPageHeader();
+  if (state.query) renderBookmarks();
+  else if (state.view === 'home') renderHome();
+  else if (state.view === 'trash') renderTrash();
+  else renderBookmarks();
+}
+
+function switchView(view, folderId = null) {
+  state.view = view;
+  state.folderId = folderId;
+  state.query = '';
+  $('#searchInput').value = '';
+  if (view !== 'all' || folderId) state.sortBy = 'recent';
+  $('#sidebar').classList.remove('open');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  render();
+}
+
+function showModal(markup, wide = false) {
+  const modal = $('#modal');
+  modal.classList.toggle('wide', wide);
+  modal.innerHTML = markup;
+  $('#modalBackdrop').classList.remove('hidden');
+  document.body.classList.add('modal-open');
+  setTimeout(() => modal.querySelector('input,select,button')?.focus(), 20);
+}
+
+function closeModal() {
+  $('#modalBackdrop').classList.add('hidden');
+  $('#modal').innerHTML = '';
+  document.body.classList.remove('modal-open');
+}
+
+function modalHeader(kicker, title, subtitle = '') {
+  return `<div class="modal-header"><div><div class="modal-kicker">${esc(kicker)}</div><h2 id="modalTitle">${esc(title)}</h2>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div><button class="close-modal" data-action="close" aria-label="關閉視窗">×</button></div>`;
+}
+
+function folderSelect(selected = '', includeUnfiled = true, id = 'folderId') {
+  const folders = [...state.folders].sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant'));
+  return `<select id="${id}" name="${id}">${includeUnfiled ? `<option value="" ${selected ? '' : 'selected'}>未分類</option>` : ''}${folders.map(folder => `<option value="${esc(folder.id)}" ${selected === folder.id ? 'selected' : ''}>${'　'.repeat(Math.max(0, folderDepth(folder.id, state.folders) - 1))}${esc(folder.name)}</option>`).join('')}</select>`;
+}
+
+function openBookmarkForm(id = '') {
+  const item = id ? getBookmark(id) : null;
+  if (id && (!item || item.deletedAt)) return toast('找不到這筆收藏，請重新整理後再試。', 'error');
+  const editing = Boolean(item);
+  const form = `<form id="bookmarkForm" novalidate>
+    <div class="form-field"><label for="bookmarkUrl">網頁網址 <span class="required-mark">必填</span></label><input id="bookmarkUrl" name="url" type="text" maxlength="2048" placeholder="https://example.com" value="${esc(item?.url || '')}" required autocomplete="url"><small class="field-hint">貼上網址即可；未輸入協定時會自動補上 https://。僅接受 HTTP 或 HTTPS。</small><p class="field-error hidden" id="urlError"></p></div>
+    <div class="form-field"><label for="bookmarkTitle">標題</label><input id="bookmarkTitle" name="title" type="text" maxlength="200" placeholder="留白時使用網址網域作為標題" value="${esc(item?.title || '')}"><small class="field-hint">最多 200 個字元。</small></div>
+    <div class="form-row"><div class="form-field"><label for="folderId">資料夾</label>${folderSelect(item?.folderId || '')}</div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
+    <div class="form-field"><label for="bookmarkNotes">備註</label><textarea id="bookmarkNotes" name="notes" maxlength="5000" rows="4" placeholder="記下重點或之後想回來看的原因。">${esc(item?.notes || '')}</textarea><small class="field-hint">最多 5,000 個字元。</small></div>
+    <label class="favorite-check"><input id="bookmarkFavorite" type="checkbox" ${item?.isFavorite ? 'checked' : ''}><span class="checkmark">★</span><span><strong>加入常用清單</strong><small>顯示在首頁，最多 10 筆。</small></span></label>
+    <div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="saveBookmark">${editing ? '儲存變更' : '收進我的網頁'}</button></div>
+  </form>`;
+  showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', editing ? '編輯收藏' : '新增網頁', editing ? '更新網址、名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。')}${form}`);
+  $('#bookmarkUrl').addEventListener('input', () => { $('#urlError').classList.add('hidden'); $('#bookmarkUrl').setAttribute('aria-invalid', 'false'); });
+  $('#bookmarkForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = $('#saveBookmark');
+    const urlInput = $('#bookmarkUrl');
+    const parsed = normalizeUrlInput(urlInput.value);
+    if (!parsed) {
+      $('#urlError').textContent = '請輸入有效的 HTTP 或 HTTPS 網址。';
+      $('#urlError').classList.remove('hidden');
+      urlInput.setAttribute('aria-invalid', 'true');
+      urlInput.focus();
+      return;
+    }
+    const title = $('#bookmarkTitle').value.trim() || parsed.hostname;
+    const tags = [...new Set($('#bookmarkTags').value.split(/[,，、]/).map(tag => tag.trim()).filter(Boolean))];
+    if (title.length > 200) return toast('標題不可超過 200 個字元。', 'error');
+    if (tags.length > 20 || tags.some(tag => tag.length > 50)) return toast('標籤最多 20 個，每個標籤不可超過 50 個字元。', 'error');
+    const notes = $('#bookmarkNotes').value;
+    if (notes.length > 5000) return toast('備註不可超過 5,000 個字元。', 'error');
+    const duplicate = state.bookmarks.find(candidate => candidate.id !== item?.id && candidate.normalizedUrl === parsed.normalizedUrl);
+    if (duplicate) {
+      const location = duplicate.deletedAt ? '回收桶' : '現有收藏';
+      $('#urlError').textContent = `此網址已存在於${location}：「${duplicate.title}」。`;
+      $('#urlError').classList.remove('hidden');
+      urlInput.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    const isFavorite = $('#bookmarkFavorite').checked;
+    if (isFavorite && !item?.isFavorite && favoriteBookmarks().length >= MAX_FAVORITES) return toast('常用清單最多 10 筆，請先移出一筆。', 'error');
+    const data = { url: parsed.url, normalizedUrl: parsed.normalizedUrl, title, folderId: $('#folderId').value || null, tags, notes, isFavorite, favoriteOrder: isFavorite ? (item?.favoriteOrder ?? favoriteBookmarks().length) : null, source: item?.source || 'manual' };
+    setBusy(submit, true, '儲存中…');
+    try {
+      if (editing) await mockStore.updateBookmark(item.id, data); else await mockStore.addBookmark(data);
+      await reload();
+      closeModal();
+      toast(editing ? '收藏已更新。' : '已成功新增收藏。');
+    } catch (error) {
+      setBusy(submit, false);
+      toast(error.message || '儲存失敗，表單內容仍保留，請重試。', 'error');
+    }
+  });
+}
+
+function openFolderManager() {
+  const rows = [...state.folders].sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant'));
+  const parentOptions = `<option value="">最上層資料夾</option>${topFolders().map(folder => `<option value="${esc(folder.id)}">新增在「${esc(folder.name)}」之下</option>`).join('')}`;
+  const rowMarkup = rows.map(folder => {
+    const siblings = state.folders.filter(candidate => candidate.parentId === folder.parentId).sort((a, b) => a.sortOrder - b.sortOrder);
+    const index = siblings.findIndex(candidate => candidate.id === folder.id);
+    return `<form class="folder-manager-row" data-folder-form="${esc(folder.id)}"><span class="folder-manager-path">${folder.parentId ? '↳ ' : '▱ '}${esc(folder.name)}<small>${esc(folderPath(folder.id, state.folders))} · ${countInFolder(folder.id)} 筆直接收藏</small></span><input name="name" aria-label="重新命名 ${esc(folder.name)}" maxlength="100" value="${esc(folder.name)}"><div class="folder-row-actions"><button class="tiny-icon" type="button" data-action="folder-up" data-id="${esc(folder.id)}" aria-label="上移" ${index === 0 ? 'disabled' : ''}>↑</button><button class="tiny-icon" type="button" data-action="folder-down" data-id="${esc(folder.id)}" aria-label="下移" ${index === siblings.length - 1 ? 'disabled' : ''}>↓</button><button class="small-button" type="submit">儲存</button><button class="tiny-icon danger-icon" type="button" data-action="folder-delete" data-id="${esc(folder.id)}" aria-label="刪除 ${esc(folder.name)}">×</button></div></form>`;
+  }).join('');
+  showModal(`${modalHeader('ORGANIZE', '管理資料夾', '最多兩層。刪除有內容的資料夾前，先選擇收藏與子資料夾的移轉位置。')}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div><div class="form-field"><label for="newFolderParent">建立位置</label><select id="newFolderParent" name="parentId">${parentOptions}</select></div><button type="submit" class="primary-button">＋ 建立資料夾</button></form><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty">尚未建立資料夾。</p>'}</div>` , true);
+  $('#newFolderForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const name = $('#newFolderName').value.trim();
+    const parentId = $('#newFolderParent').value || null;
+    if (!name) return toast('請輸入資料夾名稱。', 'error');
+    try { await mockStore.saveFolder({ name, parentId }); await reload(); openFolderManager(); toast('資料夾已建立。'); }
+    catch (error) { toast(error.message, 'error'); }
+  });
+  $('#modal').querySelectorAll('[data-folder-form]').forEach(form => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    try { await mockStore.saveFolder({ id: form.dataset.folderForm, name: form.elements.name.value, parentId: getFolder(form.dataset.folderForm)?.parentId }); await reload(); openFolderManager(); toast('資料夾名稱已更新。'); }
+    catch (error) { toast(error.message, 'error'); }
+  }));
+}
+
+function openFolderDelete(id) {
+  const folder = getFolder(id);
+  if (!folder) return;
+  const descendants = folderDescendants(id, state.folders);
+  const contents = state.bookmarks.filter(item => item.folderId && descendants.has(item.folderId));
+  const children = childFolders(id);
+  const possibleDestinations = state.folders.filter(candidate => {
+    if (descendants.has(candidate.id)) return false;
+    const targetDepth = folderDepth(candidate.id, state.folders);
+    return !children.length || targetDepth < 2;
+  });
+  showModal(`${modalHeader('MOVE CONTENTS', `刪除「${folder.name}」？`, '先選擇移轉位置，資料夾與收藏才會一起移動。')}<div class="transfer-summary"><strong>${contents.length} 筆收藏 · ${children.length} 個子資料夾</strong><span>不會靜默刪除其中的內容。</span></div><form id="deleteFolderForm"><div class="form-field"><label for="folderDestination">移轉到</label><select id="folderDestination"><option value="">未分類（根目錄）</option>${possibleDestinations.map(candidate => `<option value="${esc(candidate.id)}">${esc(folderPath(candidate.id, state.folders))}</option>`).join('')}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="folder-manager">取消</button><button type="submit" class="primary-button destructive-button">移轉並刪除資料夾</button></div></form>`);
+  $('#deleteFolderForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    try { await mockStore.deleteFolder(id, $('#folderDestination').value || null); await reload(); closeModal(); toast('內容已移轉，資料夾已刪除。'); }
+    catch (error) { toast(error.message, 'error'); }
+  });
+}
+
+function confirmPermanentDelete(item) {
+  showModal(`${modalHeader('PERMANENT DELETE', '立即永久刪除？', '這項操作無法復原。')}<p class="confirm-copy">「${esc(item.title)}」及其整理資訊將從模擬資料中永久移除。</p><div class="modal-actions"><button class="secondary-button" data-action="close">保留在回收桶</button><button class="primary-button destructive-button" data-action="confirm-permanent" data-id="${esc(item.id)}">永久刪除</button></div>`);
+}
+
+function openImport() {
+  showModal(`${modalHeader('BOOKMARK IMPORT', '匯入瀏覽器書籤', '檔案只會在此瀏覽器解析，不會上傳。確認後才寫入模擬收藏。')}<label class="import-dropzone" for="bookmarkFile"><span class="upload-icon">↥</span><strong>選擇書籤 HTML 檔案</strong><small>支援 Chrome、Edge、Firefox 匯出的 .html 檔</small><input id="bookmarkFile" type="file" accept=".html,.htm,text/html"></label><div id="importPreview" class="import-preview"><p class="quiet-empty">選擇檔案後會顯示解析數量、來源資料夾路徑與重複項目。</p></div><div id="importProgress" class="import-progress hidden"><div class="progress-label"><span id="progressText">準備匯入…</span><span id="progressPercent">0%</span></div><progress id="progressBar" max="100" value="0"></progress></div><div class="form-field import-target"><label for="importUnfiled">未分類的收藏放入</label>${folderSelect('', true, 'importUnfiled')}</div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmImport" disabled>確認匯入</button></div>`, true);
+  let parsed = null;
+  let candidates = [];
+  $('#bookmarkFile').addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { $('#importPreview').innerHTML = '<p class="field-error">檔案超過 20 MB，請選擇較小的書籤檔案。</p>'; $('#confirmImport').disabled = true; return; }
+    try {
+      const result = parseBookmarkHtml(await file.text());
+      parsed = result;
+      const known = new Set(state.bookmarks.map(item => item.normalizedUrl));
+      const seen = new Set();
+      let duplicates = 0;
+      candidates = result.records.map(record => {
+        const duplicate = known.has(record.normalizedUrl) || seen.has(record.normalizedUrl);
+        if (duplicate) duplicates += 1;
+        seen.add(record.normalizedUrl);
+        const { folderNames, deepTag } = splitImportedPath(record.path);
+        return { ...record, folderNames, deepTag, duplicate };
+      });
+      const uniqueFolders = [...new Set(candidates.filter(item => !item.duplicate && item.folderNames.length).map(item => item.folderNames.join(' / ')))];
+      const visible = candidates.slice(0, 8);
+      const rows = visible.map(record => `<div class="import-preview-row"><strong>${esc(record.title)}</strong><span>${esc(record.path.join(' / ') || '未分類')}</span><small>${record.duplicate ? '重複 · 略過' : record.deepTag ? `新增 · 標籤：${esc(record.deepTag)}` : '新增'}</small></div>`).join('');
+      $('#importPreview').innerHTML = `<div class="import-summary"><div><strong>${result.records.length}</strong><span>有效網址</span></div><div><strong>${duplicates}</strong><span>重複略過</span></div><div><strong>${result.invalid}</strong><span>無效網址</span></div></div><p class="import-file-name">${esc(file.name)} · ${uniqueFolders.length} 個待建立資料夾路徑</p>${rows ? `<div class="import-preview-list"><div class="preview-heading">解析預覽 · 最多顯示 8 筆</div>${rows}</div>` : '<p class="quiet-empty">檔案中沒有可匯入的 HTTP 或 HTTPS 書籤。</p>'}${result.records.length > 8 ? `<p class="field-hint">另有 ${result.records.length - 8} 筆已解析書籤。</p>` : ''}`;
+      $('#confirmImport').disabled = !candidates.some(record => !record.duplicate);
+      $('#confirmImport').textContent = `確認匯入 ${candidates.filter(record => !record.duplicate).length} 筆`;
+      $('#confirmImport').dataset.invalid = String(result.invalid);
+      $('#confirmImport').dataset.duplicates = String(duplicates);
+    } catch {
+      $('#importPreview').innerHTML = '<p class="field-error">無法解析此檔案。請確認它是瀏覽器匯出的書籤 HTML。</p>';
+      $('#confirmImport').disabled = true;
+    }
+  });
+  $('#confirmImport').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    if (button.dataset.finished === 'true') { closeModal(); switchView('all'); return; }
+    if (!parsed) return;
+    const unfiledFolderId = $('#importUnfiled').value || null;
+    const records = candidates.filter(record => !record.duplicate).map(record => ({ ...record, folderId: null, unfiledFolderId }));
+    const summary = { added: 0, skipped: Number(button.dataset.duplicates || 0), failed: Number(button.dataset.invalid || 0) };
+    if (!records.length) return toast('沒有新的書籤可以匯入。', 'error');
+    button.disabled = true;
+    $('#importProgress').classList.remove('hidden');
+    const progress = $('#progressBar');
+    const batches = [];
+    for (let index = 0; index < records.length; index += 400) batches.push(records.slice(index, index + 400));
+    let completed = 0;
+    try {
+      for (const batch of batches) {
+        $('#progressText').textContent = `正在匯入 ${Math.min(completed + batch.length, records.length)} / ${records.length} 筆…`;
+        const result = await mockStore.importBatch(batch);
+        summary.added += result.added;
+        summary.skipped += result.skipped;
+        summary.failed += result.failed;
+        completed += batch.length;
+        progress.value = Math.round(completed / records.length * 100);
+        $('#progressPercent').textContent = `${progress.value}%`;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      await reload();
+      $('#progressText').textContent = '匯入完成';
+      $('#confirmImport').textContent = '完成';
+      $('#confirmImport').disabled = false;
+      $('#confirmImport').dataset.finished = 'true';
+      toast(`匯入完成：新增 ${summary.added}、略過 ${summary.skipped}、失敗 ${summary.failed} 筆。`, summary.failed ? 'error' : 'success');
+    } catch (error) {
+      button.disabled = false;
+      toast(`${error.message || '匯入失敗'} 已完成 ${summary.added} 筆，請確認後重試。`, 'error');
+    }
+  });
+}
+
+async function openBookmark(id) {
+  const item = getBookmark(id);
+  if (!item || item.deletedAt) return;
+  window.open(item.url, '_blank', 'noopener,noreferrer');
+  try {
+    await mockStore.openBookmark(id);
+    await reload();
+  } catch (error) {
+    toast(error.message || '開啟記錄失敗，請重試。', 'error');
+  }
+}
+
+async function moveToTrash(id) {
+  const item = getBookmark(id);
+  if (!item || !window.confirm(`將「${item.title}」移至回收桶？可在 30 天內還原。`)) return;
+  try { await mockStore.moveToTrash(id); await reload(); toast('收藏已移至回收桶。'); }
+  catch (error) { toast(error.message || '移至回收桶失敗。', 'error'); }
+}
+
+async function restoreBookmark(id) {
+  const item = getBookmark(id);
+  if (!item) return;
+  let target = item.folderId;
+  if (target && !getFolder(target)) {
+    const chooseRoot = window.confirm(`原資料夾已不存在。要將「${item.title}」還原至未分類嗎？`);
+    if (!chooseRoot) return;
+    target = null;
+  }
+  try { await mockStore.restoreBookmark(id, target); await reload(); toast(target ? '收藏已還原至原資料夾。' : '收藏已還原至未分類。'); }
+  catch (error) { toast(error.message || '還原失敗，請重試。', 'error'); }
+}
+
+async function toggleFavorite(id) {
+  try { await mockStore.toggleFavorite(id); await reload(); toast(getBookmark(id)?.isFavorite ? '已加入首頁常用清單。' : '已從常用清單移除。'); }
+  catch (error) { toast(error.message, 'error'); }
+}
+
+async function reorderFavorite(id, direction) {
+  const items = favoriteBookmarks();
+  const index = items.findIndex(item => item.id === id);
+  const target = items[index + direction];
+  if (!target) return;
+  [items[index], items[index + direction]] = [items[index + direction], items[index]];
+  try { await mockStore.reorderFavorites(items.map(item => item.id)); await reload(); }
+  catch (error) { toast(error.message, 'error'); }
+}
+
+async function performAction(action, id, button) {
+  switch (action) {
+    case 'home': switchView('home'); break;
+    case 'add': openBookmarkForm(); break;
+    case 'import': openImport(); break;
+    case 'manage-folders': openFolderManager(); break;
+    case 'folder-manager': openFolderManager(); break;
+    case 'close': closeModal(); break;
+    case 'edit': openBookmarkForm(id); break;
+    case 'favorite': await toggleFavorite(id); break;
+    case 'favorite-up': await reorderFavorite(id, -1); break;
+    case 'favorite-down': await reorderFavorite(id, 1); break;
+    case 'trash': await moveToTrash(id); break;
+    case 'restore': await restoreBookmark(id); break;
+    case 'permanent': { const item = getBookmark(id); if (item) confirmPermanentDelete(item); break; }
+    case 'confirm-permanent': {
+      setBusy(button, true, '刪除中…');
+      try { await mockStore.permanentlyDelete(id); await reload(); closeModal(); toast('收藏已永久刪除。'); }
+      catch (error) { setBusy(button, false); toast(error.message || '永久刪除失敗。', 'error'); }
+      break;
+    }
+    case 'folder-up': case 'folder-down':
+      try { await mockStore.reorderFolder(id, action === 'folder-up' ? -1 : 1); await reload(); openFolderManager(); }
+      catch (error) { toast(error.message, 'error'); }
+      break;
+    case 'folder-delete': openFolderDelete(id); break;
+    case 'sign-out':
+      if (!window.confirm('登出模擬帳號？目前畫面會清空，下次登入會從本機模擬資料讀取。')) break;
+      await mockAuth.signOut();
+      state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; state.folderId = null; state.view = 'home';
+      $('#workspace').classList.add('hidden'); $('#mobileBottomNav').classList.add('hidden'); $('#authScreen').classList.remove('hidden'); $('#searchInput').value = '';
+      break;
+    case 'clear-search': state.query = ''; $('#searchInput').value = ''; render(); $('#searchInput').focus(); break;
+    default: break;
+  }
+}
+
+$('#mockSignIn').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  setBusy(button, true, '正在載入示範資料…');
+  try {
+    const snapshot = await mockAuth.signIn();
+    refresh(snapshot);
+    $('#profileName').textContent = snapshot.user.displayName;
+    $('#profileAvatar').textContent = snapshot.user.avatar;
+    $('#authScreen').classList.add('hidden');
+    $('#workspace').classList.remove('hidden');
+    $('#mobileBottomNav').classList.remove('hidden');
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  } catch (error) {
+    setBusy(button, false);
+    toast(error.message || '無法載入示範資料。', 'error');
+  }
+});
+
+document.addEventListener('click', event => {
+  const viewButton = event.target.closest('[data-view]');
+  if (viewButton) { switchView(viewButton.dataset.view); return; }
+  const folderButton = event.target.closest('[data-folder]');
+  if (folderButton) { switchView('all', folderButton.dataset.folder); return; }
+  const actionButton = event.target.closest('[data-action]');
+  if (actionButton) { void performAction(actionButton.dataset.action, actionButton.dataset.id, actionButton); return; }
+  const openTarget = event.target.closest('[data-open]');
+  if (openTarget && !event.target.closest('button')) void openBookmark(openTarget.dataset.open);
+});
+
+document.addEventListener('keydown', event => {
+  const card = event.target.closest?.('[data-open]');
+  if (card && (event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) { event.preventDefault(); void openBookmark(card.dataset.open); }
+  if (event.key === 'Escape' && !$('#modalBackdrop').classList.contains('hidden')) closeModal();
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !$('#workspace').classList.contains('hidden')) { event.preventDefault(); $('#searchInput').focus(); }
+});
+
+$('#searchInput').addEventListener('input', event => {
+  state.query = event.target.value.trim();
+  if (state.query && state.view === 'trash') state.view = 'all';
+  render();
+});
+$('#clearSearch').addEventListener('click', () => performAction('clear-search'));
+$('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+$('#modalBackdrop').addEventListener('click', event => { if (event.target === $('#modalBackdrop')) closeModal(); });
+window.addEventListener('offline', () => $('#offlineBanner').classList.remove('hidden'));
+window.addEventListener('online', () => $('#offlineBanner').classList.add('hidden'));
+if (!navigator.onLine) $('#offlineBanner').classList.remove('hidden');
