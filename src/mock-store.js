@@ -182,6 +182,12 @@ export const mockStore = {
     folder.updatedAt = other.updatedAt = Date.now();
     persist();
   },
+  async reorderFolders(orderedIds) {
+    const folders = orderedIds.map(id => data.folders.find(folder => folder.id === id));
+    if (!folders.length || folders.some(folder => !folder) || folders.some(folder => folder.parentId !== folders[0].parentId)) throw new Error('只能在相同層級內調整資料夾順序。');
+    folders.forEach((folder, index) => { folder.sortOrder = index; folder.updatedAt = Date.now(); });
+    persist();
+  },
   async deleteFolder(id, destinationId) {
     const folder = data.folders.find(item => item.id === id);
     if (!folder) throw new Error('找不到這個資料夾。');

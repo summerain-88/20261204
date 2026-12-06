@@ -29,15 +29,11 @@
       <a class="brand" href="#" data-action="home" aria-label="拾頁首頁"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-word">拾頁<span>.</span></span></a>
       <div class="sidebar-caption">你的網頁收藏空間</div>
       <nav class="primary-nav" aria-label="主要導覽">
-        <button class="nav-item active" data-view="home"><span class="nav-icon">✦</span><span>常用網頁</span></button>
+        <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span><span>首頁</span></button>
         <button class="nav-item" data-view="all"><span class="nav-icon">▦</span><span>所有網頁</span><span class="nav-count" id="allCount">0</span></button>
         <button class="nav-item" data-view="trash"><span class="nav-icon">▤</span><span>回收桶</span><span class="nav-count" id="trashCount">0</span></button>
         <button class="nav-item" data-view="memories"><span class="nav-icon">↻</span><span>回憶網頁</span><span class="nav-count" id="memoryCount">0</span></button>
       </nav>
-      <section class="folder-nav-section" aria-label="資料夾">
-        <div class="folder-nav-heading"><span>我的資料夾</span><button class="icon-button light-icon" data-action="manage-folders" aria-label="管理資料夾" title="管理資料夾">＋</button></div>
-        <div id="folderNav" class="folder-nav"></div>
-      </section>
       <div class="sidebar-bottom">
         <button class="nav-item settings-nav" data-view="settings"><span class="nav-icon">⚙</span><span>偏好設定</span></button>
         <div class="import-tip"><span class="tip-icon">↥</span><p><strong>從瀏覽器匯入書籤</strong><br>選擇匯出的 HTML 檔，快速收進來。</p><button class="text-link" data-action="import">開始匯入　↗</button></div>
@@ -54,14 +50,14 @@
       <section class="page-intro">
         <div class="intro-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> PERSONAL WEB LIBRARY</div><h1 id="pageTitle">好連結，<em>值得被好好收藏。</em></h1><p id="pageDescription">把散落的網頁收進剛剛好的位置，下一次更快找回來。</p></div>
         <div class="intro-art" aria-hidden="true"><span class="intro-ring ring-one"></span><span class="intro-ring ring-two"></span><span class="intro-sheet"><i></i><i></i><i></i></span><span class="intro-spark">✳</span></div>
-        <div class="intro-actions" id="toolbar"><button class="secondary-button" data-action="manage-folders"><span>▦</span> 資料夾</button><button class="secondary-button" data-action="import"><span>↥</span> 匯入書籤</button><button class="primary-button" data-action="add"><span class="plus">＋</span> 新增網頁</button></div>
+        <div class="intro-actions" id="toolbar"><button class="secondary-button hidden" id="folderBack" data-action="folder-back">← 上層資料夾</button><button class="secondary-button" data-action="import"><span>↥</span> 匯入書籤</button><button class="primary-button" data-action="add"><span class="plus">＋</span> 新增網頁</button></div>
       </section>
       <section class="welcome-banner" id="welcomeBanner"><div><span class="banner-kicker">讓收藏更有條理</span><h2>把散落的網頁，收進剛剛好的位置。</h2><p>用資料夾、標籤與備註整理好，下次更快找回來。</p></div><div class="banner-art" aria-hidden="true"><span class="banner-circle"></span><span class="banner-page"><i></i><i></i><i></i></span><span class="banner-spark">✳</span></div></section>
       <section class="content-area" id="contentArea" aria-live="polite"></section>
       <footer class="app-footer"><span>拾頁 <span class="footer-dot">·</span> 讓每個好連結都有自己的位置</span><span>前端展示模式 · 資料儲存於本機</span></footer>
     </main>
   </div>
-  <nav class="mobile-bottom-nav hidden" id="mobileBottomNav" aria-label="快速導覽"><button class="mobile-nav-item active" data-view="home"><span>✦</span><small>常用網頁</small></button><button class="mobile-nav-item" data-view="all"><span>▦</span><small>所有網頁</small></button><button class="mobile-nav-item" data-action="add"><span>＋</span><small>新增</small></button><button class="mobile-nav-item" data-view="memories"><span>↻</span><small>回憶網頁</small></button></nav>
+  <nav class="mobile-bottom-nav hidden" id="mobileBottomNav" aria-label="快速導覽"><button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>首頁</small></button><button class="mobile-nav-item" data-view="all"><span>▦</span><small>所有網頁</small></button><button class="mobile-nav-item" data-action="add"><span>＋</span><small>新增</small></button><button class="mobile-nav-item" data-view="trash"><span>▤</span><small>回收桶</small></button><button class="mobile-nav-item" data-view="memories"><span>↻</span><small>回憶網頁</small></button></nav>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="app.js"></script>
