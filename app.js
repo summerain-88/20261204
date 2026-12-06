@@ -2,8 +2,34 @@ import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPa
 import { mockAuth, mockStore } from './src/mock-store.js';
 
 const $ = selector => document.querySelector(selector);
-const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', toastTimer: null };
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', reorderingFavorites: false, toastTimer: null };
 const DAY = 86400000;
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'sage', density: 'comfortable', reminderDays: 90, groupTags: true };
+let preferences = { ...DEFAULT_PREFERENCES };
+
+function loadPreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`shiye-preferences-v1-${state.user?.uid || 'demo-user-01'}`) || '{}');
+    preferences = { ...DEFAULT_PREFERENCES, ...saved };
+  } catch { preferences = { ...DEFAULT_PREFERENCES }; }
+  applyPreferences();
+}
+
+function savePreferences() {
+  localStorage.setItem(`shiye-preferences-v1-${state.user?.uid || 'demo-user-01'}`, JSON.stringify(preferences));
+  applyPreferences();
+}
+
+function applyPreferences() {
+  document.documentElement.dataset.theme = preferences.theme;
+  document.documentElement.dataset.palette = preferences.palette;
+  document.documentElement.dataset.density = preferences.density;
+}
+
+function reminderItems() {
+  const cutoff = Date.now() - Number(preferences.reminderDays) * DAY;
+  return activeBookmarks().filter(item => (item.lastOpenedAt || item.createdAt || Date.now()) <= cutoff).sort((a, b) => (a.lastOpenedAt || a.createdAt) - (b.lastOpenedAt || b.createdAt)).slice(0, 5);
+}
 
 function toast(message, kind = 'success') {
   const element = $('#toast');
@@ -46,12 +72,15 @@ function renderFolderNav() {
   $('#folderNav').innerHTML = topFolders().map(folder => folderButton(folder)).join('') || '<p class="folder-nav-empty">新增資料夾開始整理</p>';
   $('#allCount').textContent = activeBookmarks().length;
   $('#trashCount').textContent = trashedBookmarks().length;
+  $('#memoryCount').textContent = reminderItems().length;
 }
 
 function titleForView() {
   if (state.query) return ['搜尋結果', '以下是符合關鍵字的收藏。'];
-  if (state.view === 'home') return ['首頁', '常用收藏與最近整理的網頁都在這裡。'];
+  if (state.view === 'home') return ['常用網頁', '最多收進十個常用網站，預覽一眼辨認，點一下就出發。'];
   if (state.view === 'trash') return ['回收桶', `移除的網頁會保留 ${TRASH_DAYS} 天，你可以在期限內還原或永久刪除。`];
+  if (state.view === 'memories') return ['回憶網頁', '依上次開啟時間與收藏日期，重新想起曾經收好的網頁。'];
+  if (state.view === 'settings') return ['偏好設定', '調整分類、外觀與回憶提醒方式。設定會儲存在這台瀏覽器。'];
   if (state.folderId && getFolder(state.folderId)) return [getFolder(state.folderId).name, `資料夾 · ${folderPath(state.folderId, state.folders)}`];
   return ['所有網頁', '依資料夾、標籤或關鍵字，快速找回已收藏的內容。'];
 }
@@ -63,14 +92,14 @@ function setPageHeader() {
     $('#pageTitle').innerHTML = `搜尋結果，<em>都在這裡。</em>`;
     $('#pageDescription').textContent = `搜尋「${state.query}」 · 標題與網址相符的結果會優先顯示。`;
   } else if (state.view === 'home') {
-    $('#pageTitle').innerHTML = `好連結，<em>值得被好好收藏。</em>`;
+    $('#pageTitle').innerHTML = `常用網頁，<em>伸手就能開。</em>`;
     $('#pageDescription').textContent = description;
   } else {
     $('#pageTitle').textContent = title;
     $('#pageDescription').textContent = description;
   }
   $('#welcomeBanner').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query));
-  $('#toolbar').classList.toggle('hidden', state.view === 'trash');
+  $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories'].includes(state.view));
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.folderId && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.folderId && !state.query));
   $('#clearSearch').classList.toggle('hidden', !state.query);
@@ -100,12 +129,18 @@ function resultsForQuery() {
 function renderHome() {
   const favorites = favoriteBookmarks();
   const recent = activeBookmarks().sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
-  const favoriteGrid = favorites.length ? `<div class="favorites-grid">${favorites.map(item => bookmarkCard(item, { favoriteControls: true })).join('')}</div>` : emptyState('常用清單還是空的', '在所有網頁將常用收藏加到首頁，最多可放 10 筆。', false);
+  const favoriteGrid = favorites.length ? `<div class="favorites-grid">${favorites.map(item => bookmarkCard(item, { favoriteControls: state.reorderingFavorites })).join('')}</div>` : emptyState('常用清單還是空的', '在所有網頁將常用收藏加到首頁，最多可放 10 筆。', false);
   const recentMarkup = recent.length ? `<div class="recent-list">${recent.map(item => {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
     return `<button class="recent-row" data-open="${esc(item.id)}"><span class="recent-mark">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="recent-time">${esc(shortDate(item.createdAt))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<p class="quiet-empty">新增收藏後，最近收藏會顯示在這裡。</p>';
-  $('#contentArea').innerHTML = `<section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div><h2>常用收藏</h2><p>首頁快速開啟 · 最多 ${MAX_FAVORITES} 筆</p></div></div><span class="section-count">${favorites.length} / ${MAX_FAVORITES}</span></div>${favoriteGrid}</section><section class="recent-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp muted">↗</span><div><h2>最近收藏</h2><p>最近收進來的網頁</p></div></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>`;
+  const folderItems = topFolders().map(folder => {
+    const descendants = folderDescendants(folder.id, state.folders);
+    const count = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
+    return `<button class="quick-folder" data-folder="${esc(folder.id)}"><span class="quick-folder-dot"></span><span><strong>${esc(folder.name)}</strong><small>打開收藏的網頁</small></span><small>${count} 個網頁</small></button>`;
+  }).join('');
+  const categories = folderItems ? `<section class="quick-categories"><div class="section-heading"><div><h2>快速前往分類</h2><p>依分類繼續整理與瀏覽</p></div><button class="text-link dark-link" data-action="manage-folders">管理分類　↗</button></div><div class="quick-folder-list">${folderItems}</div></section>` : '';
+  $('#contentArea').innerHTML = `<section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div><h2>常用收藏</h2><p>首頁快速開啟 · 最多 ${MAX_FAVORITES} 筆</p></div></div><span class="section-count">${favorites.length} / ${MAX_FAVORITES}</span><button class="secondary-button" data-action="toggle-reorder">${state.reorderingFavorites ? '完成排序' : '調整排序'}</button></div>${favoriteGrid}</section><section class="recent-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp muted">↗</span><div><h2>最近收藏</h2><p>快速回到剛收進來的網頁</p></div></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>${categories}`;
 }
 
 function renderBookmarks() {
@@ -119,7 +154,15 @@ function renderBookmarks() {
   else if (!state.query) items.sort((a, b) => b.createdAt - a.createdAt);
   const selector = `<div class="collection-tools"><span class="result-count">${items.length} 個網頁</span><label class="sort-select">排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label></div>`;
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有收藏' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
-  $('#contentArea').innerHTML = `${selector}${items.length ? `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>` : empty}`;
+  const grouped = preferences.groupTags && items.length && !state.query ? (() => {
+    const groups = new Map();
+    for (const item of items) {
+      const tag = item.tags?.[0] || '未加標籤';
+      groups.set(tag, [...(groups.get(tag) || []), item]);
+    }
+    return `<div class="tag-groups">${[...groups].map(([tag, members], index) => `<details class="tag-group" ${index === 0 ? 'open' : ''}><summary><span class="tag-group-dot"></span><strong>${esc(tag)}</strong><span>${members.length} 個網頁</span></summary><div class="bookmarks-grid">${members.map(item => bookmarkCard(item)).join('')}</div></details>`).join('')}</div>`;
+  })() : `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>`;
+  $('#contentArea').innerHTML = `${selector}${items.length ? grouped : empty}`;
   $('#sortSelect')?.addEventListener('change', event => { state.sortBy = event.target.value; render(); });
 }
 
@@ -134,12 +177,38 @@ function renderTrash() {
   $('#contentArea').innerHTML = `<div class="trash-notice"><span>ⓘ</span><p>收藏會在刪除 30 天後永久清除。你可以在到期前還原，或選擇立即永久刪除。</p></div>${list}`;
 }
 
+function renderMemories() {
+  const reminders = reminderItems();
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const anniversaries = activeBookmarks().filter(item => {
+    const date = new Date(item.createdAt);
+    return item.createdAt < startOfToday && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+  }).sort((a, b) => a.createdAt - b.createdAt);
+  const rows = items => items.length ? `<div class="memory-list">${items.map(item => {
+    const host = normalizeUrlInput(item.url)?.hostname || item.url;
+    const stamp = item.lastOpenedAt || item.createdAt;
+    return `<button class="memory-row" data-open="${esc(item.id)}"><span class="recent-mark">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="memory-date">${esc(shortDate(stamp))}</span><span class="recent-arrow">↗</span></button>`;
+  }).join('')}</div>` : '<div class="memory-empty">目前沒有符合條件的網頁。之後符合條件的收藏會出現在這裡。</div>';
+  $('#contentArea').innerHTML = `<div class="memory-summary"><strong>${reminders.length} 個久未開啟</strong><span>只在此頁提醒，不會發送背景推播</span></div><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">GENTLE REMINDER</span><h2>最近很久沒見</h2><p>超過偏好設定的 ${Number(preferences.reminderDays)} 天未開啟 · 最多顯示 5 個</p></div><button class="secondary-button" data-view="settings">調整提醒</button></div>${rows(reminders)}</section><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">ON THIS DAY</span><h2>歷史上的今天</h2><p>回顧過去在今天收藏的網頁</p></div><span class="today-badge">${today.getMonth() + 1} 月 ${today.getDate()} 日</span></div>${anniversaries.length ? rows(anniversaries) : '<div class="memory-empty">今天還沒有往年同日收藏的網頁；有紀錄時會在這裡重現。</div>'}</section>`;
+}
+
+function renderSettings() {
+  const tagCounts = new Map();
+  for (const item of activeBookmarks()) for (const tag of new Set(item.tags || [])) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+  const tagRows = [...tagCounts].sort(([a], [b]) => a.localeCompare(b, 'zh-Hant')).map(([tag, count]) => `<div class="tag-setting-row"><span class="tag-group-dot"></span><span>${esc(tag)}</span><small>${count} 個網頁</small><button class="tiny-icon" data-action="remove-tag" data-tag="${esc(tag)}" aria-label="移除標籤 ${esc(tag)}" title="移除標籤">×</button></div>`).join('') || '<p class="quiet-empty">目前還沒有標籤。編輯收藏即可新增標籤。</p>';
+  const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','設定介面主要強調色。','palette',[['sage','柔和紫'],['forest','森林綠'],['amber','暖杏色']])}${settingSelect('網頁編排','選擇卡片留白與密度。','density',[['comfortable','舒適卡片'],['compact','緊湊排列']])}</section><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card tag-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▦</span><span><h2>主標籤分類</h2><p>相同主標籤的網頁會收在同一個折疊區塊。</p></span></header><label class="tag-group-toggle"><span><strong>依主標籤分組</strong><small>使用每筆收藏的第一個標籤作為主分類。</small></span><input type="checkbox" data-pref="groupTags" ${preferences.groupTags ? 'checked' : ''}></label><div class="tag-setting-list">${tagRows}</div></section></div>`;
+}
+
 function render() {
   if (!state.user) return;
   setPageHeader();
   if (state.query) renderBookmarks();
   else if (state.view === 'home') renderHome();
   else if (state.view === 'trash') renderTrash();
+  else if (state.view === 'memories') renderMemories();
+  else if (state.view === 'settings') renderSettings();
   else renderBookmarks();
 }
 
@@ -408,6 +477,18 @@ async function performAction(action, id, button) {
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
     case 'folder-manager': openFolderManager(); break;
+    case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
+    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>這是本機展示版，收藏與設定只儲存在這台瀏覽器。</span></p></div>`, false); break;
+    case 'remove-tag': {
+      const tag = button?.dataset.tag;
+      if (!tag || !window.confirm(`移除「${tag}」標籤？所有收藏中的這個標籤都會被移除。`)) break;
+      for (const item of activeBookmarks().filter(bookmark => bookmark.tags?.includes(tag))) {
+        await mockStore.updateBookmark(item.id, { tags: item.tags.filter(value => value !== tag) });
+      }
+      await reload();
+      toast(`已移除「${tag}」標籤。`);
+      break;
+    }
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'favorite': await toggleFavorite(id); break;
@@ -444,6 +525,7 @@ $('#mockSignIn').addEventListener('click', async event => {
   try {
     const snapshot = await mockAuth.signIn();
     refresh(snapshot);
+    loadPreferences();
     $('#profileName').textContent = snapshot.user.displayName;
     $('#profileAvatar').textContent = snapshot.user.avatar;
     $('#authScreen').classList.add('hidden');
@@ -477,8 +559,17 @@ document.addEventListener('keydown', event => {
 
 $('#searchInput').addEventListener('input', event => {
   state.query = event.target.value.trim();
-  if (state.query && state.view === 'trash') state.view = 'all';
+  if (state.query && ['trash', 'memories', 'settings'].includes(state.view)) state.view = 'all';
   render();
+});
+document.addEventListener('change', event => {
+  const control = event.target.closest('[data-pref]');
+  if (!control) return;
+  const key = control.dataset.pref;
+  preferences[key] = control.type === 'checkbox' ? control.checked : key === 'reminderDays' ? Number(control.value) : control.value;
+  savePreferences();
+  render();
+  if (key === 'reminderDays') toast(`回憶提醒已調整為 ${preferences.reminderDays} 天。`);
 });
 $('#clearSearch').addEventListener('click', () => performAction('clear-search'));
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
