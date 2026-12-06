@@ -4,7 +4,7 @@ import { mockAuth, mockStore } from './src/mock-store.js';
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', reorderingFavorites: false, toastTimer: null };
 const DAY = 86400000;
-const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', reminderDays: 90, groupTags: true };
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
 
 function loadPreferences() {
@@ -92,7 +92,7 @@ function setPageHeader() {
   $('#breadcrumbCurrent').textContent = title;
   if (state.query) {
     $('#pageTitle').innerHTML = `搜尋結果，<em>都在這裡。</em>`;
-    $('#pageDescription').textContent = `搜尋「${state.query}」 · 標題與網址相符的結果會優先顯示。`;
+    $('#pageDescription').textContent = `搜尋「${state.query}」 · 資料夾與網頁結果會分區顯示。`;
   } else if (state.view === 'home') {
     $('#pageTitle').innerHTML = `好連結，<em>值得被好好收藏。</em>`;
     $('#pageDescription').textContent = description;
@@ -103,6 +103,7 @@ function setPageHeader() {
   $('#welcomeBanner').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query));
   $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories'].includes(state.view));
   $('#folderBack').classList.toggle('hidden', !state.folderId || state.view !== 'all' || Boolean(state.query));
+  $('#createFolderButton').classList.toggle('hidden', state.view !== 'all');
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   $('#clearSearch').classList.toggle('hidden', !state.query);
@@ -127,6 +128,18 @@ function emptyState(title, message, button = true) {
 
 function resultsForQuery() {
   return activeBookmarks().map(item => ({ item, score: searchScore(item, state.query, state.folders) })).filter(result => result.score > 0).sort((a, b) => b.score - a.score || b.item.updatedAt - a.item.updatedAt).map(result => result.item);
+}
+
+function foldersForQuery() {
+  const query = state.query.toLocaleLowerCase('zh-Hant');
+  const allowed = state.folderId ? folderDescendants(state.folderId, state.folders) : null;
+  return state.folders.map(folder => {
+    if (allowed && !allowed.has(folder.id)) return null;
+    const name = folder.name.toLocaleLowerCase('zh-Hant');
+    const path = folderPath(folder.id, state.folders).toLocaleLowerCase('zh-Hant');
+    const score = name === query ? 100 : name.startsWith(query) ? 90 : name.includes(query) ? 80 : path.includes(query) ? 60 : 0;
+    return score ? { folder, score } : null;
+  }).filter(Boolean).sort((a, b) => b.score - a.score || a.folder.sortOrder - b.folder.sortOrder).map(result => result.folder);
 }
 
 function renderHome() {
@@ -158,10 +171,12 @@ function renderBookmarks() {
   else if (state.sortBy === 'opened') items.sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
   else if (!state.query) items.sort((a, b) => b.createdAt - a.createdAt);
   const folders = state.query ? [] : state.folders.filter(folder => (folder.parentId || null) === (state.folderId || null)).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'zh-Hant'));
-  const selector = `<div class="collection-tools"><span class="result-count">${folders.length} 個資料夾 · ${items.length} 個網頁</span><label class="sort-select">排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label></div>`;
+  const folderResults = state.query ? foldersForQuery() : [];
+  const visibleFolders = state.query ? folderResults : folders;
+  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span><label class="sort-select">排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label></div>`;
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
-  const folderMarkup = folders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>資料夾</h2><span>${folders.length} 個</span></div><div class="drive-folder-grid">${folders.map(folder => `<button class="drive-folder" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div></section>` : '';
-  const grouped = preferences.groupTags && items.length && !state.query ? (() => {
+  const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : '資料夾'}</h2><span>${visibleFolders.length} 個</span></div><div class="drive-folder-grid">${visibleFolders.map(folder => `<button class="drive-folder" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div></section>` : '';
+  const grouped = items.length && !state.query ? (() => {
     const groups = new Map();
     for (const item of items) {
       const tag = item.tags?.[0] || '未加標籤';
@@ -169,8 +184,8 @@ function renderBookmarks() {
     }
     return `<div class="tag-groups">${[...groups].map(([tag, members], index) => `<details class="tag-group" ${index === 0 ? 'open' : ''}><summary><span class="tag-group-dot"></span><strong>${esc(tag)}</strong><span>${members.length} 個網頁</span></summary><div class="bookmarks-grid">${members.map(item => bookmarkCard(item)).join('')}</div></details>`).join('')}</div>`;
   })() : `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>`;
-  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${folders.length ? '未分類網頁' : '網頁'}</h2><span>${items.length} 個</span></div>${grouped}</section>` : '';
-  $('#contentArea').innerHTML = `${selector}${folderMarkup}${fileMarkup}${folders.length || items.length ? '' : empty}`;
+  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的網頁' : folders.length ? '未分類網頁' : '網頁'}</h2><span>${items.length} 個</span></div>${grouped}</section>` : '';
+  $('#contentArea').innerHTML = `${selector}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
   $('#sortSelect')?.addEventListener('change', event => { state.sortBy = event.target.value; render(); });
 }
 
@@ -202,11 +217,8 @@ function renderMemories() {
 }
 
 function renderSettings() {
-  const tagCounts = new Map();
-  for (const item of activeBookmarks()) for (const tag of new Set(item.tags || [])) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
-  const tagRows = [...tagCounts].sort(([a], [b]) => a.localeCompare(b, 'zh-Hant')).map(([tag, count]) => `<div class="tag-setting-row"><span class="tag-group-dot"></span><span>${esc(tag)}</span><small>${count} 個網頁</small><button class="tiny-icon" data-action="remove-tag" data-tag="${esc(tag)}" aria-label="移除標籤 ${esc(tag)}" title="移除標籤">×</button></div>`).join('') || '<p class="quiet-empty">目前還沒有標籤。編輯收藏即可新增標籤。</p>';
   const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('網頁編排','選擇卡片留白與密度。','density',[['comfortable','舒適卡片'],['compact','緊湊排列']])}</section><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>新增資料夾，拖曳現有資料夾即可調整同層順序。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section><section class="settings-card tag-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▦</span><span><h2>主標籤分類</h2><p>相同主標籤的網頁會收在同一個折疊區塊。</p></span></header><label class="tag-group-toggle"><span><strong>依主標籤分組</strong><small>使用每筆收藏的第一個標籤作為主分類。</small></span><input type="checkbox" data-pref="groupTags" ${preferences.groupTags ? 'checked' : ''}></label><div class="tag-setting-list">${tagRows}</div></section></div>`;
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('網頁編排','選擇卡片留白與密度。','density',[['comfortable','舒適卡片'],['compact','緊湊排列']])}</section><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>新增資料夾，拖曳現有資料夾即可調整同層順序。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div>`;
 }
 
 function render() {
@@ -262,7 +274,7 @@ function openBookmarkForm(id = '') {
   const form = `<form id="bookmarkForm" novalidate>
     <div class="form-field"><label for="bookmarkUrl">網頁網址 <span class="required-mark">必填</span></label><input id="bookmarkUrl" name="url" type="text" maxlength="2048" placeholder="https://example.com" value="${esc(item?.url || '')}" required autocomplete="url"><small class="field-hint">貼上網址即可；未輸入協定時會自動補上 https://。僅接受 HTTP 或 HTTPS。</small><p class="field-error hidden" id="urlError"></p></div>
     <div class="form-field"><label for="bookmarkTitle">標題</label><input id="bookmarkTitle" name="title" type="text" maxlength="200" placeholder="留白時使用網址網域作為標題" value="${esc(item?.title || '')}"><small class="field-hint">最多 200 個字元。</small></div>
-    <div class="form-row"><div class="form-field"><label for="folderId">資料夾</label>${folderSelect(item?.folderId || '')}</div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
+    <div class="form-row paired-fields"><div class="form-field"><label for="folderId">資料夾</label>${folderSelect(item?.folderId || '')}<small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
     <div class="form-field"><label for="bookmarkNotes">備註</label><textarea id="bookmarkNotes" name="notes" maxlength="5000" rows="4" placeholder="記下重點或之後想回來看的原因。">${esc(item?.notes || '')}</textarea><small class="field-hint">最多 5,000 個字元。</small></div>
     <label class="favorite-check"><input id="bookmarkFavorite" type="checkbox" ${item?.isFavorite ? 'checked' : ''}><span class="checkmark">★</span><span><strong>加入常用清單</strong><small>顯示在首頁，最多 10 筆。</small></span></label>
     <div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="saveBookmark">${editing ? '儲存變更' : '收進我的網頁'}</button></div>
@@ -513,6 +525,7 @@ async function performAction(action, id, button) {
     case 'add': openBookmarkForm(); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
+    case 'create-folder': openFolderManager(); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-back': {
       const parentId = getFolder(state.folderId)?.parentId || null;
@@ -521,16 +534,6 @@ async function performAction(action, id, button) {
     }
     case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
     case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>這是本機展示版，收藏與設定只儲存在這台瀏覽器。</span></p></div>`, false); break;
-    case 'remove-tag': {
-      const tag = button?.dataset.tag;
-      if (!tag || !window.confirm(`移除「${tag}」標籤？所有收藏中的這個標籤都會被移除。`)) break;
-      for (const item of activeBookmarks().filter(bookmark => bookmark.tags?.includes(tag))) {
-        await mockStore.updateBookmark(item.id, { tags: item.tags.filter(value => value !== tag) });
-      }
-      await reload();
-      toast(`已移除「${tag}」標籤。`);
-      break;
-    }
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'favorite': await toggleFavorite(id); break;
