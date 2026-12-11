@@ -9,7 +9,9 @@ service cloud.firestore {
     function validTimestamp(value) {
       return value is int
         && value >= 0
-        && value <= request.time.toMillis();
+        // Client clocks can be slightly ahead of Firebase's server clock.
+        // These fields affect display and ordering, not authorization.
+        && value <= request.time.toMillis() + 300000;
     }
 
     function validTagAt(tags, index) {
@@ -40,7 +42,7 @@ service cloud.firestore {
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
         && (data.parentId == null || (data.parentId is string && data.parentId.size() <= 128))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
-        && data.createdAt is int && data.createdAt >= 0 && data.createdAt <= request.time.toMillis()
+        && validTimestamp(data.createdAt)
         && validTimestamp(data.updatedAt);
     }
 
@@ -84,11 +86,11 @@ service cloud.firestore {
         && data.isFavorite is bool
         && (data.favoriteOrder == null || (data.favoriteOrder is int && data.favoriteOrder >= 0 && data.favoriteOrder <= 9))
         && data.source in ['manual', 'browser-import']
-        && data.createdAt is int && data.createdAt >= 0 && data.createdAt <= request.time.toMillis()
+        && validTimestamp(data.createdAt)
         && validTimestamp(data.updatedAt)
-        && (data.lastOpenedAt == null || (data.lastOpenedAt is int && data.lastOpenedAt >= 0 && data.lastOpenedAt <= request.time.toMillis()))
+        && (data.lastOpenedAt == null || validTimestamp(data.lastOpenedAt))
         && data.openCount is int && data.openCount >= 0 && data.openCount <= 10000000
-        && (data.deletedAt == null || (data.deletedAt is int && data.deletedAt >= 0 && data.deletedAt <= request.time.toMillis()))
+        && (data.deletedAt == null || validTimestamp(data.deletedAt))
         && (data.deleteExpiresAt == null || (data.deleteExpiresAt is int && data.deleteExpiresAt >= 0))
         && ((data.deletedAt == null && data.deleteExpiresAt == null)
           || (data.deletedAt is int && data.deleteExpiresAt == data.deletedAt + 2592000000 && !data.isFavorite && data.favoriteOrder == null))
