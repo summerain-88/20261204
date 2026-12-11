@@ -1,5 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, normalizeUrlInput, parseBookmarkHtml, searchScore, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES } from './src/core.js';
-import { mockAuth, mockStore } from './src/mock-store.js';
+import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js';
+import { firebaseStore } from './src/firebase-store.js';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', reorderingFavorites: false, toastTimer: null };
@@ -66,7 +67,7 @@ function countFolderContents(folderId) {
   return activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
 }
 function refresh(snapshot) { state.user = snapshot.user; state.folders = snapshot.folders; state.bookmarks = snapshot.bookmarks; }
-async function reload() { refresh(await mockStore.load()); render(); }
+async function reload() { refresh(await firebaseStore.load()); render(); }
 
 function topFolders() { return state.folders.filter(folder => !folder.parentId).sort((a, b) => a.sortOrder - b.sortOrder); }
 function childFolders(parentId) { return state.folders.filter(folder => folder.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder); }
@@ -312,7 +313,7 @@ function openBookmarkForm(id = '') {
     const data = { url: parsed.url, normalizedUrl: parsed.normalizedUrl, title, folderId: $('#folderId').value || null, tags, notes, isFavorite, favoriteOrder: isFavorite ? (item?.favoriteOrder ?? favoriteBookmarks().length) : null, source: item?.source || 'manual' };
     setBusy(submit, true, '儲存中…');
     try {
-      if (editing) await mockStore.updateBookmark(item.id, data); else await mockStore.addBookmark(data);
+      if (editing) await firebaseStore.updateBookmark(item.id, data); else await firebaseStore.addBookmark(data);
       await reload();
       closeModal();
       toast(editing ? '收藏已更新。' : '已成功新增收藏。');
@@ -337,12 +338,12 @@ function openFolderManager() {
     event.preventDefault();
     const name = $('#newFolderName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
-    try { await mockStore.saveFolder({ name, parentId: null }); await reload(); openFolderManager(); toast('資料夾已建立。'); }
+    try { await firebaseStore.saveFolder({ name, parentId: null }); await reload(); openFolderManager(); toast('資料夾已建立。'); }
     catch (error) { toast(error.message, 'error'); }
   });
   $('#modal').querySelectorAll('[data-folder-form]').forEach(form => form.addEventListener('submit', async event => {
     event.preventDefault();
-    try { await mockStore.saveFolder({ id: form.dataset.folderForm, name: form.elements.name.value, parentId: getFolder(form.dataset.folderForm)?.parentId }); await reload(); openFolderManager(); toast('資料夾名稱已更新。'); }
+    try { await firebaseStore.saveFolder({ id: form.dataset.folderForm, name: form.elements.name.value, parentId: getFolder(form.dataset.folderForm)?.parentId }); await reload(); openFolderManager(); toast('資料夾名稱已更新。'); }
     catch (error) { toast(error.message, 'error'); }
   }));
   const folderRows = [...$('#modal').querySelectorAll('[data-folder-form]')];
@@ -370,7 +371,7 @@ function openFolderManager() {
       const targetIndex = orderedIds.indexOf(target.id);
       const insertAfterTarget = event.clientY > row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2;
       orderedIds.splice(targetIndex + Number(insertAfterTarget), 0, sourceId);
-      try { await mockStore.reorderFolders(orderedIds); await reload(); openFolderManager(); toast('資料夾順序已更新。'); }
+      try { await firebaseStore.reorderFolders(orderedIds); await reload(); openFolderManager(); toast('資料夾順序已更新。'); }
       catch (error) { toast(error.message || '無法調整資料夾順序。', 'error'); }
     });
   });
@@ -390,13 +391,13 @@ function openFolderDelete(id) {
   showModal(`${modalHeader('MOVE CONTENTS', `刪除「${folder.name}」？`, '先選擇移轉位置，資料夾與收藏才會一起移動。')}<div class="transfer-summary"><strong>${contents.length} 筆收藏 · ${children.length} 個子資料夾</strong><span>不會靜默刪除其中的內容。</span></div><form id="deleteFolderForm"><div class="form-field"><label for="folderDestination">移轉到</label><select id="folderDestination"><option value="">未分類（根目錄）</option>${possibleDestinations.map(candidate => `<option value="${esc(candidate.id)}">${esc(folderPath(candidate.id, state.folders))}</option>`).join('')}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="folder-manager">取消</button><button type="submit" class="primary-button destructive-button">移轉並刪除資料夾</button></div></form>`);
   $('#deleteFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
-    try { await mockStore.deleteFolder(id, $('#folderDestination').value || null); await reload(); closeModal(); toast('內容已移轉，資料夾已刪除。'); }
+    try { await firebaseStore.deleteFolder(id, $('#folderDestination').value || null); await reload(); closeModal(); toast('內容已移轉，資料夾已刪除。'); }
     catch (error) { toast(error.message, 'error'); }
   });
 }
 
 function confirmPermanentDelete(item) {
-  showModal(`${modalHeader('PERMANENT DELETE', '立即永久刪除？', '這項操作無法復原。')}<p class="confirm-copy">「${esc(item.title)}」及其整理資訊將從模擬資料中永久移除。</p><div class="modal-actions"><button class="secondary-button" data-action="close">保留在回收桶</button><button class="primary-button destructive-button" data-action="confirm-permanent" data-id="${esc(item.id)}">永久刪除</button></div>`);
+  showModal(`${modalHeader('PERMANENT DELETE', '立即永久刪除？', '這項操作無法復原。')}<p class="confirm-copy">「${esc(item.title)}」及其整理資訊將從你的 Firebase 收藏中永久移除。</p><div class="modal-actions"><button class="secondary-button" data-action="close">保留在回收桶</button><button class="primary-button destructive-button" data-action="confirm-permanent" data-id="${esc(item.id)}">永久刪除</button></div>`);
 }
 
 function openImport() {
@@ -450,7 +451,7 @@ function openImport() {
     try {
       for (const batch of batches) {
         $('#progressText').textContent = `正在匯入 ${Math.min(completed + batch.length, records.length)} / ${records.length} 筆…`;
-        const result = await mockStore.importBatch(batch);
+        const result = await firebaseStore.importBatch(batch);
         summary.added += result.added;
         summary.skipped += result.skipped;
         summary.failed += result.failed;
@@ -477,7 +478,7 @@ async function openBookmark(id) {
   if (!item || item.deletedAt) return;
   window.open(item.url, '_blank', 'noopener,noreferrer');
   try {
-    await mockStore.openBookmark(id);
+    await firebaseStore.openBookmark(id);
     await reload();
   } catch (error) {
     toast(error.message || '開啟記錄失敗，請重試。', 'error');
@@ -487,7 +488,7 @@ async function openBookmark(id) {
 async function moveToTrash(id) {
   const item = getBookmark(id);
   if (!item || !window.confirm(`將「${item.title}」移至回收桶？可在 30 天內還原。`)) return;
-  try { await mockStore.moveToTrash(id); await reload(); toast('收藏已移至回收桶。'); }
+  try { await firebaseStore.moveToTrash(id); await reload(); toast('收藏已移至回收桶。'); }
   catch (error) { toast(error.message || '移至回收桶失敗。', 'error'); }
 }
 
@@ -500,12 +501,12 @@ async function restoreBookmark(id) {
     if (!chooseRoot) return;
     target = null;
   }
-  try { await mockStore.restoreBookmark(id, target); await reload(); toast(target ? '收藏已還原至原資料夾。' : '收藏已還原至未分類。'); }
+  try { await firebaseStore.restoreBookmark(id, target); await reload(); toast(target ? '收藏已還原至原資料夾。' : '收藏已還原至未分類。'); }
   catch (error) { toast(error.message || '還原失敗，請重試。', 'error'); }
 }
 
 async function toggleFavorite(id) {
-  try { await mockStore.toggleFavorite(id); await reload(); toast(getBookmark(id)?.isFavorite ? '已加入首頁常用清單。' : '已從常用清單移除。'); }
+  try { await firebaseStore.toggleFavorite(id); await reload(); toast(getBookmark(id)?.isFavorite ? '已加入首頁常用清單。' : '已從常用清單移除。'); }
   catch (error) { toast(error.message, 'error'); }
 }
 
@@ -515,7 +516,7 @@ async function reorderFavorite(id, direction) {
   const target = items[index + direction];
   if (!target) return;
   [items[index], items[index + direction]] = [items[index + direction], items[index]];
-  try { await mockStore.reorderFavorites(items.map(item => item.id)); await reload(); }
+  try { await firebaseStore.reorderFavorites(items.map(item => item.id)); await reload(); }
   catch (error) { toast(error.message, 'error'); }
 }
 
@@ -533,7 +534,7 @@ async function performAction(action, id, button) {
       break;
     }
     case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
-    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>這是本機展示版，收藏與設定只儲存在這台瀏覽器。</span></p></div>`, false); break;
+    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div>`, false); break;
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'favorite': await toggleFavorite(id); break;
@@ -544,43 +545,67 @@ async function performAction(action, id, button) {
     case 'permanent': { const item = getBookmark(id); if (item) confirmPermanentDelete(item); break; }
     case 'confirm-permanent': {
       setBusy(button, true, '刪除中…');
-      try { await mockStore.permanentlyDelete(id); await reload(); closeModal(); toast('收藏已永久刪除。'); }
+      try { await firebaseStore.permanentlyDelete(id); await reload(); closeModal(); toast('收藏已永久刪除。'); }
       catch (error) { setBusy(button, false); toast(error.message || '永久刪除失敗。', 'error'); }
       break;
     }
     case 'folder-up': case 'folder-down':
-      try { await mockStore.reorderFolder(id, action === 'folder-up' ? -1 : 1); await reload(); openFolderManager(); }
+      try { await firebaseStore.reorderFolder(id, action === 'folder-up' ? -1 : 1); await reload(); openFolderManager(); }
       catch (error) { toast(error.message, 'error'); }
       break;
     case 'folder-delete': openFolderDelete(id); break;
     case 'sign-out':
-      if (!window.confirm('登出模擬帳號？目前畫面會清空，下次登入會從本機模擬資料讀取。')) break;
-      await mockAuth.signOut();
-      state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; state.folderId = null; state.view = 'home';
-      $('#workspace').classList.add('hidden'); $('#mobileBottomNav').classList.add('hidden'); $('#authScreen').classList.remove('hidden'); $('#searchInput').value = '';
+      if (!window.confirm('要登出 Google 帳號嗎？雲端收藏會保留在你的 Firebase 帳號中。')) break;
+      await signOut(auth);
       break;
     case 'clear-search': state.query = ''; $('#searchInput').value = ''; render(); $('#searchInput').focus(); break;
     default: break;
   }
 }
 
-$('#mockSignIn').addEventListener('click', async event => {
+$('#googleSignIn').addEventListener('click', async event => {
   const button = event.currentTarget;
-  setBusy(button, true, '正在載入示範資料…');
+  setBusy(button, true, '正在連線 Google…');
   try {
-    const snapshot = await mockAuth.signIn();
+    await signInWithPopup(auth, googleProvider);
+  } catch (error) {
+    const message = error.code === 'auth/unauthorized-domain'
+      ? '這個網站網域尚未加入 Firebase Authentication 的授權網域。'
+      : error.code === 'auth/operation-not-allowed'
+        ? 'Firebase 專案尚未啟用 Google 登入。'
+        : error.code === 'auth/popup-closed-by-user'
+          ? '你已關閉 Google 登入視窗。'
+          : error.message || 'Google 登入失敗，請稍後再試。';
+    toast(message, 'error');
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+let authChangeVersion = 0;
+onAuthStateChanged(auth, async user => {
+  const version = ++authChangeVersion;
+  try {
+    if (!user) {
+      await firebaseStore.setUser(null);
+      state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; state.folderId = null; state.view = 'home';
+      $('#workspace').classList.add('hidden'); $('#mobileBottomNav').classList.add('hidden'); $('#authScreen').classList.remove('hidden'); $('#searchInput').value = '';
+      return;
+    }
+    const snapshot = await firebaseStore.setUser(user);
+    if (version !== authChangeVersion || !snapshot) return;
     refresh(snapshot);
     loadPreferences();
-    $('#profileName').textContent = snapshot.user.displayName;
-    $('#profileAvatar').textContent = snapshot.user.avatar;
+    $('#profileName').textContent = snapshot.user.displayName || 'Google 使用者';
+    $('#profileEmail').textContent = snapshot.user.email || 'Google 帳號';
+    $('#profileAvatar').textContent = (snapshot.user.displayName || snapshot.user.email || 'G').trim().charAt(0).toUpperCase();
     $('#authScreen').classList.add('hidden');
     $('#workspace').classList.remove('hidden');
     $('#mobileBottomNav').classList.remove('hidden');
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
   } catch (error) {
-    setBusy(button, false);
-    toast(error.message || '無法載入示範資料。', 'error');
+    if (version === authChangeVersion) toast(`無法載入 Firebase 雲端資料：${error.message}`, 'error');
   }
 });
 

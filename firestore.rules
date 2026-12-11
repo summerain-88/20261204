@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Data is private to the Google account whose Firebase UID appears in the path.
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function validTimestamp(value) {
+      return value is int
+        && value >= 0
+        && value <= request.time.toMillis();
+    }
+
+    function validTagAt(tags, index) {
+      return tags.size() <= index
+        || (tags[index] is string && tags[index].size() > 0 && tags[index].size() <= 50);
+    }
+
+    function validTags(tags) {
+      return tags is list
+        && tags.size() <= 20
+        && validTagAt(tags, 0) && validTagAt(tags, 1)
+        && validTagAt(tags, 2) && validTagAt(tags, 3)
+        && validTagAt(tags, 4) && validTagAt(tags, 5)
+        && validTagAt(tags, 6) && validTagAt(tags, 7)
+        && validTagAt(tags, 8) && validTagAt(tags, 9)
+        && validTagAt(tags, 10) && validTagAt(tags, 11)
+        && validTagAt(tags, 12) && validTagAt(tags, 13)
+        && validTagAt(tags, 14) && validTagAt(tags, 15)
+        && validTagAt(tags, 16) && validTagAt(tags, 17)
+        && validTagAt(tags, 18) && validTagAt(tags, 19);
+    }
+
+    function validFolder(data, folderId) {
+      return data.keys().hasAll(['id', 'name', 'parentId', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'parentId', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.id == folderId
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && (data.parentId == null || (data.parentId is string && data.parentId.size() <= 128))
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is int && data.createdAt >= 0 && data.createdAt <= request.time.toMillis()
+        && validTimestamp(data.updatedAt);
+    }
+
+    function folderExists(userId, folderId) {
+      return folderId == null
+        || exists(/databases/$(database)/documents/users/$(userId)/folders/$(folderId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId)/folders/$(folderId));
+    }
+
+    function parentIsTopLevel(userId, parentId) {
+      return parentId == null
+        || (exists(/databases/$(database)/documents/users/$(userId)/folders/$(parentId))
+          && get(/databases/$(database)/documents/users/$(userId)/folders/$(parentId)).data.parentId == null)
+        || (existsAfter(/databases/$(database)/documents/users/$(userId)/folders/$(parentId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)/folders/$(parentId)).data.parentId == null);
+    }
+
+    function validBookmark(data, bookmarkId, userId) {
+      return data.keys().hasAll([
+          'id', 'url', 'normalizedUrl', 'title', 'folderId', 'tags', 'notes',
+          'isFavorite', 'favoriteOrder', 'source', 'createdAt', 'updatedAt',
+          'lastOpenedAt', 'openCount', 'deletedAt', 'deleteExpiresAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'url', 'normalizedUrl', 'title', 'folderId', 'tags', 'notes',
+          'isFavorite', 'favoriteOrder', 'source', 'createdAt', 'updatedAt',
+          'lastOpenedAt', 'openCount', 'deletedAt', 'deleteExpiresAt'
+        ])
+        && data.id == bookmarkId
+        && data.id is string && data.id.size() <= 128
+        && data.url is string && data.url.size() > 7 && data.url.size() <= 2048
+        && data.url.matches('^https?://[^ ]+$')
+        && data.normalizedUrl is string && data.normalizedUrl.size() > 7 && data.normalizedUrl.size() <= 2048
+        && data.normalizedUrl.matches('^https?://[^ ]+$')
+        && data.normalizedUrl == data.url
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && (data.folderId == null || (data.folderId is string && data.folderId.size() <= 128))
+        && folderExists(userId, data.folderId)
+        && validTags(data.tags)
+        && data.notes is string && data.notes.size() <= 5000
+        && data.isFavorite is bool
+        && (data.favoriteOrder == null || (data.favoriteOrder is int && data.favoriteOrder >= 0 && data.favoriteOrder <= 9))
+        && data.source in ['manual', 'browser-import']
+        && data.createdAt is int && data.createdAt >= 0 && data.createdAt <= request.time.toMillis()
+        && validTimestamp(data.updatedAt)
+        && (data.lastOpenedAt == null || (data.lastOpenedAt is int && data.lastOpenedAt >= 0 && data.lastOpenedAt <= request.time.toMillis()))
+        && data.openCount is int && data.openCount >= 0 && data.openCount <= 10000000
+        && (data.deletedAt == null || (data.deletedAt is int && data.deletedAt >= 0 && data.deletedAt <= request.time.toMillis()))
+        && (data.deleteExpiresAt == null || (data.deleteExpiresAt is int && data.deleteExpiresAt >= 0))
+        && ((data.deletedAt == null && data.deleteExpiresAt == null)
+          || (data.deletedAt is int && data.deleteExpiresAt == data.deletedAt + 2592000000 && !data.isFavorite && data.favoriteOrder == null))
+        && ((data.isFavorite && data.favoriteOrder is int) || (!data.isFavorite && data.favoriteOrder == null));
+    }
+
+    match /users/{userId}/folders/{folderId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && validFolder(request.resource.data, folderId)
+        && folderExists(userId, request.resource.data.parentId)
+        && parentIsTopLevel(userId, request.resource.data.parentId);
+      allow update: if isOwner(userId)
+        && validFolder(request.resource.data, folderId)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && folderExists(userId, request.resource.data.parentId)
+        && parentIsTopLevel(userId, request.resource.data.parentId);
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && validBookmark(request.resource.data, bookmarkId, userId);
+      allow update: if isOwner(userId)
+        && validBookmark(request.resource.data, bookmarkId, userId)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+  }
+}

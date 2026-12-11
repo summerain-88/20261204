@@ -19,8 +19,8 @@
       <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR PERSONAL WEB LIBRARY</p>
       <h1 id="authTitle">把好連結，<em>收在拾頁。</em></h1>
       <p class="auth-description">整理值得留下的網頁，用資料夾、標籤與備註，下一次更快找回來。</p>
-      <button class="google-button" id="mockSignIn"><span class="google-g" aria-hidden="true">G</span><span>使用 Google 帳號登入</span><span aria-hidden="true">↗</span></button>
-      <p class="mock-notice"><span class="status-dot"></span> 前端展示模式：登入與資料皆為本機模擬，不會連線至 Google 或 Firebase。</p>
+      <button class="google-button" id="googleSignIn"><span class="google-g" aria-hidden="true">G</span><span>使用 Google 帳號登入</span><span aria-hidden="true">↗</span></button>
+      <p class="mock-notice"><span class="status-dot"></span> 使用 Google 登入後，收藏與資料夾會同步保存至你的 Firebase 帳號。</p>
     </div>
   </section>
 
@@ -37,7 +37,7 @@
       <div class="sidebar-bottom">
         <button class="nav-item settings-nav" data-view="settings"><span class="nav-icon">⚙</span><span>偏好設定</span></button>
         <div class="import-tip"><span class="tip-icon">↥</span><p><strong>從瀏覽器匯入書籤</strong><br>選擇匯出的 HTML 檔，快速收進來。</p><button class="text-link" data-action="import">開始匯入　↗</button></div>
-        <div class="profile-row"><div class="avatar" id="profileAvatar">拾</div><div class="profile-copy"><strong id="profileName">示範使用者</strong><span>本機模擬帳號</span></div><button class="sign-out" data-action="sign-out" aria-label="登出模擬帳號" title="登出">↗</button></div>
+        <div class="profile-row"><div class="avatar" id="profileAvatar">G</div><div class="profile-copy"><strong id="profileName">Google 使用者</strong><span id="profileEmail">Google 帳號</span></div><button class="sign-out" data-action="sign-out" aria-label="登出 Google 帳號" title="登出">↗</button></div>
       </div>
     </aside>
 
@@ -46,7 +46,7 @@
         <div class="breadcrumb"><span>我的空間</span><span class="crumb-slash">/</span><strong id="breadcrumbCurrent">首頁</strong></div>
         <div class="topbar-actions"><label class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="搜尋網頁、資料夾、網址、標籤或備註…" autocomplete="off" aria-label="搜尋收藏"><kbd>⌘ K</kbd><button class="search-clear hidden" id="clearSearch" aria-label="清除搜尋">×</button></label><button class="help-button" data-action="help"><span aria-hidden="true">?</span> 使用小提醒</button><button class="settings-gear" data-view="settings" aria-label="偏好設定" title="偏好設定">⚙</button><button class="mobile-menu" id="mobileMenu" aria-label="開啟導覽">☰</button></div>
       </header>
-      <div class="offline-banner hidden" id="offlineBanner" role="status"><span>⌁</span> 目前離線。模擬服務仍可在此瀏覽器中暫存資料。</div>
+      <div class="offline-banner hidden" id="offlineBanner" role="status"><span>⌁</span> 目前離線，雲端資料同步將在重新連線後完成。</div>
       <section class="page-intro">
         <div class="intro-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> PERSONAL WEB LIBRARY</div><h1 id="pageTitle">好連結，<em>值得被好好收藏。</em></h1><p id="pageDescription">把散落的網頁收進剛剛好的位置，下一次更快找回來。</p></div>
         <div class="intro-art" aria-hidden="true"><span class="intro-ring ring-one"></span><span class="intro-ring ring-two"></span><span class="intro-sheet"><i></i><i></i><i></i></span><span class="intro-spark">✳</span></div>
@@ -54,7 +54,7 @@
       </section>
       <section class="welcome-banner" id="welcomeBanner"><div><span class="banner-kicker">讓收藏更有條理</span><h2>把散落的網頁，收進剛剛好的位置。</h2><p>用資料夾、標籤與備註整理好，下次更快找回來。</p></div><div class="banner-art" aria-hidden="true"><span class="banner-circle"></span><span class="banner-page"><i></i><i></i><i></i></span><span class="banner-spark">✳</span></div></section>
       <section class="content-area" id="contentArea" aria-live="polite"></section>
-      <footer class="app-footer"><span>拾頁 <span class="footer-dot">·</span> 讓每個好連結都有自己的位置</span><span>前端展示模式 · 資料儲存於本機</span></footer>
+      <footer class="app-footer"><span>拾頁 <span class="footer-dot">·</span> 讓每個好連結都有自己的位置</span><span>收藏與資料夾同步至 Firebase</span></footer>
     </main>
   </div>
   <nav class="mobile-bottom-nav hidden" id="mobileBottomNav" aria-label="快速導覽"><button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>首頁</small></button><button class="mobile-nav-item" data-view="all"><span>▦</span><small>所有網頁</small></button><button class="mobile-nav-item" data-action="add"><span>＋</span><small>新增</small></button><button class="mobile-nav-item" data-view="trash"><span>▤</span><small>回收桶</small></button><button class="mobile-nav-item" data-view="memories"><span>↻</span><small>回憶網頁</small></button></nav>
