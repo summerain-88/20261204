@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, normalizeUrlInput, parseBookmarkHtml, searchScore, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES } from './src/core.js';
-import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=a24d70f';
-import { firebaseStore } from './src/firebase-store.js?v=a24d70f';
+import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=recent-open-fix-20261211';
+import { firebaseStore } from './src/firebase-store.js?v=recent-open-fix-20261211';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', reorderingFavorites: false, toastTimer: null };
@@ -617,7 +617,8 @@ document.addEventListener('click', event => {
   const actionButton = event.target.closest('[data-action]');
   if (actionButton) { void performAction(actionButton.dataset.action, actionButton.dataset.id, actionButton); return; }
   const openTarget = event.target.closest('[data-open]');
-  if (openTarget && !event.target.closest('button')) void openBookmark(openTarget.dataset.open);
+  const clickedButton = event.target.closest('button');
+  if (openTarget && (!clickedButton || clickedButton === openTarget)) void openBookmark(openTarget.dataset.open);
 });
 
 document.addEventListener('keydown', event => {
