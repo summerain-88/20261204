@@ -1,5 +1,5 @@
 import { collection, doc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { db } from './firebase.js';
+import { db } from './firebase.js?v=6f16b16';
 
 const DAY = 86400000;
 
