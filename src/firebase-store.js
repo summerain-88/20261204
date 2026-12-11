@@ -70,7 +70,13 @@ async function persist() {
 }
 
 function snapshot() {
-  return structuredClone({ user: activeUser, folders: data.folders, bookmarks: data.bookmarks });
+  const user = activeUser ? {
+    uid: activeUser.uid,
+    displayName: activeUser.displayName || '',
+    email: activeUser.email || '',
+    photoURL: activeUser.photoURL || '',
+  } : null;
+  return structuredClone({ user, folders: data.folders, bookmarks: data.bookmarks });
 }
 
 export const firebaseStore = {
