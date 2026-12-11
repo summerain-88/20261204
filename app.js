@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, normalizeUrlInput, parseBookmarkHtml, searchScore, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES } from './src/core.js';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=6f16b16';
-import { firebaseStore } from './src/firebase-store.js';
+import { firebaseStore } from './src/firebase-store.js?v=6f16b16';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', reorderingFavorites: false, toastTimer: null };
