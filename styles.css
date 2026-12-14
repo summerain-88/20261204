@@ -278,3 +278,5 @@
 :root[data-theme="dark"] .faq-item{background:var(--dark-panel);border-color:#35463b}:root[data-theme="dark"] .faq-item summary{color:var(--dark-text)}:root[data-theme="dark"] .faq-item p{color:var(--dark-muted)}
 
 .faq-section{margin-bottom:22px}.faq-section>h2{margin:0 0 10px;color:var(--forest);font-size:calc(15px * var(--font-scale, 1))}.faq-section:last-child{margin-bottom:0}:root[data-theme="dark"] .faq-section>h2{color:var(--dark-text)}
+
+.home-lower-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-lower-grid.without-categories{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:1100px){.home-lower-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-lower-grid>.recent-opened-section{grid-column:1/-1}.home-lower-grid.without-categories>.recent-opened-section{grid-column:auto}}@media(max-width:850px){.home-lower-grid{grid-template-columns:minmax(0,1fr)}.home-lower-grid>.recent-opened-section{grid-column:auto}}
