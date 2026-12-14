@@ -174,6 +174,21 @@
 .mobile-nav-item .trash-nav-icon{width:22px;height:23px}
 .mobile-nav-item .trash-nav-icon svg{width:20px;height:20px}
 @media(max-width:650px){.folder-icon-picker{grid-template-columns:repeat(4,minmax(0,1fr))}.folder-icon-option{min-height:48px}.new-folder-form .folder-icon-field{grid-column:auto}.new-folder-form .primary-button{grid-column:auto;grid-row:auto}.folder-manager-icon{width:21px;height:21px;margin-right:4px}}
+.folder-manager-row{grid-template-columns:minmax(0,1fr) auto}
+.folder-manager-row .folder-row-actions{grid-column:2;grid-row:1}
+.folder-edit-actions .small-button{min-height:37px;padding:0 12px}
+.collection-tools{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.collection-tools .secondary-button{min-height:32px;padding:0 11px}
+.bulk-toolbar{margin:-2px 0 15px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #e3e9e3;border-radius:9px;background:#edf2ec;color:#607266;font-size:11px}
+.bulk-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.multi-select-mark{width:19px;height:19px;flex:none;display:inline-grid;place-items:center;border:1.5px solid #b7c5b9;border-radius:5px;background:#fff;color:#fff;font-size:12px;font-weight:700;line-height:1}
+.multi-select-mark.selected{border-color:var(--forest);background:var(--forest)}
+.drive-folder.is-selected,.bookmark-card.is-selected{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.drive-folder[aria-pressed="true"]{border-color:var(--accent)}
+:root[data-theme="dark"] .bulk-toolbar{background:var(--dark-panel);border-color:#46564b;color:var(--dark-muted)}
+:root[data-theme="dark"] .multi-select-mark{background:var(--dark-bg);border-color:#66786c}
+:root[data-theme="dark"] .multi-select-mark.selected{background:var(--forest);border-color:var(--forest);color:#fff}
+@media(max-width:650px){.folder-manager-row{grid-template-columns:minmax(0,1fr) auto;gap:7px}.folder-manager-row .folder-manager-path{grid-column:1;grid-row:1}.folder-manager-row .folder-row-actions{grid-column:2;grid-row:1}.bulk-toolbar{align-items:flex-start;flex-direction:column}.bulk-toolbar-actions{justify-content:flex-start}.bulk-toolbar-actions .small-button{min-height:30px;padding:0 8px;font-size:9px}.collection-tools{gap:8px}}
 .favorites-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 :root[data-palette] .welcome-banner{border-color:color-mix(in srgb,var(--accent) 15%,#fff);background:linear-gradient(105deg,var(--accent-soft),color-mix(in srgb,var(--accent-soft) 62%,#fff) 65%,color-mix(in srgb,var(--accent-soft) 72%,#f4e7dc))}
 :root[data-palette] .welcome-banner .banner-page{border-color:color-mix(in srgb,var(--accent) 35%,#fff)}

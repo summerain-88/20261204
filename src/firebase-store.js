@@ -1,6 +1,6 @@
 import { collection, doc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { db } from './firebase.js?v=folder-tags-favorites-20261214';
-import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon } from './core.js?v=folder-icon-order-20261214';
+import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon, getFolderIconId, folderDescendants } from './core.js?v=folder-icon-order-20261214';
 
 const DAY = 86400000;
 
@@ -41,13 +41,17 @@ async function persist() {
     const newItems = new Map(targetData[name].map(item => [item.id, item]));
     for (const [id, item] of newItems) {
       if (JSON.stringify(oldItems.get(id)) !== JSON.stringify(item)) {
-        operations.push({ kind: 'set', ref: doc(collectionRef(uid, name), id), item });
+        operations.push({ kind: 'set', collection: name, isNew: !oldItems.has(id), ref: doc(collectionRef(uid, name), id), item });
       }
     }
     for (const id of oldItems.keys()) {
       if (!newItems.has(id)) operations.push({ kind: 'delete', ref: doc(collectionRef(uid, name), id) });
     }
   }
+  operations.sort((a, b) => {
+    const priority = operation => operation.kind === 'delete' ? 2 : operation.collection === 'folders' && operation.isNew ? 0 : 1;
+    return priority(a) - priority(b);
+  });
   try {
     // Security Rules allow at most 20 document-access calls in a batched write.
     for (let offset = 0; offset < operations.length; offset += 20) {
@@ -149,6 +153,23 @@ export const firebaseStore = {
     Object.assign(item, { isFavorite: false, favoriteOrder: null, deletedAt: now, deleteExpiresAt: now + 30 * DAY, updatedAt: now });
     await persist();
   },
+  async moveBookmarks(ids, folderId = null) {
+    const uniqueIds = [...new Set(ids)];
+    const items = uniqueIds.map(id => data.bookmarks.find(bookmark => bookmark.id === id && !bookmark.deletedAt));
+    if (!items.length || items.some(item => !item)) throw new Error('部分網頁已不存在，請重新整理後再試。');
+    if (folderId && !data.folders.some(folder => folder.id === folderId)) throw new Error('找不到移動目的地資料夾。');
+    const now = Date.now();
+    items.forEach(item => { item.folderId = folderId || null; item.updatedAt = now; });
+    await persist();
+  },
+  async moveBookmarksToTrash(ids) {
+    const uniqueIds = [...new Set(ids)];
+    const items = uniqueIds.map(id => data.bookmarks.find(bookmark => bookmark.id === id && !bookmark.deletedAt));
+    if (!items.length || items.some(item => !item)) throw new Error('部分網頁已不存在，請重新整理後再試。');
+    const now = Date.now();
+    items.forEach(item => Object.assign(item, { isFavorite: false, favoriteOrder: null, deletedAt: now, deleteExpiresAt: now + 30 * DAY, updatedAt: now }));
+    await persist();
+  },
   async restoreBookmark(id, folderId) {
     const item = data.bookmarks.find(bookmark => bookmark.id === id && bookmark.deletedAt);
     if (!item) throw new Error('找不到這筆回收桶項目。');
@@ -192,8 +213,17 @@ export const firebaseStore = {
     if (id) {
       const folder = data.folders.find(item => item.id === id);
       if (!folder) throw new Error('找不到這個資料夾。');
+      const now = Date.now();
+      const targetIconId = getFolderIcon(iconId || getFolderIconId(folder)).id;
+      if (targetIconId !== getFolderIconId(folder)) {
+        const nextId = `${folder.id.replace(/--icon-[a-z]+$/, '')}--icon-${targetIconId}`;
+        if (data.folders.some(item => item.id === nextId)) throw new Error('這個資料夾圖示更新失敗，請重新整理後再試。');
+        for (const child of data.folders) if (child.parentId === id) { child.parentId = nextId; child.updatedAt = now; }
+        for (const bookmark of data.bookmarks) if (bookmark.folderId === id) { bookmark.folderId = nextId; bookmark.updatedAt = now; }
+        folder.id = nextId;
+      }
       folder.name = normalizedName;
-      folder.updatedAt = Date.now();
+      folder.updatedAt = now;
     } else {
       if (parentId && !data.folders.some(folder => folder.id === parentId)) throw new Error('找不到上層資料夾。');
       if (parentId && folderDepth(parentId) >= MAX_FOLDERS) throw new Error(`資料夾最多只能建立 ${MAX_FOLDERS} 層。`);
@@ -209,21 +239,49 @@ export const firebaseStore = {
     folders.forEach((folder, index) => { folder.sortOrder = index; folder.updatedAt = Date.now(); });
     await persist();
   },
-  async deleteFolder(id, destinationId) {
-    const folder = data.folders.find(item => item.id === id);
-    if (!folder) throw new Error('找不到這個資料夾。');
-    const descendants = new Set([id]);
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const child of data.folders) if (child.parentId && descendants.has(child.parentId) && !descendants.has(child.id)) { descendants.add(child.id); changed = true; }
+  async moveFolders(ids, parentId = null) {
+    const uniqueIds = [...new Set(ids)];
+    const folders = uniqueIds.map(id => data.folders.find(folder => folder.id === id));
+    if (!folders.length || folders.some(folder => !folder)) throw new Error('部分資料夾已不存在，請重新整理後再試。');
+    if (folders.some(folder => folder.parentId !== folders[0].parentId)) throw new Error('請在相同層級選取資料夾。');
+    if (parentId && !data.folders.some(folder => folder.id === parentId)) throw new Error('找不到移動目的地資料夾。');
+    const selectedIds = new Set(uniqueIds);
+    const descendants = new Set(uniqueIds.flatMap(folderId => [...folderDescendants(folderId, data.folders)]));
+    if (parentId && descendants.has(parentId)) throw new Error('不能移動至已選資料夾或其子資料夾。');
+    if (folders.every(folder => folder.parentId === (parentId || null))) return;
+    const targetDepth = parentId ? folderDepth(parentId) : 0;
+    for (const folder of folders) {
+      const subtree = folderDescendants(folder.id, data.folders);
+      const maxRelativeDepth = Math.max(...[...subtree].map(folderId => folderDepth(folderId) - folderDepth(folder.id)));
+      if (targetDepth + 1 + maxRelativeDepth > MAX_FOLDERS) throw new Error('移動後會超過兩層資料夾限制。');
     }
+    const duplicate = data.folders.find(candidate => candidate.parentId === (parentId || null) && !selectedIds.has(candidate.id) && folders.some(folder => folder.name.toLocaleLowerCase() === candidate.name.toLocaleLowerCase()));
+    if (duplicate) throw new Error('目的地已有同名資料夾，請先重新命名其中一個。');
+    const siblings = data.folders.filter(folder => folder.parentId === (parentId || null) && !selectedIds.has(folder.id));
+    const now = Date.now();
+    folders.forEach((folder, index) => { folder.parentId = parentId || null; folder.sortOrder = siblings.length + index; folder.updatedAt = now; });
+    await persist();
+  },
+  async deleteFolder(id, destinationId) { return this.deleteFolders([id], destinationId); },
+  async deleteFolders(ids, destinationId = null) {
+    const uniqueIds = [...new Set(ids)];
+    const folders = uniqueIds.map(id => data.folders.find(folder => folder.id === id));
+    if (!folders.length || folders.some(folder => !folder)) throw new Error('部分資料夾已不存在，請重新整理後再試。');
+    if (folders.some(folder => folder.parentId !== folders[0].parentId)) throw new Error('請在相同層級選取資料夾。');
+    const selectedIds = new Set(uniqueIds);
+    const descendants = new Set(uniqueIds.flatMap(folderId => [...folderDescendants(folderId, data.folders)]));
     if (destinationId && descendants.has(destinationId)) throw new Error('不能移轉至即將刪除的資料夾或其子資料夾。');
-    const targetDepth = destinationId ? data.folders.find(item => item.id === destinationId)?.parentId ? 2 : 1 : 0;
-    if (data.folders.some(child => child.parentId === id) && targetDepth >= 2) throw new Error('移轉後會超過兩層資料夾限制，請選擇較上層的位置。');
-    data.bookmarks.forEach(item => { if (item.folderId && descendants.has(item.folderId)) item.folderId = destinationId || null; });
-    for (const child of data.folders) if (child.parentId === id) child.parentId = destinationId || null;
-    data.folders = data.folders.filter(item => item.id !== id);
+    const directChildren = data.folders.filter(child => selectedIds.has(child.parentId));
+    const targetDepth = destinationId ? folderDepth(destinationId) : 0;
+    if (directChildren.length && targetDepth >= MAX_FOLDERS) throw new Error('移轉後會超過兩層資料夾限制，請選擇較上層的位置。');
+    const childNames = directChildren.map(child => child.name.toLocaleLowerCase());
+    if (new Set(childNames).size !== childNames.length) throw new Error('子資料夾之間有同名項目，請先重新命名再刪除。');
+    const duplicate = data.folders.find(candidate => candidate.parentId === (destinationId || null) && !selectedIds.has(candidate.id) && directChildren.some(child => child.name.toLocaleLowerCase() === candidate.name.toLocaleLowerCase()));
+    if (duplicate) throw new Error('移轉位置已有同名子資料夾，請選擇其他位置或先重新命名。');
+    const now = Date.now();
+    data.bookmarks.forEach(item => { if (item.folderId && descendants.has(item.folderId)) { item.folderId = destinationId || null; item.updatedAt = now; } });
+    for (const child of directChildren) { child.parentId = destinationId || null; child.updatedAt = now; }
+    data.folders = data.folders.filter(folder => !selectedIds.has(folder.id));
     await persist();
   },
   async importBatch(records) {
