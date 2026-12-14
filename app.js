@@ -543,15 +543,32 @@ function openBookmarkForm(id = '') {
   const item = id ? getBookmark(id) : null;
   if (id && (!item || item.deletedAt)) return toast('找不到這筆收藏，請重新整理後再試。', 'error');
   const editing = Boolean(item);
+  let selectedFolderId = item?.folderId || null;
+  const bookmarkFolderDestinations = [{ id: null, label: '未分類' }, ...state.folders.map(folder => ({ id: folder.id, label: folderPath(folder.id, state.folders) })).sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant'))];
+  const folderSearchToggle = state.folders.length > 1 ? '<button type="button" class="small-button" id="toggleBookmarkFolderSearch" aria-expanded="false">⌕ 搜尋資料夾</button>' : '';
+  const folderSearchInput = state.folders.length > 1 ? '<input id="bookmarkFolderSearch" class="hidden" type="search" aria-label="搜尋資料夾名稱或路徑" placeholder="輸入資料夾名稱或路徑…" autocomplete="off">' : '';
   const form = `<form id="bookmarkForm" novalidate>
     <div class="form-field"><label for="bookmarkUrl">網頁網址 <span class="required-mark">必填</span></label><input id="bookmarkUrl" name="url" type="text" maxlength="2048" placeholder="https://example.com" value="${esc(item?.url || '')}" required autocomplete="url"><small class="field-hint">貼上網址即可；未輸入協定時會自動補上 https://。僅接受 HTTP 或 HTTPS。</small><p class="field-error hidden" id="urlError"></p></div>
     <div class="form-field"><label for="bookmarkTitle">標題</label><input id="bookmarkTitle" name="title" type="text" maxlength="200" placeholder="留白時使用網址網域作為標題" value="${esc(item?.title || '')}"><small class="field-hint">最多 200 個字元。</small></div>
-    <div class="form-row paired-fields"><div class="form-field"><label for="folderId">資料夾</label>${folderSelect(item?.folderId || '')}<small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
+    <div class="form-row paired-fields"><div class="form-field"><div class="folder-location-label-row"><label for="folderId">資料夾</label>${folderSearchToggle}</div>${folderSearchInput}${folderSelect(item?.folderId || '')}<small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
     <div class="form-field"><label for="bookmarkNotes">備註</label><textarea id="bookmarkNotes" name="notes" maxlength="5000" rows="4" placeholder="記下重點或之後想回來看的原因。">${esc(item?.notes || '')}</textarea><small class="field-hint">最多 5,000 個字元。</small></div>
     <label class="favorite-check"><input id="bookmarkFavorite" type="checkbox" ${item?.isFavorite ? 'checked' : ''}><span class="checkmark">★</span><span><strong>加入常用清單</strong><small>顯示在首頁，最多 10 筆。</small></span></label>
     <div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="saveBookmark">${editing ? '儲存變更' : '收進我的網頁'}</button></div>
   </form>`;
   showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', editing ? '編輯收藏' : '新增網頁', editing ? '更新網址、名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。')}${form}`);
+  if (state.folders.length > 1) {
+    bindDestinationSearch('bookmarkFolderSearch', 'folderId', bookmarkFolderDestinations);
+    $('#folderId').addEventListener('change', () => { selectedFolderId = $('#folderId').value || null; });
+    $('#toggleBookmarkFolderSearch').addEventListener('click', event => {
+      const search = $('#bookmarkFolderSearch');
+      const expanded = search.classList.contains('hidden');
+      search.classList.toggle('hidden', !expanded);
+      event.currentTarget.setAttribute('aria-expanded', String(expanded));
+      event.currentTarget.textContent = expanded ? '收起搜尋' : '⌕ 搜尋資料夾';
+      if (expanded) search.focus();
+      else { search.value = ''; search.dispatchEvent(new Event('input')); }
+    });
+  }
   $('#bookmarkUrl').addEventListener('input', () => { $('#urlError').classList.add('hidden'); $('#bookmarkUrl').setAttribute('aria-invalid', 'false'); });
   $('#bookmarkForm').addEventListener('submit', async event => {
     event.preventDefault();
@@ -581,7 +598,7 @@ function openBookmarkForm(id = '') {
     }
     const isFavorite = $('#bookmarkFavorite').checked;
     if (isFavorite && !item?.isFavorite && favoriteBookmarks().length >= MAX_FAVORITES) return toast('常用清單最多 10 筆，請先移出一筆。', 'error');
-    const data = { url: parsed.url, normalizedUrl: parsed.normalizedUrl, title, folderId: $('#folderId').value || null, tags, notes, isFavorite, favoriteOrder: isFavorite ? (item?.favoriteOrder ?? favoriteBookmarks().length) : null, source: item?.source || 'manual' };
+    const data = { url: parsed.url, normalizedUrl: parsed.normalizedUrl, title, folderId: $('#folderId').disabled ? selectedFolderId : $('#folderId').value || null, tags, notes, isFavorite, favoriteOrder: isFavorite ? (item?.favoriteOrder ?? favoriteBookmarks().length) : null, source: item?.source || 'manual' };
     setBusy(submit, true, '儲存中…');
     try {
       if (editing) await firebaseStore.updateBookmark(item.id, data); else await firebaseStore.addBookmark(data);
