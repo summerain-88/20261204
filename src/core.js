@@ -3,7 +3,7 @@ export const MAX_FAVORITES = 10;
 export const MAX_FOLDERS = 2;
 export const DEFAULT_FOLDER_ICON = 'folder';
 export const FOLDER_ICONS = [
-  { id: 'folder', emoji: '📁', label: '一般' },
+  { id: 'folder', emoji: '▰', label: '一般' },
   { id: 'work', emoji: '💼', label: '工作' },
   { id: 'study', emoji: '📚', label: '學習' },
   { id: 'ideas', emoji: '💡', label: '靈感' },
