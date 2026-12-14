@@ -109,6 +109,7 @@ function titleForView() {
   if (state.view === 'home') return ['首頁', '常用收藏與最近整理的網頁都在這裡。'];
   if (state.view === 'trash') return ['回收桶', `移除的網頁會保留 ${TRASH_DAYS} 天，你可以在期限內還原或永久刪除。`];
   if (state.view === 'memories') return ['回憶網頁', '依上次開啟時間與收藏日期，重新想起曾經收好的網頁。'];
+  if (state.view === 'faq') return ['常見問題', '快速查看收藏、資料夾與整理方式的說明。'];
   if (state.view === 'settings') return ['偏好設定', '調整分類、外觀與回憶提醒方式。設定會儲存在這台瀏覽器。'];
   if (state.folderId && getFolder(state.folderId)) {
     const folder = getFolder(state.folderId);
@@ -131,7 +132,7 @@ function setPageHeader() {
     $('#pageDescription').textContent = description;
   }
   $('#welcomeBanner').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query));
-  $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories'].includes(state.view));
+  $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories', 'faq'].includes(state.view));
   $('#folderBack').classList.toggle('hidden', !state.folderId || state.view !== 'all' || Boolean(state.query));
   const createFolderButton = $('#createFolderButton');
   const canCreateFolderHere = !state.folderId || folderDepth(state.folderId, state.folders) < 2;
@@ -385,6 +386,19 @@ function renderSettings() {
   $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('網頁編排','舒適卡片留白較多；緊湊排列縮小間距，一頁可瀏覽更多收藏。','density',[['comfortable','舒適卡片'],['compact','緊湊排列']])}</section><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div>`;
 }
 
+function renderFaq() {
+  const questions = [
+    ['收藏和資料夾會同步到哪裡？', '使用 Google 登入後，網頁收藏、資料夾與回收桶會保存到 Firebase，並依 Google 帳號同步。外觀、字體大小與卡片編排偏好則保存在目前使用的瀏覽器。'],
+    ['要怎麼新增子資料夾？', '先進入要放置子資料夾的資料夾，再按頁面上方的「新增子資料夾」。資料夾最多兩層。'],
+    ['如何移動多個網頁或資料夾？', '進入「所有網頁」，按「多選整理」，勾選要整理的項目後選擇「移動網頁」或「移動資料夾」。資料夾需在相同層級選取。'],
+    ['可以怎麼排序網頁和資料夾？', '在「所有網頁」中，資料夾與網頁各自有排序選單。資料夾可選自訂、名稱或建立時間；網頁可依標籤、名稱、收藏時間或最近開啟排序。'],
+    ['移到回收桶的網頁可以還原嗎？', `可以。回收桶中的網頁會保留 ${TRASH_DAYS} 天；到期前可還原，也可以選擇永久刪除。`],
+    ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。'],
+    ['字體大小和卡片編排會同步到其他裝置嗎？', '這些偏好設定保存在目前瀏覽器中，不會同步到其他裝置。登入同一 Google 帳號可以同步收藏資料。']
+  ];
+  $('#contentArea').innerHTML = `<div class="faq-list">${questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('')}</div>`;
+}
+
 function render() {
   if (!state.user) return;
   setPageHeader();
@@ -392,6 +406,7 @@ function render() {
   else if (state.view === 'home') renderHome();
   else if (state.view === 'trash') renderTrash();
   else if (state.view === 'memories') renderMemories();
+  else if (state.view === 'faq') renderFaq();
   else if (state.view === 'settings') renderSettings();
   else renderBookmarks();
 }
@@ -882,7 +897,7 @@ async function performAction(action, id, button) {
       break;
     }
     case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
-    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div>`, false); break;
+    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'favorite': await toggleFavorite(id); break;
@@ -972,7 +987,7 @@ onAuthStateChanged(auth, async user => {
 
 document.addEventListener('click', event => {
   const viewButton = event.target.closest('[data-view]');
-  if (viewButton) { switchView(viewButton.dataset.view); return; }
+  if (viewButton) { if (viewButton.closest('#modal')) closeModal(); switchView(viewButton.dataset.view); return; }
   const folderButton = event.target.closest('[data-folder]');
   if (folderButton) { switchView('all', folderButton.dataset.folder); return; }
   const actionButton = event.target.closest('[data-action]');
@@ -1020,7 +1035,7 @@ document.addEventListener('keydown', event => {
 $('#searchInput').addEventListener('input', event => {
   state.query = event.target.value.trim();
   clearSelection();
-  if (state.query && ['trash', 'memories', 'settings'].includes(state.view)) state.view = 'all';
+  if (state.query && ['trash', 'memories', 'settings', 'faq'].includes(state.view)) state.view = 'all';
   render();
 });
 document.addEventListener('change', event => {
