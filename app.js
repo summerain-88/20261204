@@ -413,14 +413,14 @@ function folderSelect(selected = '', includeUnfiled = true, id = 'folderId') {
   return `<select id="${id}" name="${id}">${includeUnfiled ? `<option value="" ${selected ? '' : 'selected'}>未分類</option>` : ''}${folders.map(folder => `<option value="${esc(folder.id)}" ${selected === folder.id ? 'selected' : ''}>${'　'.repeat(Math.max(0, folderDepth(folder.id, state.folders) - 1))}${esc(folder.name)}</option>`).join('')}</select>`;
 }
 
-function folderParentOptions(folder) {
+function folderParentDestinations(folder) {
   const descendants = folderDescendants(folder.id, state.folders);
   const currentDepth = folderDepth(folder.id, state.folders);
   const maxRelativeDepth = Math.max(...[...descendants].map(id => folderDepth(id, state.folders) - currentDepth));
   const destinations = [...state.folders]
     .filter(candidate => !descendants.has(candidate.id) && folderDepth(candidate.id, state.folders) + 1 + maxRelativeDepth <= MAX_FOLDERS)
     .sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant'));
-  return `<select id="editFolderParent" name="parentId"><option value="" ${folder.parentId ? '' : 'selected'}>最上層</option>${destinations.map(candidate => `<option value="${esc(candidate.id)}" ${folder.parentId === candidate.id ? 'selected' : ''}>${esc(folderPath(candidate.id, state.folders))}</option>`).join('')}</select>`;
+  return [{ id: null, label: '最上層' }, ...destinations.map(candidate => ({ id: candidate.id, label: folderPath(candidate.id, state.folders) }))];
 }
 
 function openBookmarkForm(id = '') {
@@ -518,9 +518,21 @@ function openFolderManager(parentId = null) {
 function openFolderEditDialog(id) {
   const folder = getFolder(id);
   if (!folder) return toast('找不到這個資料夾，請重新整理後再試。', 'error');
-  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱、位置或圖示，也可以移轉內容後刪除資料夾。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div><div class="form-field"><label for="editFolderParent">資料夾位置</label>${folderParentOptions(folder)}<small class="field-hint">資料夾最多兩層；移動後，裡面的子資料夾會一起保留。</small></div>${folderIconPicker(getFolderIconId(folder))}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button">儲存變更</button></div></form>`, true);
+  const destinations = folderParentDestinations(folder);
+  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱、位置或圖示，也可以移轉內容後刪除資料夾。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div><div class="form-field"><div class="folder-location-label-row"><label for="editFolderParent">資料夾位置</label><button type="button" class="small-button" id="toggleFolderParentSearch" aria-expanded="false">⌕ 搜尋位置</button></div><input id="editFolderParentSearch" class="hidden" type="search" aria-label="搜尋資料夾位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="editFolderParent" name="parentId">${destinationOptions(destinations, folder.parentId)}</select><small class="field-hint">資料夾最多兩層；移動後，裡面的子資料夾會一起保留。</small></div>${folderIconPicker(getFolderIconId(folder))}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button" id="saveFolderButton">儲存變更</button></div></form>`, true);
+  bindDestinationSearch('editFolderParentSearch', 'editFolderParent', destinations, 'saveFolderButton');
+  $('#toggleFolderParentSearch').addEventListener('click', event => {
+    const search = $('#editFolderParentSearch');
+    const expanded = search.classList.contains('hidden');
+    search.classList.toggle('hidden', !expanded);
+    event.currentTarget.setAttribute('aria-expanded', String(expanded));
+    event.currentTarget.textContent = expanded ? '收起搜尋' : '⌕ 搜尋位置';
+    if (expanded) search.focus();
+    else { search.value = ''; search.dispatchEvent(new Event('input')); }
+  });
   $('#editFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
+    if ($('#editFolderParent').disabled) return;
     const button = event.submitter;
     const name = $('#editFolderName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
@@ -618,8 +630,8 @@ function folderDeleteDestinations(ids) {
   });
 }
 
-function destinationOptions(destinations) {
-  return destinations.map(destination => `<option value="${esc(destination.id || '')}">${esc(destination.label)}</option>`).join('');
+function destinationOptions(destinations, selectedId = undefined) {
+  return destinations.map(destination => `<option value="${esc(destination.id || '')}" ${selectedId !== undefined && (destination.id || '') === (selectedId || '') ? 'selected' : ''}>${esc(destination.label)}</option>`).join('');
 }
 
 function bindDestinationSearch(searchId, selectId, destinations, submitId) {
@@ -637,9 +649,12 @@ function bindDestinationSearch(searchId, selectId, destinations, submitId) {
       return;
     }
     const keepSelection = matches.some(destination => (destination.id || '') === selectedValue);
-    select.innerHTML = destinationOptions(matches);
-    select.value = keepSelection ? selectedValue : matches[0].id || '';
-    selectedValue = select.value;
+    const retainedSelection = !keepSelection && destinations.some(destination => (destination.id || '') === selectedValue)
+      ? destinations.filter(destination => (destination.id || '') === selectedValue).map(destination => `<option value="${esc(destination.id || '')}" selected hidden>${esc(destination.label)}</option>`).join('')
+      : '';
+    select.innerHTML = `${retainedSelection}${destinationOptions(matches, keepSelection ? selectedValue : undefined)}`;
+    if (keepSelection || retainedSelection) select.value = selectedValue;
+    else selectedValue = select.value;
     select.disabled = false;
     if (submit) submit.disabled = false;
   };
