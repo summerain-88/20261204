@@ -153,7 +153,7 @@ function bookmarkCard(item, options = {}) {
   const bookmarkDates = `<span class="bookmark-date-info"><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>${item.lastOpenedAt ? `最近開啟 ${esc(formatDate(item.lastOpenedAt))}` : '尚未開啟'}</span></span>`;
   return `<article class="bookmark-card ${options.favoriteControls ? 'favorite-sort-card' : ''} ${options.selectionMode ? `selectable-card ${options.selected ? 'is-selected' : ''}` : ''}" ${draggable} ${selectionAttrs}>
     <div class="bookmark-card-top">${selectionMark}<span class="site-mark">${esc(letter || '網')}</span><div class="bookmark-site"><span class="bookmark-domain">${esc(host)}</span><span class="bookmark-folder">${esc(folder ? folderPath(folder.id, state.folders) : '未分類')}</span></div>${cardActions}</div>
-    <h3>${esc(item.title)}</h3><p class="bookmark-note ${item.notes ? '' : 'bookmark-note-empty'}">${item.notes ? esc(item.notes) : '&nbsp;'}</p>${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}
+    <h3>${esc(item.title)}</h3><p class="bookmark-note ${item.notes ? '' : 'bookmark-note-empty'}">${item.notes ? esc(item.notes) : '&nbsp;'}</p><div class="bookmark-tag-slot">${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}</div>
     <div class="bookmark-card-footer">${bookmarkDates}${favoriteControls}<span class="open-count">已開啟 ${Number(item.openCount) || 0} 次　↗</span></div>
   </article>`;
 }
@@ -178,12 +178,13 @@ function resultsForQuery() {
 
 function foldersForQuery() {
   const query = state.query.toLocaleLowerCase('zh-Hant');
+  const pathQuery = query.includes('/') || query.includes('／');
   const allowed = state.folderId ? folderDescendants(state.folderId, state.folders) : null;
   return state.folders.map(folder => {
     if (allowed && !allowed.has(folder.id)) return null;
     const name = folder.name.toLocaleLowerCase('zh-Hant');
     const path = folderPath(folder.id, state.folders).toLocaleLowerCase('zh-Hant');
-    const score = name === query ? 100 : name.startsWith(query) ? 90 : name.includes(query) ? 80 : path.includes(query) ? 60 : 0;
+    const score = name === query ? 100 : name.startsWith(query) ? 90 : name.includes(query) ? 80 : pathQuery && path.includes(query) ? 60 : 0;
     return score ? { folder, score } : null;
   }).filter(Boolean).sort((a, b) => b.score - a.score || compareFolderOrder(a.folder, b.folder)).map(result => result.folder);
 }
