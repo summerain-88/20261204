@@ -215,20 +215,21 @@ function renderBookmarks() {
   if (state.sortBy === 'title') items.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'));
   else if (state.sortBy === 'opened') items.sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
   else if (!state.query) items.sort((a, b) => b.createdAt - a.createdAt);
+  if (!state.query) items.sort((a, b) => {
+    const firstTagA = (a.tags?.[0] || '').trim();
+    const firstTagB = (b.tags?.[0] || '').trim();
+    if (!firstTagA) return firstTagB ? 1 : 0;
+    if (!firstTagB) return -1;
+    return firstTagA.localeCompare(firstTagB, 'zh-Hant', { sensitivity: 'base' });
+  });
   const folders = state.query ? [] : state.folders.filter(folder => (folder.parentId || null) === (state.folderId || null)).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'zh-Hant'));
   const folderResults = state.query ? foldersForQuery() : [];
   const visibleFolders = state.query ? folderResults : folders;
   const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span><label class="sort-select">排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label></div>`;
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
-  const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : '資料夾'}</h2><span>${visibleFolders.length} 個</span></div><div class="drive-folder-grid">${visibleFolders.map(folder => `<button class="drive-folder" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div></section>` : '';
-  const grouped = items.length && !state.query ? (() => {
-    const groups = new Map();
-    for (const item of items) {
-      const tag = item.tags?.[0] || '未加標籤';
-      groups.set(tag, [...(groups.get(tag) || []), item]);
-    }
-    return `<div class="tag-groups">${[...groups].map(([tag, members]) => `<details class="tag-group" open><summary><span class="tag-group-dot"></span><strong>${esc(tag)}</strong><span>${members.length} 個網頁</span></summary><div class="bookmarks-grid">${members.map(item => bookmarkCard(item)).join('')}</div></details>`).join('')}</div>`;
-  })() : `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>`;
+  const canAddChildFolder = !state.query && Boolean(state.folderId) && folderDepth(state.folderId, state.folders) < 2;
+  const folderMarkup = visibleFolders.length || canAddChildFolder ? `<section class="drive-section"><div class="drive-section-heading"><div><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2>${state.folderId && !state.query ? '<p>子資料夾只會出現在目前資料夾內。</p>' : ''}</div>${canAddChildFolder ? '<button class="secondary-button" data-action="create-folder">＋ 新增子資料夾</button>' : `<span>${visibleFolders.length} 個</span>`}</div>${visibleFolders.length ? `<div class="drive-folder-grid">${visibleFolders.map(folder => `<button class="drive-folder" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div>` : ''}</section>` : '';
+  const grouped = `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
   const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><div><h2>${fileTitle}</h2>${!state.query ? '<p>相同第一標籤的收藏會相鄰排列；子資料夾可自行新增。</p>' : ''}</div><span>${items.length} 個</span></div>${grouped}</section>` : '';
   $('#contentArea').innerHTML = `${selector}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
@@ -425,6 +426,30 @@ function openFolderManager(parentId = null) {
   });
 }
 
+function openCreateFolderDialog(parentId = null) {
+  if (parentId && (!getFolder(parentId) || folderDepth(parentId, state.folders) >= 2)) return toast('這個位置已達資料夾層級上限。', 'error');
+  const parentName = parentId ? getFolder(parentId).name : '';
+  const title = parentId ? '新增子資料夾' : '新增資料夾';
+  const description = parentId ? `這個子資料夾會建立在「${esc(parentName)}」裡。` : '新資料夾會建立在最上層。';
+  showModal(`${modalHeader('NEW FOLDER', title, description)}<form id="createFolderForm"><div class="form-field"><label for="createFolderName">資料夾名稱</label><input id="createFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">＋ ${title}</button></div></form>`, true);
+  $('#createFolderForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.submitter;
+    const name = $('#createFolderName').value.trim();
+    if (!name) return toast('請輸入資料夾名稱。', 'error');
+    setBusy(button, true, '建立中…');
+    try {
+      await firebaseStore.saveFolder({ name, parentId });
+      await reload();
+      closeModal();
+      toast(parentId ? '子資料夾已建立。' : '資料夾已建立。');
+    } catch (error) {
+      setBusy(button, false);
+      toast(error.message || '建立資料夾失敗。', 'error');
+    }
+  });
+}
+
 function openFolderDelete(id) {
   const folder = getFolder(id);
   if (!folder) return;
@@ -574,7 +599,7 @@ async function performAction(action, id, button) {
     case 'add': openBookmarkForm(); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
-    case 'create-folder': openFolderManager(state.folderId); break;
+    case 'create-folder': openCreateFolderDialog(state.folderId); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-back': {
       const parentId = getFolder(state.folderId)?.parentId || null;
