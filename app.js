@@ -122,7 +122,7 @@ function setPageHeader() {
   const createFolderButton = $('#createFolderButton');
   const canCreateFolderHere = !state.folderId || folderDepth(state.folderId, state.folders) < 2;
   createFolderButton.classList.toggle('hidden', state.view !== 'all' || !canCreateFolderHere);
-  createFolderButton.innerHTML = state.folderId ? '<span>▰</span><span class="folder-create-copy"><strong>新增子資料夾</strong><small>子資料夾只會出現在目前資料夾內</small></span>' : '<span>▰</span> 新增資料夾';
+  createFolderButton.innerHTML = state.folderId ? '<span>▰</span> 新增子資料夾' : '<span>▰</span> 新增資料夾';
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   $('#clearSearch').classList.toggle('hidden', !state.query);
@@ -240,14 +240,15 @@ function renderBookmarks() {
   const folders = state.query ? [] : childFolders(state.folderId || null);
   const folderResults = state.query ? foldersForQuery() : [];
   const visibleFolders = state.query ? folderResults : folders;
-  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span><label class="sort-select">排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label></div>`;
+  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span></div>`;
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
   const folderSortControl = visibleFolders.length && !state.query ? `<label class="sort-select">資料夾排序<select id="folderSortSelect"><option value="custom" ${state.folderSortBy === 'custom' ? 'selected' : ''}>自訂（可拖曳）</option><option value="name" ${state.folderSortBy === 'name' ? 'selected' : ''}>名稱 A–Z</option><option value="newest" ${state.folderSortBy === 'newest' ? 'selected' : ''}>建立時間：新到舊</option><option value="oldest" ${state.folderSortBy === 'oldest' ? 'selected' : ''}>建立時間：舊到新</option></select></label>` : '';
+  const bookmarkSortControl = `<label class="sort-select">網頁排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label>`;
   const folderDragAttrs = !state.query && state.folderSortBy === 'custom' ? 'draggable="true"' : '';
-  const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2><div class="drive-folder-tools">${folderSortControl}<span>${visibleFolders.length} 個</span></div></div><div class="drive-folder-grid" id="driveFolderGrid">${visibleFolders.map(folder => `<button class="drive-folder" ${folderDragAttrs} data-folder-reorder-id="${esc(folder.id)}" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div></section>` : '';
+  const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2><div class="drive-folder-tools">${folderSortControl}${bookmarkSortControl}<span>${visibleFolders.length} 個</span></div></div><div class="drive-folder-grid" id="driveFolderGrid">${visibleFolders.map(folder => `<button class="drive-folder" ${folderDragAttrs} data-folder-reorder-id="${esc(folder.id)}" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div></section>` : '';
   const grouped = `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
-  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><div><h2>${fileTitle}</h2>${!state.query ? '<p>相同第一標籤的收藏會相鄰排列。</p>' : ''}</div><span>${items.length} 個</span></div>${grouped}</section>` : '';
+  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><div><h2>${fileTitle}</h2>${!state.query ? '<p>相同第一標籤的收藏會相鄰排列。</p>' : ''}</div><div class="drive-folder-tools">${visibleFolders.length ? '' : bookmarkSortControl}<span>${items.length} 個</span></div></div>${grouped}</section>` : '';
   $('#contentArea').innerHTML = `${selector}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
   $('#sortSelect')?.addEventListener('change', event => { state.sortBy = event.target.value; render(); });
   $('#folderSortSelect')?.addEventListener('change', event => {
@@ -438,7 +439,7 @@ function openFolderManager(parentId = null) {
     const index = siblings.findIndex(candidate => candidate.id === folder.id);
     return `<form class="folder-manager-row" data-folder-form="${esc(folder.id)}" data-parent-id="${esc(folder.parentId || '')}"><button class="folder-drag-handle" type="button" draggable="true" data-folder-drag="${esc(folder.id)}" aria-label="拖曳排序 ${esc(folder.name)}" title="拖曳排序">⠿</button><span class="folder-manager-path">${folder.parentId ? '↳ ' : '▱ '}${esc(folder.name)}<small>${esc(folderPath(folder.id, state.folders))} · ${countInFolder(folder.id)} 筆直接收藏</small></span><input name="name" aria-label="重新命名 ${esc(folder.name)}" maxlength="100" value="${esc(folder.name)}"><div class="folder-row-actions"><button class="tiny-icon" type="button" data-action="folder-up" data-id="${esc(folder.id)}" aria-label="上移" ${index === 0 ? 'disabled' : ''}>↑</button><button class="tiny-icon" type="button" data-action="folder-down" data-id="${esc(folder.id)}" aria-label="下移" ${index === siblings.length - 1 ? 'disabled' : ''}>↓</button><button class="small-button" type="submit">儲存</button><button class="tiny-icon danger-icon" type="button" data-action="folder-delete" data-id="${esc(folder.id)}" aria-label="刪除 ${esc(folder.name)}">×</button></div></form>`;
   }).join('');
-  const creationTitle = parentId ? `在「${esc(parentName)}」內新增子資料夾` : '新資料夾會建立在最上層。';
+  const creationTitle = parentId ? `在「${parentName}」內新增子資料夾` : '新資料夾會建立在最上層。';
   showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 拖曳把手即可調整同一層的順序。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div><button type="submit" class="primary-button">＋ ${parentId ? '建立子資料夾' : '建立資料夾'}</button></form><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty">尚未建立資料夾。</p>'}</div>` , true);
   $('#newFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
@@ -487,7 +488,7 @@ function openCreateFolderDialog(parentId = null) {
   if (parentId && (!getFolder(parentId) || folderDepth(parentId, state.folders) >= 2)) return toast('這個位置已達資料夾層級上限。', 'error');
   const parentName = parentId ? getFolder(parentId).name : '';
   const title = parentId ? '新增子資料夾' : '新增資料夾';
-  const description = parentId ? `這個子資料夾會建立在「${esc(parentName)}」裡。` : '新資料夾會建立在最上層。';
+  const description = parentId ? `這個子資料夾會建立在「${parentName}」裡。子資料夾只會出現在目前資料夾內。` : '新資料夾會建立在最上層。';
   showModal(`${modalHeader('NEW FOLDER', title, description)}<form id="createFolderForm"><div class="form-field"><label for="createFolderName">資料夾名稱</label><input id="createFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">＋ ${title}</button></div></form>`, true);
   $('#createFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
