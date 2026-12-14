@@ -187,16 +187,31 @@ export const mockStore = {
   async saveFolder({ id, name, parentId, iconId }) {
     const normalizedName = String(name || '').trim();
     if (!normalizedName || normalizedName.length > 100) throw new Error('資料夾名稱須為 1 至 100 個字元。');
-    const sibling = data.folders.find(folder => folder.parentId === (parentId || null) && folder.id !== id && folder.name.toLocaleLowerCase() === normalizedName.toLocaleLowerCase());
+    const folder = id ? data.folders.find(item => item.id === id) : null;
+    if (id && !folder) throw new Error('找不到這個資料夾。');
+    const nextParentId = parentId || null;
+    if (nextParentId && !data.folders.some(item => item.id === nextParentId)) throw new Error('找不到資料夾位置。');
+    const subtree = folder ? folderDescendants(id, data.folders) : new Set();
+    if (nextParentId && subtree.has(nextParentId)) throw new Error('不能將資料夾移入自己或子資料夾。');
+    const currentDepth = folder ? folderDepth(id) : 0;
+    const maxRelativeDepth = folder ? Math.max(...[...subtree].map(folderId => folderDepth(folderId) - currentDepth)) : 0;
+    if ((nextParentId ? folderDepth(nextParentId) : 0) + 1 + maxRelativeDepth > MAX_FOLDERS) throw new Error(`資料夾最多只能有 ${MAX_FOLDERS} 層；這個位置會超過限制。`);
+    const sibling = data.folders.find(item => item.parentId === nextParentId && item.id !== id && item.name.toLocaleLowerCase() === normalizedName.toLocaleLowerCase());
     if (sibling) throw new Error('同一層已有同名資料夾。');
+    const targetIconId = folder ? getFolderIcon(iconId || getFolderIconId(folder)).id : null;
+    const nextId = folder && targetIconId !== getFolderIconId(folder) ? `${folder.id.replace(/--icon-[a-z]+$/, '')}--icon-${targetIconId}` : folder?.id;
+    if (nextId && nextId !== folder.id && data.folders.some(item => item.id === nextId)) throw new Error('這個資料夾圖示更新失敗，請重新整理後再試。');
     if (id) {
-      const folder = data.folders.find(item => item.id === id);
-      if (!folder) throw new Error('找不到這個資料夾。');
       const now = Date.now();
-      const targetIconId = getFolderIcon(iconId || getFolderIconId(folder)).id;
+      if (folder.parentId !== nextParentId) {
+        const previousParentId = folder.parentId || null;
+        const previousSiblings = data.folders.filter(item => item.parentId === previousParentId && item.id !== id).sort((a, b) => a.sortOrder - b.sortOrder);
+        previousSiblings.forEach((item, index) => { if (item.sortOrder !== index) { item.sortOrder = index; item.updatedAt = now; } });
+        const nextSiblings = data.folders.filter(item => item.parentId === nextParentId && item.id !== id);
+        folder.parentId = nextParentId;
+        folder.sortOrder = nextSiblings.length;
+      }
       if (targetIconId !== getFolderIconId(folder)) {
-        const nextId = `${folder.id.replace(/--icon-[a-z]+$/, '')}--icon-${targetIconId}`;
-        if (data.folders.some(item => item.id === nextId)) throw new Error('這個資料夾圖示更新失敗，請重新整理後再試。');
         for (const child of data.folders) if (child.parentId === id) { child.parentId = nextId; child.updatedAt = now; }
         for (const bookmark of data.bookmarks) if (bookmark.folderId === id) { bookmark.folderId = nextId; bookmark.updatedAt = now; }
         folder.id = nextId;
@@ -204,11 +219,9 @@ export const mockStore = {
       folder.name = normalizedName;
       folder.updatedAt = now;
     } else {
-      if (parentId && !data.folders.some(folder => folder.id === parentId)) throw new Error('找不到上層資料夾。');
-      if (parentId && folderDepth(parentId) >= MAX_FOLDERS) throw new Error(`資料夾最多只能建立 ${MAX_FOLDERS} 層。`);
-      const siblings = data.folders.filter(folder => folder.parentId === (parentId || null));
+      const siblings = data.folders.filter(folder => folder.parentId === nextParentId);
       const folderId = `${makeId('folder')}--icon-${getFolderIcon(iconId || DEFAULT_FOLDER_ICON).id}`;
-      data.folders.push({ id: folderId, name: normalizedName, parentId: parentId || null, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
+      data.folders.push({ id: folderId, name: normalizedName, parentId: nextParentId, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
     }
     persist();
   },

@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, searchScore, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-management-bulk-20261214';
+import { firebaseStore } from './src/firebase-store.js?v=folder-edit-location-20261214';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
@@ -260,7 +260,7 @@ function renderBookmarks() {
   const bulkToolbar = state.selectionMode ? `<div class="bulk-toolbar"><span>已選 ${selectedFolderCount} 個資料夾、${selectedBookmarkCount} 個網頁</span><div class="bulk-toolbar-actions"><button class="small-button" data-action="select-all">全選目前項目</button><button class="small-button" data-action="clear-selection">清除選取</button>${selectedBookmarkCount ? `<button class="small-button" data-action="bulk-move-bookmarks">移動網頁</button><button class="small-button" data-action="bulk-trash-bookmarks">移至回收桶</button>` : ''}${selectedFolderCount ? `<button class="small-button" id="bulkMoveFoldersButton">移動資料夾</button><button class="small-button destructive" data-action="bulk-delete-folders">刪除資料夾</button>` : ''}</div></div>` : '';
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
   const folderSortControl = visibleFolders.length && !state.query ? `<label class="sort-select">資料夾排序<select id="folderSortSelect"><option value="custom" ${state.folderSortBy === 'custom' ? 'selected' : ''}>自訂（可拖曳）</option><option value="name" ${state.folderSortBy === 'name' ? 'selected' : ''}>名稱 A–Z</option><option value="newest" ${state.folderSortBy === 'newest' ? 'selected' : ''}>建立時間：新到舊</option><option value="oldest" ${state.folderSortBy === 'oldest' ? 'selected' : ''}>建立時間：舊到新</option></select></label>` : '';
-  const bookmarkSortControl = `<label class="sort-select">網頁排序<select id="sortSelect"><option value="tag" ${state.sortBy === 'tag' ? 'selected' : ''}>依標籤</option><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label>`;
+  const bookmarkSortControl = `<label class="sort-select">網頁排序<select id="sortSelect"><option value="tag" ${state.sortBy === 'tag' ? 'selected' : ''}>依標籤</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>名稱 A–Z</option><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label>`;
   const folderDragAttrs = !state.query && !state.selectionMode && state.folderSortBy === 'custom' ? 'draggable="true"' : '';
   const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2><div class="drive-folder-tools">${folderSortControl}<span>${visibleFolders.length} 個</span></div></div><div class="drive-folder-grid" id="driveFolderGrid">${visibleFolders.map(folder => {
     const selected = state.selectedFolderIds.has(folder.id);
@@ -395,6 +395,16 @@ function folderSelect(selected = '', includeUnfiled = true, id = 'folderId') {
   return `<select id="${id}" name="${id}">${includeUnfiled ? `<option value="" ${selected ? '' : 'selected'}>未分類</option>` : ''}${folders.map(folder => `<option value="${esc(folder.id)}" ${selected === folder.id ? 'selected' : ''}>${'　'.repeat(Math.max(0, folderDepth(folder.id, state.folders) - 1))}${esc(folder.name)}</option>`).join('')}</select>`;
 }
 
+function folderParentOptions(folder) {
+  const descendants = folderDescendants(folder.id, state.folders);
+  const currentDepth = folderDepth(folder.id, state.folders);
+  const maxRelativeDepth = Math.max(...[...descendants].map(id => folderDepth(id, state.folders) - currentDepth));
+  const destinations = [...state.folders]
+    .filter(candidate => !descendants.has(candidate.id) && folderDepth(candidate.id, state.folders) + 1 + maxRelativeDepth <= MAX_FOLDERS)
+    .sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant'));
+  return `<select id="editFolderParent" name="parentId"><option value="" ${folder.parentId ? '' : 'selected'}>最上層</option>${destinations.map(candidate => `<option value="${esc(candidate.id)}" ${folder.parentId === candidate.id ? 'selected' : ''}>${esc(folderPath(candidate.id, state.folders))}</option>`).join('')}</select>`;
+}
+
 function openBookmarkForm(id = '') {
   const item = id ? getBookmark(id) : null;
   if (id && (!item || item.deletedAt)) return toast('找不到這筆收藏，請重新整理後再試。', 'error');
@@ -487,7 +497,7 @@ function openFolderManager(parentId = null) {
 function openFolderEditDialog(id) {
   const folder = getFolder(id);
   if (!folder) return toast('找不到這個資料夾，請重新整理後再試。', 'error');
-  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱或圖示，也可以移轉內容後刪除資料夾。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div>${folderIconPicker(getFolderIconId(folder))}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button">儲存變更</button></div></form>`, true);
+  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱、位置或圖示，也可以移轉內容後刪除資料夾。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div><div class="form-field"><label for="editFolderParent">資料夾位置</label>${folderParentOptions(folder)}<small class="field-hint">資料夾最多兩層；移動後，裡面的子資料夾會一起保留。</small></div>${folderIconPicker(getFolderIconId(folder))}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button">儲存變更</button></div></form>`, true);
   $('#editFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.submitter;
@@ -495,7 +505,7 @@ function openFolderEditDialog(id) {
     if (!name) return toast('請輸入資料夾名稱。', 'error');
     setBusy(button, true, '儲存中…');
     try {
-      await firebaseStore.saveFolder({ id, name, parentId: folder.parentId, iconId: $('#editFolderForm').elements.iconId.value });
+      await firebaseStore.saveFolder({ id, name, parentId: $('#editFolderParent').value || null, iconId: $('#editFolderForm').elements.iconId.value });
       await reload();
       openFolderManager();
       toast('資料夾已更新。');
