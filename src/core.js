@@ -4,17 +4,17 @@ export const MAX_FOLDERS = 2;
 export const DEFAULT_FOLDER_ICON = 'folder';
 export const FOLDER_ICONS = [
   { id: 'folder', emoji: '▰', label: '預設' },
-  { id: 'work', emoji: '💼', label: '工作' },
   { id: 'study', emoji: '📚', label: '學習' },
-  { id: 'ideas', emoji: '💡', label: '靈感' },
-  { id: 'home', emoji: '🏠', label: '居家' },
-  { id: 'travel', emoji: '✈️', label: '旅行' },
-  { id: 'creative', emoji: '🎨', label: '創作' },
+  { id: 'work', emoji: '💼', label: '工作' },
   { id: 'favorite', emoji: '❤️', label: '收藏' },
   { id: 'music', emoji: '🎵', label: '音樂' },
-  { id: 'animals', emoji: '🐾', label: '動物' },
+  { id: 'creative', emoji: '🎨', label: '創作' },
   { id: 'photography', emoji: '📷', label: '攝影' },
+  { id: 'ideas', emoji: '💡', label: '靈感' },
+  { id: 'home', emoji: '🏠', label: '居家' },
+  { id: 'animals', emoji: '🐾', label: '動物' },
   { id: 'food', emoji: '🍽️', label: '美食' },
+  { id: 'travel', emoji: '✈️', label: '旅行' },
 ];
 
 export function getFolderIcon(iconId) {

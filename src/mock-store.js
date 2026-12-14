@@ -1,4 +1,4 @@
-import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon } from './core.js?v=folder-icon-expansion-20261214';
+import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon } from './core.js?v=folder-icon-order-20261214';
 
 const STORAGE_PREFIX = 'shiye-mock-v2-';
 const MOCK_USER = { uid: 'demo-user-01', displayName: '示範使用者', email: 'demo@local.test', avatar: '拾' };
