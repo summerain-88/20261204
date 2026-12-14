@@ -300,8 +300,3 @@
 @media(max-width:650px){.settings-side-stack{display:contents}}
 
 @media(max-width:650px){.page-intro.compact-intro{min-height:0;padding:18px 0 14px}.page-intro.compact-intro .intro-art{display:none}}
-
-
-
-.setting-navigation-row .secondary-button{white-space:nowrap}
-.layout-settings-modal .setting-row:last-of-type{border-bottom:0}
