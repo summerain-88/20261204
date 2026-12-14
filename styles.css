@@ -128,11 +128,7 @@
 .folder-settings-summary small{color:#99a39b;font-size:10px}
 .folder-settings-summary .secondary-button{margin-left:auto}
 .folder-settings-card{grid-column:1/-1}
-.folder-manager-row{grid-template-columns:auto minmax(110px,1fr) minmax(100px,.8fr) auto}
-.folder-manager-row.drag-over{border-color:var(--accent);background:var(--accent-soft)}
-.folder-manager-row.dragging{opacity:.5}
-.folder-drag-handle{width:25px;height:31px;display:grid;place-items:center;border:0;border-radius:6px;background:#f2f4f1;color:#8d9990;cursor:grab;font-size:17px}
-.folder-drag-handle:active{cursor:grabbing}
+.folder-manager-row{grid-template-columns:minmax(110px,1fr) minmax(100px,.8fr) auto}
 .new-folder-form{grid-template-columns:minmax(0,1fr) auto}
 .new-folder-form .form-field{min-width:0}
 :root[data-palette="lavender"]{--forest:#4d3d63;--forest-2:#65527c;--sage:#8873a2;--sage-soft:#eee9f4;--accent:#8d75a5;--accent-soft:#f0ebf5}
@@ -155,10 +151,9 @@
 :root[data-theme="dark"] .drive-folder-copy small,:root[data-theme="dark"] .folder-settings-summary small{color:#9eaca2}
 :root[data-theme="dark"] .collection-tools{border-color:#35463b}
 :root[data-theme="dark"] .drive-section-heading h2{color:#d7e1d9}
-:root[data-theme="dark"] .folder-drag-handle{background:#2a3930;color:#ccd7ce}
 @media(max-width:1100px){.drive-folder-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.home-lower-grid{grid-template-columns:minmax(0,1fr) minmax(250px,.85fr)}}
-@media(max-width:850px){.drive-folder-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-lower-grid{grid-template-columns:minmax(0,1fr)}.folder-manager-row{grid-template-columns:auto minmax(90px,1fr) auto}.folder-manager-row input{grid-column:2}.folder-row-actions{grid-column:3;grid-row:1/3}.folder-manager-path{grid-column:2;grid-row:1}}
-@media(max-width:650px){.drive-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-lower-grid{margin-top:22px}.favorites-overline{font-size:9px}.favorites-overline strong{font-size:10px}.home-section .section-heading{gap:7px}.home-section .section-title-wrap{gap:6px}.home-section .section-heading h2{font-size:12px}.favorites-limit{font-size:8px}.folder-settings-summary .secondary-button{margin-left:0}.folder-manager-row{grid-template-columns:auto minmax(70px,1fr) auto}.new-folder-form{grid-template-columns:1fr}.new-folder-form .primary-button{grid-column:auto}}
+@media(max-width:850px){.drive-folder-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-lower-grid{grid-template-columns:minmax(0,1fr)}.folder-manager-row{grid-template-columns:minmax(90px,1fr) minmax(90px,.8fr) auto}.folder-manager-row input{grid-column:2}.folder-row-actions{grid-column:3;grid-row:1}.folder-manager-path{grid-column:1;grid-row:1}}
+@media(max-width:650px){.drive-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-lower-grid{margin-top:22px}.favorites-overline{font-size:9px}.favorites-overline strong{font-size:10px}.home-section .section-heading{gap:7px}.home-section .section-title-wrap{gap:6px}.home-section .section-heading h2{font-size:12px}.favorites-limit{font-size:8px}.folder-settings-summary .secondary-button{margin-left:0}.folder-manager-row{grid-template-columns:minmax(0,1fr) auto}.folder-manager-row input{grid-column:1;grid-row:2}.folder-row-actions{grid-column:2;grid-row:1/3}.folder-manager-path{grid-column:1;grid-row:1}.new-folder-form{grid-template-columns:1fr}.new-folder-form .primary-button{grid-column:auto}}
 .favorites-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 :root[data-palette] .welcome-banner{border-color:color-mix(in srgb,var(--accent) 15%,#fff);background:linear-gradient(105deg,var(--accent-soft),color-mix(in srgb,var(--accent-soft) 62%,#fff) 65%,color-mix(in srgb,var(--accent-soft) 72%,#f4e7dc))}
 :root[data-palette] .welcome-banner .banner-page{border-color:color-mix(in srgb,var(--accent) 35%,#fff)}
@@ -203,7 +198,7 @@
 :root[data-theme="dark"] .folder-manager-row,:root[data-theme="dark"] .tag-group{background:var(--dark-panel);border-color:#46564b}
 :root[data-theme="dark"] .folder-manager-path,:root[data-theme="dark"] .tag-group summary,:root[data-theme="dark"] .folder-settings-summary strong{color:var(--dark-text)}
 :root[data-theme="dark"] .folder-manager-path small,:root[data-theme="dark"] .folder-settings-summary small{color:var(--dark-muted)}
-:root[data-theme="dark"] .folder-drag-handle,:root[data-theme="dark"] .close-modal{background:var(--dark-panel-alt);color:var(--dark-text)}
+:root[data-theme="dark"] .close-modal{background:var(--dark-panel-alt);color:var(--dark-text)}
 :root[data-theme="dark"] .modal{background:var(--dark-panel);border-color:#46564b;color:var(--dark-text)}
 :root[data-theme="dark"] .modal-header h2,:root[data-theme="dark"] .form-field label,:root[data-theme="dark"] .field-label,:root[data-theme="dark"] .favorite-check strong,:root[data-theme="dark"] .folder-manager-path{color:var(--dark-text)}
 :root[data-theme="dark"] .modal-header p,:root[data-theme="dark"] .modal-kicker,:root[data-theme="dark"] .field-hint,:root[data-theme="dark"] .favorite-check small{color:var(--dark-muted)}

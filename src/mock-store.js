@@ -185,17 +185,6 @@ export const mockStore = {
     }
     persist();
   },
-  async reorderFolder(id, direction) {
-    const folder = data.folders.find(item => item.id === id);
-    if (!folder) throw new Error('找不到這個資料夾。');
-    const siblings = data.folders.filter(item => item.parentId === folder.parentId).sort((a, b) => a.sortOrder - b.sortOrder);
-    const index = siblings.findIndex(item => item.id === id);
-    const other = siblings[index + direction];
-    if (!other) return;
-    [folder.sortOrder, other.sortOrder] = [other.sortOrder, folder.sortOrder];
-    folder.updatedAt = other.updatedAt = Date.now();
-    persist();
-  },
   async reorderFolders(orderedIds) {
     const folders = orderedIds.map(id => data.folders.find(folder => folder.id === id));
     if (!folders.length || folders.some(folder => !folder) || folders.some(folder => folder.parentId !== folders[0].parentId)) throw new Error('只能在相同層級內調整資料夾順序。');
