@@ -108,7 +108,7 @@ function renderNavCounts() {
 function titleForView() {
   if (state.query) return ['搜尋結果', '以下是符合關鍵字的收藏。'];
   if (state.view === 'home') return ['首頁', '常用收藏與最近整理的網頁都在這裡。'];
-  if (state.view === 'trash') return ['回收桶', `移除的網頁會保留 ${TRASH_DAYS} 天，可以在期限內還原或永久刪除。`];
+  if (state.view === 'trash') return ['回收桶', `保留 ${TRASH_DAYS} 天，可還原或永久刪除。`];
   if (state.view === 'memories') return ['回憶網頁', '依上次開啟時間與收藏日期，重新想起曾經收好的網頁。'];
   if (state.view === 'faq') return ['常見問題', '快速查看收藏、資料夾與整理方式的說明。'];
   if (state.view === 'settings') return ['偏好設定', '調整分類、外觀，回憶提醒方式與資料夾管理，設定會儲存在目前瀏覽器。'];
