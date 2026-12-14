@@ -622,12 +622,40 @@ function destinationOptions(destinations) {
   return destinations.map(destination => `<option value="${esc(destination.id || '')}">${esc(destination.label)}</option>`).join('');
 }
 
+function bindDestinationSearch(searchId, selectId, destinations, submitId) {
+  const search = $(`#${searchId}`);
+  const select = $(`#${selectId}`);
+  const submit = $(`#${submitId}`);
+  let selectedValue = select.value;
+  const filterOptions = () => {
+    const query = search.value.trim().toLocaleLowerCase('zh-Hant');
+    const matches = destinations.filter(destination => destination.label.toLocaleLowerCase('zh-Hant').includes(query));
+    if (!matches.length) {
+      select.innerHTML = '<option value="">找不到符合的資料夾</option>';
+      select.disabled = true;
+      if (submit) submit.disabled = true;
+      return;
+    }
+    const keepSelection = matches.some(destination => (destination.id || '') === selectedValue);
+    select.innerHTML = destinationOptions(matches);
+    select.value = keepSelection ? selectedValue : matches[0].id || '';
+    selectedValue = select.value;
+    select.disabled = false;
+    if (submit) submit.disabled = false;
+  };
+  search.addEventListener('input', filterOptions);
+  select.addEventListener('change', () => { selectedValue = select.value; });
+}
+
 function openBulkMoveBookmarks() {
   const ids = [...state.selectedBookmarkIds];
   if (!ids.length) return;
-  showModal(`${modalHeader('MOVE SELECTED PAGES', `移動 ${ids.length} 個網頁`, '選擇這些網頁要放入的資料夾。')}<form id="bulkMoveBookmarksForm"><div class="form-field"><label for="bulkBookmarkDestination">移動到</label><select id="bulkBookmarkDestination"><option value="">未分類（根目錄）</option>${state.folders.map(folder => `<option value="${esc(folder.id)}">${esc(folderPath(folder.id, state.folders))}</option>`).join('')}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">移動網頁</button></div></form>`);
+  const destinations = [{ id: null, label: '未分類（根目錄）' }, ...state.folders.map(folder => ({ id: folder.id, label: folderPath(folder.id, state.folders) }))];
+  showModal(`${modalHeader('MOVE SELECTED PAGES', `移動 ${ids.length} 個網頁`, '搜尋資料夾名稱或路徑，再選擇要移入的位置。')}<form id="bulkMoveBookmarksForm"><div class="form-field"><label for="bulkBookmarkDestinationSearch">搜尋資料夾</label><input id="bulkBookmarkDestinationSearch" type="search" placeholder="輸入名稱或路徑…" autocomplete="off"></div><div class="form-field"><label for="bulkBookmarkDestination">移動到</label><select id="bulkBookmarkDestination">${destinationOptions(destinations)}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="bulkBookmarkMoveSubmit">移動網頁</button></div></form>`);
+  bindDestinationSearch('bulkBookmarkDestinationSearch', 'bulkBookmarkDestination', destinations, 'bulkBookmarkMoveSubmit');
   $('#bulkMoveBookmarksForm').addEventListener('submit', async event => {
     event.preventDefault();
+    if ($('#bulkBookmarkDestination').disabled) return;
     const button = event.submitter;
     setBusy(button, true, '移動中…');
     try { await firebaseStore.moveBookmarks(ids, $('#bulkBookmarkDestination').value || null); clearSelection(true); await reload(); closeModal(); toast(`已移動 ${ids.length} 個網頁。`); }
@@ -647,9 +675,11 @@ function openBulkMoveFolders() {
   const destinations = folderMoveDestinations(ids);
   const destinationSelect = destinations.length ? destinationOptions(destinations) : '<option value="">目前沒有符合條件的位置</option>';
   const noDestinationHint = destinations.length ? '' : '<p class="field-hint">資料夾最多兩層，不能移入自己或子資料夾；目的地不能已有同名資料夾。請減少選取項目或先調整名稱。</p>';
-  showModal(`${modalHeader('MOVE SELECTED FOLDERS', `移動 ${ids.length} 個資料夾`, '像移動網頁一樣，先選擇要移入的位置；子資料夾和網頁會一起保留。')}<form id="bulkMoveFoldersForm"><div class="form-field"><label for="bulkFolderParent">移動到</label><select id="bulkFolderParent" ${destinations.length ? '' : 'disabled'}>${destinationSelect}</select>${noDestinationHint}</div><p class="field-error hidden" id="bulkMoveFolderError" role="status"></p><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" ${destinations.length ? '' : 'disabled'}>移動資料夾</button></div></form>`);
+  showModal(`${modalHeader('MOVE SELECTED FOLDERS', `移動 ${ids.length} 個資料夾`, '搜尋可用的資料夾名稱或路徑，再選擇移入位置；子資料夾和網頁會一起保留。')}<form id="bulkMoveFoldersForm"><div class="form-field"><label for="bulkFolderSearch">搜尋資料夾</label><input id="bulkFolderSearch" type="search" placeholder="輸入名稱或路徑…" autocomplete="off" ${destinations.length ? '' : 'disabled'}></div><div class="form-field"><label for="bulkFolderParent">移動到</label><select id="bulkFolderParent" ${destinations.length ? '' : 'disabled'}>${destinationSelect}</select>${noDestinationHint}</div><p class="field-error hidden" id="bulkMoveFolderError" role="status"></p><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="bulkFolderMoveSubmit" ${destinations.length ? '' : 'disabled'}>移動資料夾</button></div></form>`);
+  bindDestinationSearch('bulkFolderSearch', 'bulkFolderParent', destinations, 'bulkFolderMoveSubmit');
   $('#bulkMoveFoldersForm').addEventListener('submit', async event => {
     event.preventDefault();
+    if ($('#bulkFolderParent').disabled) return;
     const button = event.submitter;
     setBusy(button, true, '移動中…');
     try { await firebaseStore.moveFolders(ids, $('#bulkFolderParent').value || null); clearSelection(true); await reload(); closeModal(); toast(`已移動 ${ids.length} 個資料夾。`); }
