@@ -60,6 +60,10 @@ function toast(message, kind = 'success') {
   state.toastTimer = setTimeout(() => element.classList.remove('show'), 3200);
 }
 
+function toastSynced(message, kind = 'success') {
+  toast(`${message} · 已同步至 Firebase`, kind);
+}
+
 function setBusy(button, busy, busyText = '處理中…') {
   if (!button) return;
   if (busy) {
@@ -292,7 +296,7 @@ function renderHome() {
     const targetIndex = orderedIds.indexOf(card.dataset.favoriteDrag);
     orderedIds.splice(targetIndex + Number(insertAfter), 0, draggedId);
     state.draggedFavoriteId = null;
-    try { await firebaseStore.reorderFavorites(orderedIds); await reload(); }
+    try { await firebaseStore.reorderFavorites(orderedIds); await reload(); toastSynced('常用收藏排序已更新'); }
     catch (error) { toast(error.message || '無法調整常用清單順序。', 'error'); }
   });
   grid?.addEventListener('dragend', () => {
@@ -398,7 +402,7 @@ function renderBookmarks() {
     const targetIndex = orderedIds.indexOf(folder.dataset.folderReorderId);
     orderedIds.splice(targetIndex + Number(insertAfter), 0, draggedId);
     state.draggedFolderId = null;
-    try { await firebaseStore.reorderFolders(orderedIds); await reload(); }
+    try { await firebaseStore.reorderFolders(orderedIds); await reload(); toastSynced('資料夾排序已更新'); }
     catch (error) { toast(error.message || '無法調整資料夾順序。', 'error'); }
   });
   folderGrid?.addEventListener('dragend', () => {
@@ -583,7 +587,7 @@ function openBookmarkForm(id = '') {
       if (editing) await firebaseStore.updateBookmark(item.id, data); else await firebaseStore.addBookmark(data);
       await reload();
       closeModal();
-      toast(editing ? '收藏已更新。' : '已成功新增收藏。');
+      toastSynced(editing ? '收藏已更新' : '已成功新增收藏');
     } catch (error) {
       setBusy(submit, false);
       toast(error.message || '儲存失敗，表單內容仍保留，請重試。', 'error');
@@ -624,7 +628,7 @@ function openFolderManager(parentId = null) {
     event.preventDefault();
     const name = $('#newFolderName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
-    try { await firebaseStore.saveFolder({ name, parentId, iconId: $('#newFolderForm').elements.iconId.value }); await reload(); openFolderManager(parentId); toast(parentId ? '子資料夾已建立。' : '資料夾已建立。'); }
+    try { await firebaseStore.saveFolder({ name, parentId, iconId: $('#newFolderForm').elements.iconId.value }); await reload(); openFolderManager(parentId); toastSynced(parentId ? '子資料夾已建立' : '資料夾已建立'); }
     catch (error) { toast(error.message, 'error'); }
   });
   $('#modal').querySelectorAll('[data-folder-edit-id]').forEach(button => {
@@ -671,7 +675,7 @@ function openFolderEditDialog(id) {
       await firebaseStore.saveFolder({ id, name, parentId: $('#editFolderParent').value || null, iconId: $('#editFolderForm').elements.iconId.value });
       await reload();
       openFolderManager();
-      toast('資料夾已更新。');
+      toastSynced('資料夾已更新');
     } catch (error) {
       setBusy(button, false);
       toast(error.message || '更新資料夾失敗。', 'error');
@@ -695,7 +699,7 @@ function openCreateFolderDialog(parentId = null) {
       await firebaseStore.saveFolder({ name, parentId, iconId: $('#createFolderForm').elements.iconId.value });
       await reload();
       closeModal();
-      toast(parentId ? '子資料夾已建立。' : '資料夾已建立。');
+      toastSynced(parentId ? '子資料夾已建立' : '資料夾已建立');
     } catch (error) {
       setBusy(button, false);
       toast(error.message || '建立資料夾失敗。', 'error');
@@ -714,7 +718,7 @@ function openFolderDelete(id) {
   showModal(`${modalHeader('MOVE CONTENTS', `刪除「${folder.name}」？`, '先選擇移轉位置，資料夾與收藏才會一起移動。')}<div class="transfer-summary"><strong>${contents.length} 筆收藏 · ${children.length} 個子資料夾</strong><span>不會靜默刪除其中的內容。</span></div><form id="deleteFolderForm"><div class="form-field"><label for="folderDestination">移轉到</label><select id="folderDestination">${destinationOptions(possibleDestinations)}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="folder-manager">取消</button><button type="submit" class="primary-button destructive-button">移轉並刪除資料夾</button></div></form>`);
   $('#deleteFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
-    try { await firebaseStore.deleteFolder(id, $('#folderDestination').value || null); await reload(); closeModal(); toast('內容已移轉，資料夾已刪除。'); }
+    try { await firebaseStore.deleteFolder(id, $('#folderDestination').value || null); await reload(); closeModal(); toastSynced('內容已移轉，資料夾已刪除'); }
     catch (error) { toast(error.message, 'error'); }
   });
 }
@@ -803,7 +807,7 @@ function openBulkMoveBookmarks() {
     if ($('#bulkBookmarkDestination').disabled) return;
     const button = event.submitter;
     setBusy(button, true, '移動中…');
-    try { await firebaseStore.moveBookmarks(ids, $('#bulkBookmarkDestination').value || null); clearSelection(true); await reload(); closeModal(); toast(`已移動 ${ids.length} 個網頁。`); }
+    try { await firebaseStore.moveBookmarks(ids, $('#bulkBookmarkDestination').value || null); clearSelection(true); await reload(); closeModal(); toastSynced(`已移動 ${ids.length} 個網頁`); }
     catch (error) { setBusy(button, false); toast(error.message || '移動網頁失敗。', 'error'); }
   });
 }
@@ -827,7 +831,7 @@ function openBulkMoveFolders() {
     if ($('#bulkFolderParent').disabled) return;
     const button = event.submitter;
     setBusy(button, true, '移動中…');
-    try { await firebaseStore.moveFolders(ids, $('#bulkFolderParent').value || null); clearSelection(true); await reload(); closeModal(); toast(`已移動 ${ids.length} 個資料夾。`); }
+    try { await firebaseStore.moveFolders(ids, $('#bulkFolderParent').value || null); clearSelection(true); await reload(); closeModal(); toastSynced(`已移動 ${ids.length} 個資料夾`); }
     catch (error) {
       setBusy(button, false);
       const errorMessage = $('#bulkMoveFolderError');
@@ -850,7 +854,7 @@ function openBulkDeleteFolders() {
     event.preventDefault();
     const button = event.submitter;
     setBusy(button, true, '移轉中…');
-    try { await firebaseStore.deleteFolders(ids, $('#bulkDeleteDestination').value || null); clearSelection(true); await reload(); closeModal(); toast(`已移轉內容並刪除 ${ids.length} 個資料夾。`); }
+    try { await firebaseStore.deleteFolders(ids, $('#bulkDeleteDestination').value || null); clearSelection(true); await reload(); closeModal(); toastSynced(`已移轉內容並刪除 ${ids.length} 個資料夾`); }
     catch (error) { setBusy(button, false); toast(error.message || '刪除資料夾失敗。', 'error'); }
   });
 }
@@ -924,7 +928,8 @@ function openImport() {
       $('#confirmImport').textContent = '完成';
       $('#confirmImport').disabled = false;
       $('#confirmImport').dataset.finished = 'true';
-      toast(`匯入完成：新增 ${summary.added}、略過 ${summary.skipped}、失敗 ${summary.failed} 筆。`, summary.failed ? 'error' : 'success');
+      if (summary.failed) toast(`匯入完成：新增 ${summary.added}、略過 ${summary.skipped}、失敗 ${summary.failed} 筆。`, 'error');
+      else toastSynced(`匯入完成：新增 ${summary.added}、略過 ${summary.skipped} 筆`);
     } catch (error) {
       button.disabled = false;
       toast(`${error.message || '匯入失敗'} 已完成 ${summary.added} 筆，請確認後重試。`, 'error');
@@ -947,7 +952,7 @@ async function openBookmark(id) {
 async function moveToTrash(id) {
   const item = getBookmark(id);
   if (!item || !window.confirm(`將「${item.title}」移至回收桶？可在 30 天內還原。`)) return;
-  try { await firebaseStore.moveToTrash(id); await reload(); toast('收藏已移至回收桶。'); }
+  try { await firebaseStore.moveToTrash(id); await reload(); toastSynced('收藏已移至回收桶'); }
   catch (error) { toast(error.message || '移至回收桶失敗。', 'error'); }
 }
 
@@ -960,12 +965,12 @@ async function restoreBookmark(id) {
     if (!chooseRoot) return;
     target = null;
   }
-  try { await firebaseStore.restoreBookmark(id, target); await reload(); toast(target ? '收藏已還原至原資料夾。' : '收藏已還原至未分類。'); }
+  try { await firebaseStore.restoreBookmark(id, target); await reload(); toastSynced(target ? '收藏已還原至原資料夾' : '收藏已還原至未分類'); }
   catch (error) { toast(error.message || '還原失敗，請重試。', 'error'); }
 }
 
 async function toggleFavorite(id) {
-  try { await firebaseStore.toggleFavorite(id); await reload(); toast(getBookmark(id)?.isFavorite ? '已加入首頁常用清單。' : '已從常用清單移除。'); }
+  try { await firebaseStore.toggleFavorite(id); await reload(); toastSynced(getBookmark(id)?.isFavorite ? '已加入首頁常用清單' : '已從常用清單移除'); }
   catch (error) { toast(error.message, 'error'); }
 }
 
@@ -975,7 +980,7 @@ async function reorderFavorite(id, direction) {
   const target = items[index + direction];
   if (!target) return;
   [items[index], items[index + direction]] = [items[index + direction], items[index]];
-  try { await firebaseStore.reorderFavorites(items.map(item => item.id)); await reload(); }
+  try { await firebaseStore.reorderFavorites(items.map(item => item.id)); await reload(); toastSynced('常用收藏排序已更新'); }
   catch (error) { toast(error.message, 'error'); }
 }
 
@@ -1006,7 +1011,7 @@ async function performAction(action, id, button) {
     case 'permanent': { const item = getBookmark(id); if (item) confirmPermanentDelete(item); break; }
     case 'confirm-permanent': {
       setBusy(button, true, '刪除中…');
-      try { await firebaseStore.permanentlyDelete(id); await reload(); closeModal(); toast('收藏已永久刪除。'); }
+      try { await firebaseStore.permanentlyDelete(id); await reload(); closeModal(); toastSynced('收藏已永久刪除'); }
       catch (error) { setBusy(button, false); toast(error.message || '永久刪除失敗。', 'error'); }
       break;
     }
@@ -1023,7 +1028,7 @@ async function performAction(action, id, button) {
     case 'confirm-bulk-trash': {
       const ids = [...state.selectedBookmarkIds];
       setBusy(button, true, '移動中…');
-      try { await firebaseStore.moveBookmarksToTrash(ids); clearSelection(true); await reload(); closeModal(); toast(`已將 ${ids.length} 個網頁移至回收桶。`); }
+      try { await firebaseStore.moveBookmarksToTrash(ids); clearSelection(true); await reload(); closeModal(); toastSynced(`已將 ${ids.length} 個網頁移至回收桶`); }
       catch (error) { setBusy(button, false); toast(error.message || '移至回收桶失敗。', 'error'); }
       break;
     }
