@@ -3,7 +3,7 @@ import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } fr
 import { firebaseStore } from './src/firebase-store.js?v=folder-position-save-20261214';
 
 const $ = selector => document.querySelector(selector);
-const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, searchFilters: { favoritesOnly: false, notesOnly: false }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
 const DAY = 86400000;
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', fontSize: 'normal', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
@@ -169,12 +169,11 @@ function emptyState(title, message, button = true) {
 
 function activeSearchFilterCount() {
   const narrowedSearch = Object.values(state.searchFields).some(enabled => !enabled);
-  return Number(narrowedSearch) + Number(state.searchFilters.favoritesOnly) + Number(state.searchFilters.notesOnly);
+  return Number(narrowedSearch);
 }
 
 function resetSearchFilters() {
   state.searchFields = { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true };
-  state.searchFilters = { favoritesOnly: false, notesOnly: false };
 }
 
 function searchValuesForBookmark(item) {
@@ -211,12 +210,6 @@ function matchesBookmarkSearchFields(item, query) {
   return ['title', 'url', 'tag', 'notes'].some(field => state.searchFields[field] && values[field].toLocaleLowerCase('zh-Hant').includes(normalizedQuery));
 }
 
-function matchesSearchFilters(item) {
-  const { favoritesOnly, notesOnly } = state.searchFilters;
-  if (favoritesOnly && !item.isFavorite) return false;
-  if (notesOnly && !item.notes?.trim()) return false;
-  return true;
-}
 function resultsForQuery() {
   const query = state.query.toLocaleLowerCase('zh-Hant');
   const matchingFolderItems = (state.searchFields.folder || state.searchFields.subfolder) ? foldersForQuery() : [];
@@ -313,7 +306,6 @@ function renderBookmarks() {
   } else if (!state.query) {
     items = items.filter(item => (item.folderId || null) === (state.folderId || null));
   }
-  if (state.query) items = items.filter(matchesSearchFilters);
   if (state.sortBy === 'title') items.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'));
   else if (state.sortBy === 'opened') items.sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
   else if (state.sortBy === 'tag') items.sort((a, b) => {
@@ -459,7 +451,7 @@ function renderFaq() {
     ]],
     ['所有網頁', [
       ['要怎麼新增子資料夾？', '先進入要放置子資料夾的資料夾，再按頁面上方的「新增子資料夾」。資料夾最多兩層。'],
-      ['搜尋會找哪些內容？', '可以搜尋網頁名稱、網址、標籤、備註與資料夾名稱。只符合資料夾名稱時會顯示資料夾；符合網頁內容的收藏也會顯示。可選擇依網頁名稱、網址、資料夾、子資料夾、標籤或備註搜尋，並搭配常用收藏或有備註條件。'],
+      ['搜尋會找哪些內容？', '可以搜尋網頁名稱、網址、標籤、備註與資料夾名稱。只符合資料夾名稱時會顯示資料夾；符合網頁內容的收藏也會顯示。可選擇依網頁名稱、網址、資料夾、子資料夾、標籤或備註搜尋。'],
       ['如何移動多個網頁或資料夾？', '按「多選整理」，勾選項目後選擇「移動網頁」或「移動資料夾」。資料夾需在相同層級選取。'],
       ['可以怎麼排序網頁和資料夾？', '資料夾與網頁各自有排序選單。資料夾可依自訂順序、名稱或建立時間排序；網頁可依標籤、名稱、收藏時間或最近開啟排序。'],
       ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。']
@@ -599,13 +591,12 @@ function openBookmarkForm(id = '') {
 }
 
 function openSearchFilters() {
-  showModal(`${modalHeader('SEARCH SCOPE', '搜尋篩選', '選擇上方關鍵字要比對的內容類別。')}<form id="searchFiltersForm"><div class="search-filter-group"><strong>搜尋欄位</strong><small>可分別設定資料夾與子資料夾。</small></div><label class="search-filter-check"><input id="searchFieldTitle" type="checkbox" ${state.searchFields.title ? 'checked' : ''}><span>網頁名稱</span></label><label class="search-filter-check"><input id="searchFieldUrl" type="checkbox" ${state.searchFields.url ? 'checked' : ''}><span>網址</span></label><label class="search-filter-check"><input id="searchFieldFolder" type="checkbox" ${state.searchFields.folder ? 'checked' : ''}><span>資料夾</span></label><label class="search-filter-check"><input id="searchFieldSubfolder" type="checkbox" ${state.searchFields.subfolder ? 'checked' : ''}><span>子資料夾</span></label><label class="search-filter-check"><input id="searchFieldTag" type="checkbox" ${state.searchFields.tag ? 'checked' : ''}><span>標籤</span></label><label class="search-filter-check"><input id="searchFieldNotes" type="checkbox" ${state.searchFields.notes ? 'checked' : ''}><span>備註</span></label><div class="search-filter-group search-filter-secondary-group"><strong>結果條件</strong></div><label class="search-filter-check"><input id="searchFilterFavorites" type="checkbox" ${state.searchFilters.favoritesOnly ? 'checked' : ''}><span>只看常用收藏</span></label><label class="search-filter-check"><input id="searchFilterNotesOnly" type="checkbox" ${state.searchFilters.notesOnly ? 'checked' : ''}><span>只看有備註的網頁</span></label><div class="modal-actions"><button class="secondary-button" id="clearSearchFilters" type="button">重設</button><button class="primary-button" type="submit">套用篩選</button></div></form>`);
+  showModal(`${modalHeader('SEARCH SCOPE', '搜尋篩選', '選擇上方關鍵字要比對的內容類別。')}<form id="searchFiltersForm"><div class="search-filter-group"><strong>搜尋欄位</strong><small>可分別設定資料夾與子資料夾。</small></div><label class="search-filter-check"><input id="searchFieldTitle" type="checkbox" ${state.searchFields.title ? 'checked' : ''}><span>網頁名稱</span></label><label class="search-filter-check"><input id="searchFieldUrl" type="checkbox" ${state.searchFields.url ? 'checked' : ''}><span>網址</span></label><label class="search-filter-check"><input id="searchFieldFolder" type="checkbox" ${state.searchFields.folder ? 'checked' : ''}><span>資料夾</span></label><label class="search-filter-check"><input id="searchFieldSubfolder" type="checkbox" ${state.searchFields.subfolder ? 'checked' : ''}><span>子資料夾</span></label><label class="search-filter-check"><input id="searchFieldTag" type="checkbox" ${state.searchFields.tag ? 'checked' : ''}><span>標籤</span></label><label class="search-filter-check"><input id="searchFieldNotes" type="checkbox" ${state.searchFields.notes ? 'checked' : ''}><span>備註</span></label><div class="modal-actions"><button class="secondary-button" id="clearSearchFilters" type="button">重設</button><button class="primary-button" type="submit">套用篩選</button></div></form>`);
   $('#searchFiltersForm').addEventListener('submit', event => {
     event.preventDefault();
     const searchFields = { title: $('#searchFieldTitle').checked, url: $('#searchFieldUrl').checked, folder: $('#searchFieldFolder').checked, subfolder: $('#searchFieldSubfolder').checked, tag: $('#searchFieldTag').checked, notes: $('#searchFieldNotes').checked };
     if (!Object.values(searchFields).some(Boolean)) return toast('請至少選擇一個搜尋欄位。', 'error');
     state.searchFields = searchFields;
-    state.searchFilters = { favoritesOnly: $('#searchFilterFavorites').checked, notesOnly: $('#searchFilterNotesOnly').checked };
     clearSelection();
     closeModal();
     render();
@@ -1003,7 +994,7 @@ async function performAction(action, id, button) {
       break;
     }
     case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
-    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位，並搭配常用狀態或備註條件。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
+    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'favorite': await toggleFavorite(id); break;
