@@ -108,7 +108,10 @@ function titleForView() {
   if (state.view === 'trash') return ['回收桶', `移除的網頁會保留 ${TRASH_DAYS} 天，你可以在期限內還原或永久刪除。`];
   if (state.view === 'memories') return ['回憶網頁', '依上次開啟時間與收藏日期，重新想起曾經收好的網頁。'];
   if (state.view === 'settings') return ['偏好設定', '調整分類、外觀與回憶提醒方式。設定會儲存在這台瀏覽器。'];
-  if (state.folderId && getFolder(state.folderId)) return [getFolder(state.folderId).name, `資料夾 · ${folderPath(state.folderId, state.folders)}`];
+  if (state.folderId && getFolder(state.folderId)) {
+    const folder = getFolder(state.folderId);
+    return [folder.name, `資料夾 · ${folderPath(folder.id, state.folders)} · 建立於 ${formatDate(folder.createdAt)}`];
+  }
   return ['所有網頁', '依資料夾、標籤或關鍵字，快速找回已收藏的內容。'];
 }
 
@@ -147,10 +150,11 @@ function bookmarkCard(item, options = {}) {
   const selectionAttrs = options.selectionMode ? `data-select-bookmark="${esc(item.id)}" tabindex="0" role="checkbox" aria-checked="${Boolean(options.selected)}" aria-label="選取 ${esc(item.title)}"` : `data-open="${esc(item.id)}" tabindex="0" role="link" aria-label="開啟 ${esc(item.title)}"`;
   const selectionMark = options.selectionMode ? `<span class="multi-select-mark ${options.selected ? 'selected' : ''}" aria-hidden="true">${options.selected ? '✓' : ''}</span>` : '';
   const cardActions = options.selectionMode ? '' : `<div class="card-actions"><button class="icon-button ${item.isFavorite ? 'is-favorite' : ''}" data-action="favorite" data-id="${esc(item.id)}" aria-label="${item.isFavorite ? '移出常用' : '加入常用'}" title="${item.isFavorite ? '移出常用' : '加入常用'}">${item.isFavorite ? '★' : '☆'}</button><button class="icon-button" data-action="edit" data-id="${esc(item.id)}" aria-label="編輯收藏" title="編輯">✎</button><button class="icon-button danger-icon" data-action="trash" data-id="${esc(item.id)}" aria-label="移至回收桶" title="移至回收桶">×</button></div>`;
+  const bookmarkDates = `<span class="bookmark-date-info"><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>${item.lastOpenedAt ? `最近開啟 ${esc(formatDate(item.lastOpenedAt))}` : '尚未開啟'}</span></span>`;
   return `<article class="bookmark-card ${options.favoriteControls ? 'favorite-sort-card' : ''} ${options.selectionMode ? `selectable-card ${options.selected ? 'is-selected' : ''}` : ''}" ${draggable} ${selectionAttrs}>
     <div class="bookmark-card-top">${selectionMark}<span class="site-mark">${esc(letter || '網')}</span><div class="bookmark-site"><span class="bookmark-domain">${esc(host)}</span><span class="bookmark-folder">${esc(folder ? folderPath(folder.id, state.folders) : '未分類')}</span></div>${cardActions}</div>
-    <h3>${esc(item.title)}</h3>${item.notes ? `<p class="bookmark-note">${esc(item.notes)}</p>` : ''}${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}
-    <div class="bookmark-card-footer">${favoriteControls}<span>${item.lastOpenedAt ? `最近開啟 ${esc(shortDate(item.lastOpenedAt))}` : `收藏於 ${esc(shortDate(item.createdAt))}`}</span><span class="open-count">已開啟 ${Number(item.openCount) || 0} 次　↗</span></div>
+    <h3>${esc(item.title)}</h3><p class="bookmark-note ${item.notes ? '' : 'bookmark-note-empty'}">${item.notes ? esc(item.notes) : '&nbsp;'}</p>${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}
+    <div class="bookmark-card-footer">${bookmarkDates}${favoriteControls}<span class="open-count">已開啟 ${Number(item.openCount) || 0} 次　↗</span></div>
   </article>`;
 }
 
@@ -159,7 +163,17 @@ function emptyState(title, message, button = true) {
 }
 
 function resultsForQuery() {
-  return activeBookmarks().map(item => ({ item, score: searchScore(item, state.query, state.folders) })).filter(result => result.score > 0).sort((a, b) => b.score - a.score || b.item.updatedAt - a.item.updatedAt).map(result => result.item);
+  const query = state.query.toLocaleLowerCase('zh-Hant');
+  const matchingFolderItems = foldersForQuery();
+  const folderOnlyMatches = new Set(matchingFolderItems.flatMap(folder => [...folderDescendants(folder.id, state.folders)]));
+  return activeBookmarks().map(item => {
+    const score = searchScore(item, state.query, state.folders);
+    const host = normalizeUrlInput(item.url)?.hostname || '';
+    const matchesBookmarkContent = [item.title, item.url, host, item.notes, ...(item.tags || [])]
+      .some(value => String(value || '').toLocaleLowerCase('zh-Hant').includes(query));
+    if (item.folderId && folderOnlyMatches.has(item.folderId) && !matchesBookmarkContent) return null;
+    return { item, score };
+  }).filter(result => result && result.score > 0).sort((a, b) => b.score - a.score || b.item.updatedAt - a.item.updatedAt).map(result => result.item);
 }
 
 function foldersForQuery() {
