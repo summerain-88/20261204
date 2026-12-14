@@ -1,6 +1,27 @@
 export const TRASH_DAYS = 30;
 export const MAX_FAVORITES = 10;
 export const MAX_FOLDERS = 2;
+export const DEFAULT_FOLDER_ICON = 'folder';
+export const FOLDER_ICONS = [
+  { id: 'folder', emoji: '📁', label: '一般' },
+  { id: 'work', emoji: '💼', label: '工作' },
+  { id: 'study', emoji: '📚', label: '學習' },
+  { id: 'ideas', emoji: '💡', label: '靈感' },
+  { id: 'home', emoji: '🏠', label: '居家' },
+  { id: 'travel', emoji: '✈️', label: '旅行' },
+  { id: 'creative', emoji: '🎨', label: '創作' },
+  { id: 'favorite', emoji: '⭐', label: '收藏' },
+];
+
+export function getFolderIcon(iconId) {
+  return FOLDER_ICONS.find(icon => icon.id === iconId) || FOLDER_ICONS[0];
+}
+
+export function getFolderIconId(folder) {
+  if (FOLDER_ICONS.some(icon => icon.id === folder?.iconId)) return folder.iconId;
+  const encodedIconId = String(folder?.id || '').match(/--icon-([a-z]+)$/)?.[1];
+  return getFolderIcon(encodedIconId).id;
+}
 
 export function normalizeUrlInput(value) {
   let raw = String(value ?? '').trim();

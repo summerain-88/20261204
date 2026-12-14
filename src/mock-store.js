@@ -1,4 +1,4 @@
-import { MAX_FOLDERS } from './core.js';
+import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon } from './core.js?v=folder-icons-trash-20261214';
 
 const STORAGE_PREFIX = 'shiye-mock-v2-';
 const MOCK_USER = { uid: 'demo-user-01', displayName: '示範使用者', email: 'demo@local.test', avatar: '拾' };
@@ -167,7 +167,7 @@ export const mockStore = {
     });
     persist();
   },
-  async saveFolder({ id, name, parentId }) {
+  async saveFolder({ id, name, parentId, iconId }) {
     const normalizedName = String(name || '').trim();
     if (!normalizedName || normalizedName.length > 100) throw new Error('資料夾名稱須為 1 至 100 個字元。');
     const sibling = data.folders.find(folder => folder.parentId === (parentId || null) && folder.id !== id && folder.name.toLocaleLowerCase() === normalizedName.toLocaleLowerCase());
@@ -181,7 +181,8 @@ export const mockStore = {
       if (parentId && !data.folders.some(folder => folder.id === parentId)) throw new Error('找不到上層資料夾。');
       if (parentId && folderDepth(parentId) >= MAX_FOLDERS) throw new Error(`資料夾最多只能建立 ${MAX_FOLDERS} 層。`);
       const siblings = data.folders.filter(folder => folder.parentId === (parentId || null));
-      data.folders.push({ id: makeId('folder'), name: normalizedName, parentId: parentId || null, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
+      const folderId = `${makeId('folder')}--icon-${getFolderIcon(iconId || DEFAULT_FOLDER_ICON).id}`;
+      data.folders.push({ id: folderId, name: normalizedName, parentId: parentId || null, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
     }
     persist();
   },

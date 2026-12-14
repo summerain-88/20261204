@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=tag-sort-manager-cleanup-20261214">
+  <link rel="stylesheet" href="styles.css?v=folder-icons-trash-20261214">
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -31,7 +31,7 @@
       <nav class="primary-nav" aria-label="主要導覽">
         <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span><span>首頁</span></button>
         <button class="nav-item" data-view="all"><span class="nav-icon">▦</span><span>所有網頁</span><span class="nav-count" id="allCount">0</span></button>
-        <button class="nav-item" data-view="trash"><span class="nav-icon">▤</span><span>回收桶</span><span class="nav-count" id="trashCount">0</span></button>
+        <button class="nav-item" data-view="trash"><span class="nav-icon trash-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg></span><span>回收桶</span><span class="nav-count" id="trashCount">0</span></button>
         <button class="nav-item" data-view="memories"><span class="nav-icon">↻</span><span>回憶網頁</span><span class="nav-count" id="memoryCount">0</span></button>
       </nav>
       <div class="sidebar-bottom">
@@ -57,9 +57,9 @@
       <footer class="app-footer"><span>拾頁 <span class="footer-dot">·</span> 讓每個好連結都有自己的位置</span><span>收藏與資料夾同步至 Firebase</span></footer>
     </main>
   </div>
-  <nav class="mobile-bottom-nav hidden" id="mobileBottomNav" aria-label="快速導覽"><button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>首頁</small></button><button class="mobile-nav-item" data-view="all"><span>▦</span><small>所有網頁</small></button><button class="mobile-nav-item" data-action="add"><span>＋</span><small>新增</small></button><button class="mobile-nav-item" data-view="trash"><span>▤</span><small>回收桶</small></button><button class="mobile-nav-item" data-view="memories"><span>↻</span><small>回憶網頁</small></button></nav>
+  <nav class="mobile-bottom-nav hidden" id="mobileBottomNav" aria-label="快速導覽"><button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>首頁</small></button><button class="mobile-nav-item" data-view="all"><span>▦</span><small>所有網頁</small></button><button class="mobile-nav-item" data-action="add"><span>＋</span><small>新增</small></button><button class="mobile-nav-item" data-view="trash"><span class="trash-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg></span><small>回收桶</small></button><button class="mobile-nav-item" data-view="memories"><span>↻</span><small>回憶網頁</small></button></nav>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=tag-sort-label-20261214"></script>
+  <script type="module" src="app.js?v=folder-icons-trash-20261214"></script>
 </body>
 </html>
