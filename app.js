@@ -143,6 +143,9 @@ function setPageHeader() {
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   $('#clearSearch').classList.toggle('hidden', !state.query);
+  const searchFilterButton = $('#searchFilterButton');
+  searchFilterButton.classList.toggle('hidden', !state.query);
+  searchFilterButton.textContent = `篩選${activeSearchFilterCount() ? ` ${activeSearchFilterCount()}` : ''}`;
   renderNavCounts();
 }
 
@@ -327,10 +330,8 @@ function renderBookmarks() {
   const selectableVisibleFolders = folderSelectionAnchor ? visibleFolders.filter(folder => folder.parentId === folderSelectionAnchor.parentId) : [];
   const allVisibleFoldersSelected = selectableVisibleFolders.length > 0 && selectableVisibleFolders.every(folder => state.selectedFolderIds.has(folder.id));
   const allVisibleBookmarksSelected = state.visibleBookmarkIds.length > 0 && state.visibleBookmarkIds.every(bookmarkId => state.selectedBookmarkIds.has(bookmarkId));
-  const filterCount = activeSearchFilterCount();
-  const filterButton = state.query ? `<button class="secondary-button" data-action="search-filters">篩選${filterCount ? ` ${filterCount}` : ''}</button>` : '';
   const selectionButton = visibleFolders.length || items.length ? `<button class="secondary-button" data-action="toggle-selection">${state.selectionMode ? '完成整理' : '多選整理'}</button>` : '';
-  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span><div class="collection-tool-actions">${filterButton}${selectionButton}</div></div>`;
+  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span><div class="collection-tool-actions">${selectionButton}</div></div>`;
   const bulkToolbar = state.selectionMode ? `<div class="bulk-toolbar"><span>已選 ${selectedFolderCount} 個資料夾、${selectedBookmarkCount} 個網頁</span><div class="bulk-toolbar-actions"><button class="small-button" data-action="clear-selection">清除選取</button>${selectedBookmarkCount ? `<button class="small-button" data-action="bulk-move-bookmarks">移動網頁</button><button class="small-button" data-action="bulk-trash-bookmarks">移至回收桶</button>` : ''}${selectedFolderCount ? `<button class="small-button" id="bulkMoveFoldersButton">移動資料夾</button><button class="small-button destructive" data-action="bulk-delete-folders">刪除資料夾</button>` : ''}</div></div>` : '';
   const selectionControls = state.selectionMode ? `<div class="selection-sticky-group">${selector}${bulkToolbar}</div>` : `${selector}${bulkToolbar}`;
   const empty = state.query ? emptyState('沒有找到符合的收藏', activeSearchFilterCount() ? '調整搜尋條件或清除篩選，再試一次。' : '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
