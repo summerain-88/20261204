@@ -121,6 +121,7 @@ function titleForView() {
 
 function setPageHeader() {
   const [title, description] = titleForView();
+  $('#pageIntro').classList.toggle('compact-intro', ['trash', 'memories', 'faq', 'settings'].includes(state.view));
   $('#breadcrumbCurrent').textContent = title;
   if (state.query) {
     $('#pageTitle').innerHTML = `搜尋結果，<em>都在這裡。</em>`;

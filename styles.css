@@ -298,3 +298,5 @@
 .folder-settings-card{grid-column:auto}
 @media(max-width:850px){.settings-side-stack{gap:11px}}
 @media(max-width:650px){.settings-side-stack{display:contents}}
+
+@media(max-width:650px){.page-intro.compact-intro{min-height:0;padding:18px 0 14px}.page-intro.compact-intro .intro-art{display:none}}

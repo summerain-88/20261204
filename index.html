@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=folder-below-reminder-20261214-v2">
+  <link rel="stylesheet" href="styles.css?v=mobile-compact-intro-20261214">
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -48,7 +48,7 @@
         <div class="topbar-actions"><label class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="搜尋網頁、資料夾、網址、標籤或備註…" autocomplete="off" aria-label="搜尋收藏"><kbd>⌘ K</kbd><button class="search-clear hidden" id="clearSearch" aria-label="清除搜尋">×</button></label><button class="help-button" data-action="help"><span aria-hidden="true">?</span> 使用小提醒</button><button class="settings-gear" data-view="settings" aria-label="偏好設定" title="偏好設定">⚙</button><button class="mobile-menu" id="mobileMenu" aria-label="開啟導覽">☰</button></div>
       </header>
       <div class="offline-banner hidden" id="offlineBanner" role="status"><span>⌁</span> 目前離線，雲端資料同步將在重新連線後完成。</div>
-      <section class="page-intro">
+      <section class="page-intro" id="pageIntro">
         <div class="intro-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> PERSONAL WEB LIBRARY</div><h1 id="pageTitle">好連結，<em>值得被好好收藏。</em></h1><p id="pageDescription">把散落的網頁收進剛剛好的位置，下一次更快找回來。</p></div>
         <div class="intro-art" aria-hidden="true"><span class="intro-ring ring-one"></span><span class="intro-ring ring-two"></span><span class="intro-sheet"><i></i><i></i><i></i></span><span class="intro-spark">✳</span></div>
         <div class="intro-actions" id="toolbar"><button class="secondary-button hidden" id="folderBack" data-action="folder-back">← 上層資料夾</button><button class="secondary-button hidden" id="createFolderButton" data-action="create-folder"><span>▰</span> 新增資料夾</button><button class="secondary-button" data-action="import"><span>↥</span> 匯入書籤</button><button class="primary-button" data-action="add"><span class="plus">＋</span> 新增網頁</button></div>
@@ -61,6 +61,6 @@
   <nav class="mobile-bottom-nav hidden" id="mobileBottomNav" aria-label="快速導覽"><button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>首頁</small></button><button class="mobile-nav-item" data-view="all"><span>▦</span><small>所有網頁</small></button><button class="mobile-nav-item" data-action="add"><span>＋</span><small>新增</small></button><button class="mobile-nav-item" data-view="trash"><span class="trash-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg></span><small>回收桶</small></button><button class="mobile-nav-item" data-view="memories"><span>↻</span><small>回憶網頁</small></button></nav>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=folder-below-reminder-20261214-v2"></script>
+  <script type="module" src="app.js?v=mobile-compact-intro-20261214"></script>
 </body>
 </html>
