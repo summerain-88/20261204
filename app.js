@@ -437,10 +437,10 @@ function openFolderManager(parentId = null) {
   const rowMarkup = rows.map(folder => {
     const siblings = state.folders.filter(candidate => candidate.parentId === folder.parentId).sort((a, b) => a.sortOrder - b.sortOrder);
     const index = siblings.findIndex(candidate => candidate.id === folder.id);
-    return `<form class="folder-manager-row" data-folder-form="${esc(folder.id)}" data-parent-id="${esc(folder.parentId || '')}"><button class="folder-drag-handle" type="button" draggable="true" data-folder-drag="${esc(folder.id)}" aria-label="拖曳排序 ${esc(folder.name)}" title="拖曳排序">⠿</button><span class="folder-manager-path">${folder.parentId ? '↳ ' : '▱ '}${esc(folder.name)}<small>${esc(folderPath(folder.id, state.folders))} · ${countInFolder(folder.id)} 筆直接收藏</small></span><input name="name" aria-label="重新命名 ${esc(folder.name)}" maxlength="100" value="${esc(folder.name)}"><div class="folder-row-actions"><button class="tiny-icon" type="button" data-action="folder-up" data-id="${esc(folder.id)}" aria-label="上移" ${index === 0 ? 'disabled' : ''}>↑</button><button class="tiny-icon" type="button" data-action="folder-down" data-id="${esc(folder.id)}" aria-label="下移" ${index === siblings.length - 1 ? 'disabled' : ''}>↓</button><button class="small-button" type="submit">儲存</button><button class="tiny-icon danger-icon" type="button" data-action="folder-delete" data-id="${esc(folder.id)}" aria-label="刪除 ${esc(folder.name)}">×</button></div></form>`;
+    return `<form class="folder-manager-row" data-folder-form="${esc(folder.id)}" data-parent-id="${esc(folder.parentId || '')}" data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><button class="folder-drag-handle" type="button" draggable="true" data-folder-drag="${esc(folder.id)}" aria-label="拖曳排序 ${esc(folder.name)}" title="拖曳排序">⠿</button><span class="folder-manager-path">${folder.parentId ? '↳ ' : '▱ '}${esc(folder.name)}<small>${esc(folderPath(folder.id, state.folders))} · ${countInFolder(folder.id)} 筆直接收藏</small></span><input name="name" aria-label="重新命名 ${esc(folder.name)}" maxlength="100" value="${esc(folder.name)}"><div class="folder-row-actions"><button class="tiny-icon" type="button" data-action="folder-up" data-id="${esc(folder.id)}" aria-label="上移" ${index === 0 ? 'disabled' : ''}>↑</button><button class="tiny-icon" type="button" data-action="folder-down" data-id="${esc(folder.id)}" aria-label="下移" ${index === siblings.length - 1 ? 'disabled' : ''}>↓</button><button class="small-button" type="submit">儲存</button><button class="tiny-icon danger-icon" type="button" data-action="folder-delete" data-id="${esc(folder.id)}" aria-label="刪除 ${esc(folder.name)}">×</button></div></form>`;
   }).join('');
   const creationTitle = parentId ? `在「${parentName}」內新增子資料夾` : '新資料夾會建立在最上層。';
-  showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 拖曳把手即可調整同一層的順序。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div><button type="submit" class="primary-button">＋ ${parentId ? '建立子資料夾' : '建立資料夾'}</button></form><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty">尚未建立資料夾。</p>'}</div>` , true);
+  showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 拖曳把手即可調整同一層的順序。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div><button type="submit" class="primary-button">＋ ${parentId ? '建立子資料夾' : '建立資料夾'}</button></form><label class="folder-manager-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="folderManagerSearch" type="search" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off" aria-label="搜尋資料夾名稱或路徑"><small id="folderManagerCount">共 ${rows.length} 個</small></label><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty" id="folderManagerEmpty">尚未建立資料夾。</p>'}<p class="quiet-empty hidden" id="folderManagerNoResults">找不到符合名稱或路徑的資料夾。</p></div>` , true);
   $('#newFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
     const name = $('#newFolderName').value.trim();
@@ -454,6 +454,18 @@ function openFolderManager(parentId = null) {
     catch (error) { toast(error.message, 'error'); }
   }));
   const folderRows = [...$('#modal').querySelectorAll('[data-folder-form]')];
+  $('#folderManagerSearch').addEventListener('input', event => {
+    const query = event.target.value.trim().toLocaleLowerCase('zh-Hant');
+    let visibleCount = 0;
+    folderRows.forEach(row => {
+      const matches = !query || row.dataset.folderSearch.toLocaleLowerCase('zh-Hant').includes(query);
+      row.classList.toggle('hidden', !matches);
+      if (matches) visibleCount += 1;
+    });
+    $('#folderManagerEmpty')?.classList.toggle('hidden', Boolean(query));
+    $('#folderManagerNoResults').classList.toggle('hidden', !query || visibleCount > 0);
+    $('#folderManagerCount').textContent = query ? `${visibleCount} 個符合` : `共 ${folderRows.length} 個`;
+  });
   $('#modal').querySelectorAll('[data-folder-drag]').forEach(handle => {
     handle.addEventListener('dragstart', event => {
       event.dataTransfer.setData('text/plain', handle.dataset.folderDrag);
