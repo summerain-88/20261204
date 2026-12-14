@@ -7,7 +7,6 @@ const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: 
 const DAY = 86400000;
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', fontSize: 'normal', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
-let layoutSettingsOpen = false;
 
 function loadPreferences() {
   try {
@@ -391,8 +390,8 @@ function renderMemories() {
 
 function renderSettings() {
   const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}<details class="setting-disclosure" id="layoutSettingsDisclosure" ${layoutSettingsOpen ? 'open' : ''}><summary><span><strong>網頁編排</strong><small>首頁：${preferences.homeDisplayMode === 'list' ? '清單' : '卡片'} · 所有網頁：${preferences.displayMode === 'list' ? '清單' : '卡片'}</small></span></summary><div class="setting-disclosure-content">${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}</div></details>${settingSelect('項目排列','寬闊排列留白較多；緊密排列更節省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
-  $('#layoutSettingsDisclosure').addEventListener('toggle', event => { layoutSettingsOpen = event.currentTarget.open; });
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}<div class="setting-row setting-navigation-row"><span><strong>網頁編排</strong><small>首頁：${preferences.homeDisplayMode === 'list' ? '清單' : '卡片'} · 所有網頁：${preferences.displayMode === 'list' ? '清單' : '卡片'}</small></span><button class="secondary-button" type="button" data-action="layout-settings">編輯 ↗</button></div>${settingSelect('項目排列','寬闊排列留白較多；緊密排列更節省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
+
 }
 
 function renderFaq() {
@@ -545,6 +544,10 @@ function openBookmarkForm(id = '') {
   });
 }
 
+function openLayoutSettings() {
+  const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  showModal(`${modalHeader('DISPLAY', '網頁編排', '首頁與所有網頁可以各自選擇編排方式。')}<div class="layout-settings-modal">${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}</div><div class="modal-actions"><button class="primary-button" type="button" data-action="close">完成</button></div>`);
+}
 function openFolderManager(parentId = null) {
   if (parentId && (!getFolder(parentId) || folderDepth(parentId, state.folders) >= 2)) parentId = null;
   const parentName = parentId ? getFolder(parentId).name : '';
@@ -921,6 +924,7 @@ async function performAction(action, id, button) {
     case 'add': openBookmarkForm(); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
+    case 'layout-settings': openLayoutSettings(); break;
     case 'create-folder': openCreateFolderDialog(state.folderId); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
