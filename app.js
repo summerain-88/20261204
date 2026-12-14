@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, searchScore, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-edit-location-20261214';
+import { firebaseStore } from './src/firebase-store.js?v=folder-position-save-20261214';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
@@ -257,12 +257,12 @@ function renderBookmarks() {
   const selectedBookmarkCount = state.selectedBookmarkIds.size;
   const selectedFolderCount = state.selectedFolderIds.size;
   const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span>${visibleFolders.length || items.length ? `<button class="secondary-button" data-action="toggle-selection">${state.selectionMode ? '完成多選' : '多選整理'}</button>` : ''}</div>`;
-  const bulkToolbar = state.selectionMode ? `<div class="bulk-toolbar"><span>已選 ${selectedFolderCount} 個資料夾、${selectedBookmarkCount} 個網頁</span><div class="bulk-toolbar-actions"><button class="small-button" data-action="select-all">全選目前項目</button><button class="small-button" data-action="clear-selection">清除選取</button>${selectedBookmarkCount ? `<button class="small-button" data-action="bulk-move-bookmarks">移動網頁</button><button class="small-button" data-action="bulk-trash-bookmarks">移至回收桶</button>` : ''}${selectedFolderCount ? `<button class="small-button" id="bulkMoveFoldersButton">移動資料夾</button><button class="small-button destructive" data-action="bulk-delete-folders">刪除資料夾</button>` : ''}</div></div>` : '';
+  const bulkToolbar = state.selectionMode ? `<div class="bulk-toolbar"><span>已選 ${selectedFolderCount} 個資料夾、${selectedBookmarkCount} 個網頁</span><div class="bulk-toolbar-actions"><button class="small-button" data-action="clear-selection">清除選取</button>${selectedBookmarkCount ? `<button class="small-button" data-action="bulk-move-bookmarks">移動網頁</button><button class="small-button" data-action="bulk-trash-bookmarks">移至回收桶</button>` : ''}${selectedFolderCount ? `<button class="small-button" id="bulkMoveFoldersButton">移動資料夾</button><button class="small-button destructive" data-action="bulk-delete-folders">刪除資料夾</button>` : ''}</div></div>` : '';
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
   const folderSortControl = visibleFolders.length && !state.query ? `<label class="sort-select">資料夾排序<select id="folderSortSelect"><option value="custom" ${state.folderSortBy === 'custom' ? 'selected' : ''}>自訂（可拖曳）</option><option value="name" ${state.folderSortBy === 'name' ? 'selected' : ''}>名稱 A–Z</option><option value="newest" ${state.folderSortBy === 'newest' ? 'selected' : ''}>建立時間：新到舊</option><option value="oldest" ${state.folderSortBy === 'oldest' ? 'selected' : ''}>建立時間：舊到新</option></select></label>` : '';
   const bookmarkSortControl = `<label class="sort-select">網頁排序<select id="sortSelect"><option value="tag" ${state.sortBy === 'tag' ? 'selected' : ''}>依標籤</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>名稱 A–Z</option><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label>`;
   const folderDragAttrs = !state.query && !state.selectionMode && state.folderSortBy === 'custom' ? 'draggable="true"' : '';
-  const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2><div class="drive-folder-tools">${folderSortControl}<span>${visibleFolders.length} 個</span></div></div><div class="drive-folder-grid" id="driveFolderGrid">${visibleFolders.map(folder => {
+  const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2><div class="drive-folder-tools">${folderSortControl}<span>${visibleFolders.length} 個</span>${state.selectionMode ? '<button class="small-button" id="selectAllVisibleFolders" title="全選目前相同層級顯示的資料夾">全選</button>' : ''}</div></div><div class="drive-folder-grid" id="driveFolderGrid">${visibleFolders.map(folder => {
     const selected = state.selectedFolderIds.has(folder.id);
     const selectionAttrs = state.selectionMode ? `data-select-folder="${esc(folder.id)}" aria-pressed="${selected}"` : `data-folder="${esc(folder.id)}"`;
     const selectionMark = state.selectionMode ? `<span class="multi-select-mark ${selected ? 'selected' : ''}" aria-hidden="true">${selected ? '✓' : ''}</span>` : '';
@@ -270,10 +270,21 @@ function renderBookmarks() {
   }).join('')}</div></section>` : '';
   const grouped = `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item, { selectionMode: state.selectionMode, selected: state.selectedBookmarkIds.has(item.id) })).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
-  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${fileTitle}</h2><div class="drive-folder-tools">${bookmarkSortControl}<span>${items.length} 個</span></div></div>${grouped}</section>` : '';
+  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${fileTitle}</h2><div class="drive-folder-tools">${bookmarkSortControl}<span>${items.length} 個</span>${state.selectionMode ? '<button class="small-button" id="selectAllVisibleBookmarks">全選</button>' : ''}</div></div>${grouped}</section>` : '';
   $('#contentArea').innerHTML = `${selector}${bulkToolbar}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
   $('#sortSelect')?.addEventListener('change', event => { state.sortBy = event.target.value; render(); });
-  $('#bulkMoveFoldersButton')?.addEventListener('click', openBulkMoveFolders);
+  $('#bulkMoveFoldersButton')?.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); openBulkMoveFolders(); });
+  $('#selectAllVisibleFolders')?.addEventListener('click', () => {
+    const visibleFolders = state.visibleFolderIds.map(getFolder).filter(Boolean);
+    const anchor = [...state.selectedFolderIds].map(getFolder).find(Boolean) || visibleFolders[0];
+    if (!anchor) return;
+    visibleFolders.filter(folder => folder.parentId === anchor.parentId).forEach(folder => state.selectedFolderIds.add(folder.id));
+    render();
+  });
+  $('#selectAllVisibleBookmarks')?.addEventListener('click', () => {
+    state.visibleBookmarkIds.forEach(bookmarkId => state.selectedBookmarkIds.add(bookmarkId));
+    render();
+  });
   $('#folderSortSelect')?.addEventListener('change', event => {
     state.folderSortBy = event.target.value;
     try { localStorage.setItem(folderSortStorageKey(), state.folderSortBy); } catch { }
@@ -468,7 +479,7 @@ function openFolderManager(parentId = null) {
   const appendFolders = parentId => state.folders.filter(folder => folder.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder).forEach(folder => { rows.push(folder); appendFolders(folder.id); });
   appendFolders(null);
   const rowMarkup = rows.map(folder => {
-    return `<div class="folder-manager-row" data-folder-manager-row data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><span class="folder-manager-path"><span><span class="folder-manager-icon" aria-hidden="true">${folderIconEmoji(folder)}</span>${folder.parentId ? '↳ ' : ''}${esc(folder.name)}</span><small title="只計算直接放在此資料夾的收藏，不包含子資料夾內的網頁。">${esc(folderPath(folder.id, state.folders))} · 收藏 ${countInFolder(folder.id)} 筆</small></span><div class="folder-row-actions"><button class="small-button" type="button" data-action="folder-edit" data-id="${esc(folder.id)}">編輯</button></div></div>`;
+    return `<div class="folder-manager-row" data-folder-manager-row data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><span class="folder-manager-path"><span><span class="folder-manager-icon" aria-hidden="true">${folderIconEmoji(folder)}</span>${folder.parentId ? '↳ ' : ''}${esc(folder.name)}</span><small title="只計算直接放在此資料夾的收藏，不包含子資料夾內的網頁。">${esc(folderPath(folder.id, state.folders))} · 收藏 ${countInFolder(folder.id)} 筆</small></span><div class="folder-row-actions"><button class="small-button" type="button" data-folder-edit-id="${esc(folder.id)}">編輯</button></div></div>`;
   }).join('');
   const creationTitle = parentId ? `在「${parentName}」內新增子資料夾` : '新資料夾會建立在最上層。';
   showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 可搜尋名稱或路徑；按「編輯」可改名、換圖示或刪除。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<button type="submit" class="primary-button">＋ ${parentId ? '建立子資料夾' : '建立資料夾'}</button></form><label class="folder-manager-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="folderManagerSearch" type="search" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off" aria-label="搜尋資料夾名稱或路徑"><small id="folderManagerCount">共 ${rows.length} 個</small></label><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty" id="folderManagerEmpty">尚未建立資料夾。</p>'}<p class="quiet-empty hidden" id="folderManagerNoResults">找不到符合名稱或路徑的資料夾。</p></div>` , true);
@@ -478,6 +489,9 @@ function openFolderManager(parentId = null) {
     if (!name) return toast('請輸入資料夾名稱。', 'error');
     try { await firebaseStore.saveFolder({ name, parentId, iconId: $('#newFolderForm').elements.iconId.value }); await reload(); openFolderManager(parentId); toast(parentId ? '子資料夾已建立。' : '資料夾已建立。'); }
     catch (error) { toast(error.message, 'error'); }
+  });
+  $('#modal').querySelectorAll('[data-folder-edit-id]').forEach(button => {
+    button.addEventListener('click', () => openFolderEditDialog(button.dataset.folderEditId));
   });
   const folderRows = [...$('#modal').querySelectorAll('[data-folder-manager-row]')];
   $('#folderManagerSearch').addEventListener('input', event => {
@@ -624,11 +638,9 @@ function openBulkMoveFolders() {
   const ids = [...state.selectedFolderIds];
   if (!ids.length) return;
   const destinations = folderMoveDestinations(ids);
-  if (!destinations.length) {
-    showModal(`${modalHeader('MOVE SELECTED FOLDERS', '目前沒有可移動的位置', '所選資料夾沒有符合條件的目的地。')}<p class="confirm-copy">資料夾最多兩層，不能移入自己或子資料夾；目的地也不能有同名資料夾。請減少選取項目、先移出部分子資料夾，或重新命名後再試。</p><div class="modal-actions"><button type="button" class="primary-button" data-action="close">了解</button></div>`);
-    return;
-  }
-  showModal(`${modalHeader('MOVE SELECTED FOLDERS', `移動 ${ids.length} 個資料夾`, '選擇新的上層位置；資料夾內的網頁與子資料夾會一起保留。')}<form id="bulkMoveFoldersForm"><div class="form-field"><label for="bulkFolderParent">移動到</label><select id="bulkFolderParent">${destinationOptions(destinations)}</select></div><p class="field-error hidden" id="bulkMoveFolderError" role="status"></p><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">移動資料夾</button></div></form>`);
+  const destinationSelect = destinations.length ? destinationOptions(destinations) : '<option value="">目前沒有符合條件的位置</option>';
+  const noDestinationHint = destinations.length ? '' : '<p class="field-hint">資料夾最多兩層，不能移入自己或子資料夾；目的地不能已有同名資料夾。請減少選取項目或先調整名稱。</p>';
+  showModal(`${modalHeader('MOVE SELECTED FOLDERS', `移動 ${ids.length} 個資料夾`, '像移動網頁一樣，先選擇要移入的位置；子資料夾和網頁會一起保留。')}<form id="bulkMoveFoldersForm"><div class="form-field"><label for="bulkFolderParent">移動到</label><select id="bulkFolderParent" ${destinations.length ? '' : 'disabled'}>${destinationSelect}</select>${noDestinationHint}</div><p class="field-error hidden" id="bulkMoveFolderError" role="status"></p><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" ${destinations.length ? '' : 'disabled'}>移動資料夾</button></div></form>`);
   $('#bulkMoveFoldersForm').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.submitter;
@@ -821,14 +833,6 @@ async function performAction(action, id, button) {
       else { clearSelection(); state.selectionMode = true; }
       render();
       break;
-    case 'select-all': {
-      state.visibleBookmarkIds.forEach(bookmarkId => state.selectedBookmarkIds.add(bookmarkId));
-      const visibleFolders = state.visibleFolderIds.map(getFolder).filter(Boolean);
-      const anchor = [...state.selectedFolderIds].map(getFolder).find(Boolean) || visibleFolders[0];
-      if (anchor) visibleFolders.filter(folder => folder.parentId === anchor.parentId).forEach(folder => state.selectedFolderIds.add(folder.id));
-      render();
-      break;
-    }
     case 'clear-selection': clearSelection(); render(); break;
     case 'bulk-move-bookmarks': openBulkMoveBookmarks(); break;
     case 'bulk-trash-bookmarks': openBulkTrashBookmarks(); break;
