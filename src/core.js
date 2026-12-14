@@ -10,7 +10,11 @@ export const FOLDER_ICONS = [
   { id: 'home', emoji: '🏠', label: '居家' },
   { id: 'travel', emoji: '✈️', label: '旅行' },
   { id: 'creative', emoji: '🎨', label: '創作' },
-  { id: 'favorite', emoji: '⭐', label: '收藏' },
+  { id: 'favorite', emoji: '❤️', label: '收藏' },
+  { id: 'music', emoji: '🎵', label: '音樂' },
+  { id: 'animals', emoji: '🐾', label: '動物' },
+  { id: 'photography', emoji: '📷', label: '攝影' },
+  { id: 'food', emoji: '🍽️', label: '美食' },
 ];
 
 export function getFolderIcon(iconId) {

@@ -1,6 +1,6 @@
 import { collection, doc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { db } from './firebase.js?v=folder-tags-favorites-20261214';
-import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon } from './core.js?v=folder-icon-label-default-20261214';
+import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon } from './core.js?v=folder-icon-expansion-20261214';
 
 const DAY = 86400000;
 
