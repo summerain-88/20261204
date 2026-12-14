@@ -300,3 +300,5 @@
 @media(max-width:650px){.settings-side-stack{display:contents}}
 
 @media(max-width:650px){.page-intro.compact-intro{min-height:0;padding:18px 0 14px}.page-intro.compact-intro .intro-art{display:none}}
+.collection-tool-actions{display:flex;align-items:center;gap:8px}.search-filter-check{display:flex;align-items:center;gap:9px;margin:12px 0;color:#52665a;font-size:calc(12px * var(--font-scale, 1));cursor:pointer}.search-filter-check input{width:18px;height:18px;margin:0;accent-color:var(--accent)}.search-filter-help{color:#849188;font-size:calc(10px * var(--font-scale, 1))}:root[data-theme="dark"] .search-filter-check{color:var(--dark-text)}:root[data-theme="dark"] .search-filter-help{color:var(--dark-muted)}
+@media(max-width:650px){.collection-tools{align-items:flex-start}.collection-tool-actions{flex-shrink:0;gap:5px}.collection-tool-actions .secondary-button{min-height:29px;padding:0 7px;font-size:calc(8px * var(--font-scale, 1))}}

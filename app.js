@@ -3,7 +3,7 @@ import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } fr
 import { firebaseStore } from './src/firebase-store.js?v=folder-position-save-20261214';
 
 const $ = selector => document.querySelector(selector);
-const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFilters: { folderId: '', tag: '', favoritesOnly: false, notesOnly: false }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
 const DAY = 86400000;
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', fontSize: 'normal', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
@@ -125,7 +125,7 @@ function setPageHeader() {
   $('#breadcrumbCurrent').textContent = title;
   if (state.query) {
     $('#pageTitle').innerHTML = `搜尋結果，<em>都在這裡。</em>`;
-    $('#pageDescription').textContent = `搜尋「${state.query}」 · 資料夾與網頁結果會分區顯示。`;
+    $('#pageDescription').textContent = `搜尋「${state.query}」 · 資料夾與網頁結果會分區顯示${activeSearchFilterCount() ? ` · 已套用 ${activeSearchFilterCount()} 項篩選` : ''}。`;
   } else if (state.view === 'home') {
     $('#pageTitle').innerHTML = `好連結，<em>值得被好好收藏。</em>`;
     $('#pageDescription').textContent = description;
@@ -167,6 +167,27 @@ function emptyState(title, message, button = true) {
   return `<div class="empty-state"><span class="empty-symbol">✳</span><h2>${esc(title)}</h2><p>${esc(message)}</p>${button ? '<button class="primary-button" data-action="add">＋ 新增網頁</button>' : ''}</div>`;
 }
 
+function activeSearchFilterCount() {
+  const filters = state.searchFilters;
+  return [filters.folderId, filters.tag, filters.favoritesOnly, filters.notesOnly].filter(Boolean).length;
+}
+
+function resetSearchFilters() {
+  state.searchFilters = { folderId: '', tag: '', favoritesOnly: false, notesOnly: false };
+}
+
+function matchesSearchFilters(item) {
+  const { folderId, tag, favoritesOnly, notesOnly } = state.searchFilters;
+  if (folderId === '__unfiled__' && item.folderId) return false;
+  if (folderId && folderId !== '__unfiled__') {
+    const allowedFolders = folderDescendants(folderId, state.folders);
+    if (!item.folderId || !allowedFolders.has(item.folderId)) return false;
+  }
+  if (tag && !(item.tags || []).some(value => value.trim().toLocaleLowerCase('zh-Hant') === tag.toLocaleLowerCase('zh-Hant'))) return false;
+  if (favoritesOnly && !item.isFavorite) return false;
+  if (notesOnly && !item.notes?.trim()) return false;
+  return true;
+}
 function resultsForQuery() {
   const query = state.query.toLocaleLowerCase('zh-Hant');
   const matchingFolderItems = foldersForQuery();
@@ -264,6 +285,7 @@ function renderBookmarks() {
   } else if (!state.query) {
     items = items.filter(item => (item.folderId || null) === (state.folderId || null));
   }
+  if (state.query) items = items.filter(matchesSearchFilters);
   if (state.sortBy === 'title') items.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'));
   else if (state.sortBy === 'opened') items.sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
   else if (state.sortBy === 'tag') items.sort((a, b) => {
@@ -285,10 +307,13 @@ function renderBookmarks() {
   const selectableVisibleFolders = folderSelectionAnchor ? visibleFolders.filter(folder => folder.parentId === folderSelectionAnchor.parentId) : [];
   const allVisibleFoldersSelected = selectableVisibleFolders.length > 0 && selectableVisibleFolders.every(folder => state.selectedFolderIds.has(folder.id));
   const allVisibleBookmarksSelected = state.visibleBookmarkIds.length > 0 && state.visibleBookmarkIds.every(bookmarkId => state.selectedBookmarkIds.has(bookmarkId));
-  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span>${visibleFolders.length || items.length ? `<button class="secondary-button" data-action="toggle-selection">${state.selectionMode ? '完成整理' : '多選整理'}</button>` : ''}</div>`;
+  const filterCount = activeSearchFilterCount();
+  const filterButton = state.query ? `<button class="secondary-button" data-action="search-filters">篩選${filterCount ? ` ${filterCount}` : ''}</button>` : '';
+  const selectionButton = visibleFolders.length || items.length ? `<button class="secondary-button" data-action="toggle-selection">${state.selectionMode ? '完成整理' : '多選整理'}</button>` : '';
+  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span><div class="collection-tool-actions">${filterButton}${selectionButton}</div></div>`;
   const bulkToolbar = state.selectionMode ? `<div class="bulk-toolbar"><span>已選 ${selectedFolderCount} 個資料夾、${selectedBookmarkCount} 個網頁</span><div class="bulk-toolbar-actions"><button class="small-button" data-action="clear-selection">清除選取</button>${selectedBookmarkCount ? `<button class="small-button" data-action="bulk-move-bookmarks">移動網頁</button><button class="small-button" data-action="bulk-trash-bookmarks">移至回收桶</button>` : ''}${selectedFolderCount ? `<button class="small-button" id="bulkMoveFoldersButton">移動資料夾</button><button class="small-button destructive" data-action="bulk-delete-folders">刪除資料夾</button>` : ''}</div></div>` : '';
   const selectionControls = state.selectionMode ? `<div class="selection-sticky-group">${selector}${bulkToolbar}</div>` : `${selector}${bulkToolbar}`;
-  const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
+  const empty = state.query ? emptyState('沒有找到符合的收藏', activeSearchFilterCount() ? '調整搜尋條件或清除篩選，再試一次。' : '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
   const folderSortControl = visibleFolders.length && !state.query ? `<label class="sort-select">資料夾排序<select id="folderSortSelect"><option value="custom" ${state.folderSortBy === 'custom' ? 'selected' : ''}>自訂（可拖曳）</option><option value="name" ${state.folderSortBy === 'name' ? 'selected' : ''}>名稱 A–Z</option><option value="newest" ${state.folderSortBy === 'newest' ? 'selected' : ''}>建立時間：新到舊</option><option value="oldest" ${state.folderSortBy === 'oldest' ? 'selected' : ''}>建立時間：舊到新</option></select></label>` : '';
   const bookmarkSortControl = `<label class="sort-select">網頁排序<select id="sortSelect"><option value="tag" ${state.sortBy === 'tag' ? 'selected' : ''}>依標籤</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>名稱 A–Z</option><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label>`;
   const folderDragAttrs = !state.query && !state.selectionMode && state.folderSortBy === 'custom' ? 'draggable="true"' : '';
@@ -406,7 +431,7 @@ function renderFaq() {
     ]],
     ['所有網頁', [
       ['要怎麼新增子資料夾？', '先進入要放置子資料夾的資料夾，再按頁面上方的「新增子資料夾」。資料夾最多兩層。'],
-      ['搜尋會找哪些內容？', '可以搜尋網頁名稱、網址、標籤、備註與資料夾名稱。只符合資料夾名稱時會顯示資料夾；符合網頁內容的收藏也會顯示。'],
+      ['搜尋會找哪些內容？', '可以搜尋網頁名稱、網址、標籤、備註與資料夾名稱。只符合資料夾名稱時會顯示資料夾；符合網頁內容的收藏也會顯示。搜尋結果可再依資料夾、標籤、常用狀態或備註篩選。'],
       ['如何移動多個網頁或資料夾？', '按「多選整理」，勾選項目後選擇「移動網頁」或「移動資料夾」。資料夾需在相同層級選取。'],
       ['可以怎麼排序網頁和資料夾？', '資料夾與網頁各自有排序選單。資料夾可依自訂順序、名稱或建立時間排序；網頁可依標籤、名稱、收藏時間或最近開啟排序。'],
       ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。']
@@ -448,6 +473,7 @@ function switchView(view, folderId = null) {
   state.view = view;
   state.folderId = folderId;
   state.query = '';
+  resetSearchFilters();
   $('#searchInput').value = '';
   $('#sidebar').classList.remove('open');
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -544,6 +570,26 @@ function openBookmarkForm(id = '') {
   });
 }
 
+function openSearchFilters() {
+  const folders = [...state.folders].sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant'));
+  const tags = [...new Set(activeBookmarks().flatMap(item => item.tags || []).map(tag => tag.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  const folderOptions = folders.map(folder => `<option value="${esc(folder.id)}" ${state.searchFilters.folderId === folder.id ? 'selected' : ''}>${esc(folderPath(folder.id, state.folders))}</option>`).join('');
+  const tagOptions = tags.map(tag => `<option value="${esc(tag)}" ${state.searchFilters.tag === tag ? 'selected' : ''}>${esc(tag)}</option>`).join('');
+  showModal(`${modalHeader('FILTER SEARCH', '搜尋篩選', '條件會同時套用到符合關鍵字的網頁結果。')}<form id="searchFiltersForm"><div class="form-field"><label for="searchFilterFolder">資料夾</label><select id="searchFilterFolder"><option value="" ${state.searchFilters.folderId ? '' : 'selected'}>所有資料夾</option><option value="__unfiled__" ${state.searchFilters.folderId === '__unfiled__' ? 'selected' : ''}>未分類</option>${folderOptions}</select><small class="search-filter-help">選擇資料夾時也會包含子資料夾。</small></div><div class="form-field"><label for="searchFilterTag">標籤</label><select id="searchFilterTag"><option value="" ${state.searchFilters.tag ? '' : 'selected'}>所有標籤</option>${tagOptions}</select></div><label class="search-filter-check"><input id="searchFilterFavorites" type="checkbox" ${state.searchFilters.favoritesOnly ? 'checked' : ''}><span>只看常用收藏</span></label><label class="search-filter-check"><input id="searchFilterNotes" type="checkbox" ${state.searchFilters.notesOnly ? 'checked' : ''}><span>只看有備註的網頁</span></label><div class="modal-actions"><button class="secondary-button" id="clearSearchFilters" type="button">清除篩選</button><button class="primary-button" type="submit">套用篩選</button></div></form>`);
+  $('#searchFiltersForm').addEventListener('submit', event => {
+    event.preventDefault();
+    state.searchFilters = { folderId: $('#searchFilterFolder').value, tag: $('#searchFilterTag').value, favoritesOnly: $('#searchFilterFavorites').checked, notesOnly: $('#searchFilterNotes').checked };
+    clearSelection();
+    closeModal();
+    render();
+  });
+  $('#clearSearchFilters').addEventListener('click', () => {
+    resetSearchFilters();
+    clearSelection();
+    closeModal();
+    render();
+  });
+}
 function openFolderManager(parentId = null) {
   if (parentId && (!getFolder(parentId) || folderDepth(parentId, state.folders) >= 2)) parentId = null;
   const parentName = parentId ? getFolder(parentId).name : '';
@@ -920,6 +966,7 @@ async function performAction(action, id, button) {
     case 'add': openBookmarkForm(); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
+    case 'search-filters': openSearchFilters(); break;
     case 'create-folder': openCreateFolderDialog(state.folderId); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
@@ -929,7 +976,7 @@ async function performAction(action, id, button) {
       break;
     }
     case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
-    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
+    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；搜尋結果還可依資料夾、標籤、常用狀態或備註篩選。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'favorite': await toggleFavorite(id); break;
@@ -965,7 +1012,7 @@ async function performAction(action, id, button) {
       if (!window.confirm('要登出 Google 帳號嗎？雲端收藏會保留在你的 Firebase 帳號中。')) break;
       await signOut(auth);
       break;
-    case 'clear-search': state.query = ''; $('#searchInput').value = ''; render(); $('#searchInput').focus(); break;
+    case 'clear-search': state.query = ''; resetSearchFilters(); $('#searchInput').value = ''; render(); $('#searchInput').focus(); break;
     default: break;
   }
 }
@@ -995,7 +1042,7 @@ onAuthStateChanged(auth, async user => {
   try {
     if (!user) {
       await firebaseStore.setUser(null);
-      state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; state.folderId = null; state.view = 'home'; state.folderSortBy = 'custom';
+      state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; resetSearchFilters(); state.folderId = null; state.view = 'home'; state.folderSortBy = 'custom';
       $('#workspace').classList.add('hidden'); $('#mobileBottomNav').classList.add('hidden'); $('#authScreen').classList.remove('hidden'); $('#searchInput').value = '';
       return;
     }
@@ -1066,6 +1113,7 @@ document.addEventListener('keydown', event => {
 
 $('#searchInput').addEventListener('input', event => {
   state.query = event.target.value.trim();
+  if (!state.query) resetSearchFilters();
   clearSelection();
   if (state.query && ['trash', 'memories', 'settings', 'faq'].includes(state.view)) state.view = 'all';
   render();
