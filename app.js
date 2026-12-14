@@ -197,7 +197,7 @@ function renderHome() {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
     return `<button class="recent-row" data-open="${esc(item.id)}"><span class="recent-mark">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="recent-time">${esc(shortDate(item.createdAt))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<p class="quiet-empty">新增收藏後，最近收藏會顯示在這裡。</p>';
-  const folderItems = topFolders().map(folder => {
+  const folderItems = topFolders().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || compareFolderOrder(a, b)).slice(0, 5).map(folder => {
     const descendants = folderDescendants(folder.id, state.folders);
     const count = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
     return `<button class="quick-folder" data-folder="${esc(folder.id)}"><span class="quick-folder-icon" aria-hidden="true">${folderIconEmoji(folder)}</span><span><strong>${esc(folder.name)}</strong><small>打開收藏的網頁</small></span><small>${count} 個網頁</small></button>`;
@@ -275,8 +275,9 @@ function renderBookmarks() {
   const selectableVisibleFolders = folderSelectionAnchor ? visibleFolders.filter(folder => folder.parentId === folderSelectionAnchor.parentId) : [];
   const allVisibleFoldersSelected = selectableVisibleFolders.length > 0 && selectableVisibleFolders.every(folder => state.selectedFolderIds.has(folder.id));
   const allVisibleBookmarksSelected = state.visibleBookmarkIds.length > 0 && state.visibleBookmarkIds.every(bookmarkId => state.selectedBookmarkIds.has(bookmarkId));
-  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span>${visibleFolders.length || items.length ? `<button class="secondary-button" data-action="toggle-selection">${state.selectionMode ? '完成多選' : '多選整理'}</button>` : ''}</div>`;
+  const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span>${visibleFolders.length || items.length ? `<button class="secondary-button" data-action="toggle-selection">${state.selectionMode ? '完成整理' : '多選整理'}</button>` : ''}</div>`;
   const bulkToolbar = state.selectionMode ? `<div class="bulk-toolbar"><span>已選 ${selectedFolderCount} 個資料夾、${selectedBookmarkCount} 個網頁</span><div class="bulk-toolbar-actions"><button class="small-button" data-action="clear-selection">清除選取</button>${selectedBookmarkCount ? `<button class="small-button" data-action="bulk-move-bookmarks">移動網頁</button><button class="small-button" data-action="bulk-trash-bookmarks">移至回收桶</button>` : ''}${selectedFolderCount ? `<button class="small-button" id="bulkMoveFoldersButton">移動資料夾</button><button class="small-button destructive" data-action="bulk-delete-folders">刪除資料夾</button>` : ''}</div></div>` : '';
+  const selectionControls = state.selectionMode ? `<div class="selection-sticky-group">${selector}${bulkToolbar}</div>` : `${selector}${bulkToolbar}`;
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
   const folderSortControl = visibleFolders.length && !state.query ? `<label class="sort-select">資料夾排序<select id="folderSortSelect"><option value="custom" ${state.folderSortBy === 'custom' ? 'selected' : ''}>自訂（可拖曳）</option><option value="name" ${state.folderSortBy === 'name' ? 'selected' : ''}>名稱 A–Z</option><option value="newest" ${state.folderSortBy === 'newest' ? 'selected' : ''}>建立時間：新到舊</option><option value="oldest" ${state.folderSortBy === 'oldest' ? 'selected' : ''}>建立時間：舊到新</option></select></label>` : '';
   const bookmarkSortControl = `<label class="sort-select">網頁排序<select id="sortSelect"><option value="tag" ${state.sortBy === 'tag' ? 'selected' : ''}>依標籤</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>名稱 A–Z</option><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label>`;
@@ -290,7 +291,7 @@ function renderBookmarks() {
   const grouped = `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item, { selectionMode: state.selectionMode, selected: state.selectedBookmarkIds.has(item.id) })).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
   const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${fileTitle}</h2><div class="drive-folder-tools">${bookmarkSortControl}<span>${items.length} 個</span>${state.selectionMode ? `<button class="small-button select-all-toggle" id="selectAllVisibleBookmarks" aria-pressed="${allVisibleBookmarksSelected}" title="點擊可全選或取消目前顯示的網頁"><span class="select-all-box ${allVisibleBookmarksSelected ? 'checked' : ''}" aria-hidden="true">${allVisibleBookmarksSelected ? '✓' : ''}</span>全選</button>` : ''}</div></div>${grouped}</section>` : '';
-  $('#contentArea').innerHTML = `${selector}${bulkToolbar}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
+  $('#contentArea').innerHTML = `${selectionControls}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
   $('#sortSelect')?.addEventListener('change', event => { state.sortBy = event.target.value; render(); });
   $('#bulkMoveFoldersButton')?.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); openBulkMoveFolders(); });
   $('#selectAllVisibleFolders')?.addEventListener('click', () => {
