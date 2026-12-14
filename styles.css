@@ -228,3 +228,5 @@
 :root[data-theme="dark"] .nav-item.active{background:color-mix(in srgb,var(--accent) 28%,transparent);color:var(--dark-text)}
 :root[data-theme="dark"] .help-button,:root[data-theme="dark"] .mobile-menu{background:var(--dark-panel-alt);border-color:#46564b}
 :root[data-theme="dark"] .folder-manager-row input::placeholder,:root[data-theme="dark"] .setting-row select{color:var(--dark-muted)}
+.drive-section-heading p{margin:2px 0 0;color:#98a29a;font-size:10px}.favorite-sort-card{cursor:grab}.favorite-sort-card:active{cursor:grabbing}.favorite-card-dragging{opacity:.42}.favorite-card-drop-target{border-color:var(--orange)!important;box-shadow:0 0 0 3px rgba(196,142,92,.23),0 9px 22px rgba(35,65,51,.08)!important}
+:root[data-theme="dark"] .drive-section-heading p{color:var(--dark-muted)}

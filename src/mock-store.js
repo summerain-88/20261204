@@ -1,3 +1,5 @@
+import { MAX_FOLDERS } from './core.js';
+
 const STORAGE_PREFIX = 'shiye-mock-v2-';
 const MOCK_USER = { uid: 'demo-user-01', displayName: '示範使用者', email: 'demo@local.test', avatar: '拾' };
 const DAY = 86400000;
@@ -52,6 +54,16 @@ function read(uid) {
 
 let activeUser = null;
 let data = { folders: [], bookmarks: [] };
+
+function folderDepth(folderId) {
+  let depth = 0;
+  let current = data.folders.find(folder => folder.id === folderId);
+  while (current) {
+    depth += 1;
+    current = current.parentId ? data.folders.find(folder => folder.id === current.parentId) : null;
+  }
+  return depth;
+}
 
 function persist() {
   if (!activeUser) throw new Error('請先登入模擬帳號。');
@@ -166,6 +178,8 @@ export const mockStore = {
       folder.name = normalizedName;
       folder.updatedAt = Date.now();
     } else {
+      if (parentId && !data.folders.some(folder => folder.id === parentId)) throw new Error('找不到上層資料夾。');
+      if (parentId && folderDepth(parentId) >= MAX_FOLDERS) throw new Error(`資料夾最多只能建立 ${MAX_FOLDERS} 層。`);
       const siblings = data.folders.filter(folder => folder.parentId === (parentId || null));
       data.folders.push({ id: makeId('folder'), name: normalizedName, parentId: parentId || null, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
     }

@@ -1,5 +1,6 @@
 import { collection, doc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { db } from './firebase.js?v=recent-open-fix-20261211';
+import { db } from './firebase.js?v=folder-tags-favorites-20261214';
+import { MAX_FOLDERS } from './core.js';
 
 const DAY = 86400000;
 
@@ -11,6 +12,16 @@ let activeUser = null;
 let data = { folders: [], bookmarks: [] };
 let persistedData = { folders: [], bookmarks: [] };
 let sessionVersion = 0;
+
+function folderDepth(folderId) {
+  let depth = 0;
+  let current = data.folders.find(folder => folder.id === folderId);
+  while (current) {
+    depth += 1;
+    current = current.parentId ? data.folders.find(folder => folder.id === current.parentId) : null;
+  }
+  return depth;
+}
 
 function clone(value) { return structuredClone(value); }
 
@@ -184,6 +195,8 @@ export const firebaseStore = {
       folder.name = normalizedName;
       folder.updatedAt = Date.now();
     } else {
+      if (parentId && !data.folders.some(folder => folder.id === parentId)) throw new Error('找不到上層資料夾。');
+      if (parentId && folderDepth(parentId) >= MAX_FOLDERS) throw new Error(`資料夾最多只能建立 ${MAX_FOLDERS} 層。`);
       const siblings = data.folders.filter(folder => folder.parentId === (parentId || null));
       data.folders.push({ id: makeId('folder'), name: normalizedName, parentId: parentId || null, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
     }
