@@ -457,7 +457,7 @@ function openFolderManager(parentId = null) {
   const appendFolders = parentId => state.folders.filter(folder => folder.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder).forEach(folder => { rows.push(folder); appendFolders(folder.id); });
   appendFolders(null);
   const rowMarkup = rows.map(folder => {
-    return `<div class="folder-manager-row" data-folder-manager-row data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><span class="folder-manager-path"><span><span class="folder-manager-icon" aria-hidden="true">${folderIconEmoji(folder)}</span>${folder.parentId ? '↳ ' : ''}${esc(folder.name)}</span><small>${esc(folderPath(folder.id, state.folders))} · ${countInFolder(folder.id)} 筆直接收藏</small></span><div class="folder-row-actions"><button class="small-button" type="button" data-action="folder-edit" data-id="${esc(folder.id)}">編輯</button></div></div>`;
+    return `<div class="folder-manager-row" data-folder-manager-row data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><span class="folder-manager-path"><span><span class="folder-manager-icon" aria-hidden="true">${folderIconEmoji(folder)}</span>${folder.parentId ? '↳ ' : ''}${esc(folder.name)}</span><small title="只計算直接放在此資料夾的收藏，不包含子資料夾內的網頁。">${esc(folderPath(folder.id, state.folders))} · 本資料夾收藏 ${countInFolder(folder.id)} 筆</small></span><div class="folder-row-actions"><button class="small-button" type="button" data-action="folder-edit" data-id="${esc(folder.id)}">編輯</button></div></div>`;
   }).join('');
   const creationTitle = parentId ? `在「${parentName}」內新增子資料夾` : '新資料夾會建立在最上層。';
   showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 可搜尋名稱或路徑；按「編輯」可改名、換圖示或刪除。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<button type="submit" class="primary-button">＋ ${parentId ? '建立子資料夾' : '建立資料夾'}</button></form><label class="folder-manager-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="folderManagerSearch" type="search" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off" aria-label="搜尋資料夾名稱或路徑"><small id="folderManagerCount">共 ${rows.length} 個</small></label><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty" id="folderManagerEmpty">尚未建立資料夾。</p>'}<p class="quiet-empty hidden" id="folderManagerNoResults">找不到符合名稱或路徑的資料夾。</p></div>` , true);
@@ -613,14 +613,22 @@ function openBulkMoveFolders() {
   const ids = [...state.selectedFolderIds];
   if (!ids.length) return;
   const destinations = folderMoveDestinations(ids);
-  if (!destinations.length) return toast('這些資料夾沒有符合層級限制的移動位置。', 'error');
-  showModal(`${modalHeader('MOVE SELECTED FOLDERS', `移動 ${ids.length} 個資料夾`, '選擇新的上層位置；資料夾內的網頁與子資料夾會一起保留。')}<form id="bulkMoveFoldersForm"><div class="form-field"><label for="bulkFolderParent">移動到</label><select id="bulkFolderParent">${destinationOptions(destinations)}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">移動資料夾</button></div></form>`);
+  if (!destinations.length) {
+    showModal(`${modalHeader('MOVE SELECTED FOLDERS', '目前沒有可移動的位置', '所選資料夾沒有符合條件的目的地。')}<p class="confirm-copy">資料夾最多兩層，不能移入自己或子資料夾；目的地也不能有同名資料夾。請減少選取項目、先移出部分子資料夾，或重新命名後再試。</p><div class="modal-actions"><button type="button" class="primary-button" data-action="close">了解</button></div>`);
+    return;
+  }
+  showModal(`${modalHeader('MOVE SELECTED FOLDERS', `移動 ${ids.length} 個資料夾`, '選擇新的上層位置；資料夾內的網頁與子資料夾會一起保留。')}<form id="bulkMoveFoldersForm"><div class="form-field"><label for="bulkFolderParent">移動到</label><select id="bulkFolderParent">${destinationOptions(destinations)}</select></div><p class="field-error hidden" id="bulkMoveFolderError" role="status"></p><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">移動資料夾</button></div></form>`);
   $('#bulkMoveFoldersForm').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.submitter;
     setBusy(button, true, '移動中…');
     try { await firebaseStore.moveFolders(ids, $('#bulkFolderParent').value || null); clearSelection(true); await reload(); closeModal(); toast(`已移動 ${ids.length} 個資料夾。`); }
-    catch (error) { setBusy(button, false); toast(error.message || '移動資料夾失敗。', 'error'); }
+    catch (error) {
+      setBusy(button, false);
+      const errorMessage = $('#bulkMoveFolderError');
+      errorMessage.textContent = error.message || '移動資料夾失敗，請重新整理後再試。';
+      errorMessage.classList.remove('hidden');
+    }
   });
 }
 
