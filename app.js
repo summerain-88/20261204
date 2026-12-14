@@ -3,7 +3,7 @@ import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } fr
 import { firebaseStore } from './src/firebase-store.js?v=folder-tags-favorites-20261214';
 
 const $ = selector => document.querySelector(selector);
-const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', reorderingFavorites: false, toastTimer: null };
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'recent', folderSortBy: 'custom', reorderingFavorites: false, toastTimer: null };
 const DAY = 86400000;
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
@@ -20,6 +20,21 @@ function loadPreferences() {
 function savePreferences() {
   localStorage.setItem(`shiye-preferences-v1-${state.user?.uid || 'demo-user-01'}`, JSON.stringify(preferences));
   applyPreferences();
+}
+
+function folderSortStorageKey() { return `shiye-folder-sort-v1-${state.user?.uid || 'demo-user-01'}`; }
+function loadFolderSort() {
+  try {
+    const saved = localStorage.getItem(folderSortStorageKey());
+    return ['name', 'newest', 'oldest'].includes(saved) ? saved : 'custom';
+  } catch { return 'custom'; }
+}
+
+function compareFolderOrder(a, b) {
+  if (state.folderSortBy === 'name') return a.name.localeCompare(b.name, 'zh-Hant') || a.sortOrder - b.sortOrder;
+  if (state.folderSortBy === 'newest') return (b.createdAt || 0) - (a.createdAt || 0) || a.sortOrder - b.sortOrder;
+  if (state.folderSortBy === 'oldest') return (a.createdAt || 0) - (b.createdAt || 0) || a.sortOrder - b.sortOrder;
+  return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'zh-Hant');
 }
 
 function applyPreferences() {
@@ -69,8 +84,8 @@ function countFolderContents(folderId) {
 function refresh(snapshot) { state.user = snapshot.user; state.folders = snapshot.folders; state.bookmarks = snapshot.bookmarks; }
 async function reload() { refresh(await firebaseStore.load()); render(); }
 
-function topFolders() { return state.folders.filter(folder => !folder.parentId).sort((a, b) => a.sortOrder - b.sortOrder); }
-function childFolders(parentId) { return state.folders.filter(folder => folder.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder); }
+function topFolders() { return state.folders.filter(folder => !folder.parentId).sort(compareFolderOrder); }
+function childFolders(parentId) { return state.folders.filter(folder => folder.parentId === parentId).sort(compareFolderOrder); }
 
 function renderNavCounts() {
   $('#allCount').textContent = activeBookmarks().length;
@@ -107,7 +122,7 @@ function setPageHeader() {
   const createFolderButton = $('#createFolderButton');
   const canCreateFolderHere = !state.folderId || folderDepth(state.folderId, state.folders) < 2;
   createFolderButton.classList.toggle('hidden', state.view !== 'all' || !canCreateFolderHere);
-  createFolderButton.innerHTML = state.folderId ? '<span>▰</span> 新增子資料夾' : '<span>▰</span> 新增資料夾';
+  createFolderButton.innerHTML = state.folderId ? '<span>▰</span><span class="folder-create-copy"><strong>新增子資料夾</strong><small>子資料夾只會出現在目前資料夾內</small></span>' : '<span>▰</span> 新增資料夾';
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   $('#clearSearch').classList.toggle('hidden', !state.query);
@@ -144,7 +159,7 @@ function foldersForQuery() {
     const path = folderPath(folder.id, state.folders).toLocaleLowerCase('zh-Hant');
     const score = name === query ? 100 : name.startsWith(query) ? 90 : name.includes(query) ? 80 : path.includes(query) ? 60 : 0;
     return score ? { folder, score } : null;
-  }).filter(Boolean).sort((a, b) => b.score - a.score || a.folder.sortOrder - b.folder.sortOrder).map(result => result.folder);
+  }).filter(Boolean).sort((a, b) => b.score - a.score || compareFolderOrder(a.folder, b.folder)).map(result => result.folder);
 }
 
 function renderHome() {
@@ -222,18 +237,60 @@ function renderBookmarks() {
     if (!firstTagB) return -1;
     return firstTagA.localeCompare(firstTagB, 'zh-Hant', { sensitivity: 'base' });
   });
-  const folders = state.query ? [] : state.folders.filter(folder => (folder.parentId || null) === (state.folderId || null)).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'zh-Hant'));
+  const folders = state.query ? [] : childFolders(state.folderId || null);
   const folderResults = state.query ? foldersForQuery() : [];
   const visibleFolders = state.query ? folderResults : folders;
   const selector = `<div class="collection-tools"><span class="result-count">${visibleFolders.length} 個資料夾 · ${items.length} 個網頁</span><label class="sort-select">排序<select id="sortSelect"><option value="recent" ${state.sortBy === 'recent' ? 'selected' : ''}>最近收藏</option><option value="title" ${state.sortBy === 'title' ? 'selected' : ''}>標題 A–Z</option><option value="opened" ${state.sortBy === 'opened' ? 'selected' : ''}>最近開啟</option></select></label></div>`;
   const empty = state.query ? emptyState('沒有找到符合的收藏', '試試其他搜尋字詞，或直接新增這個網址。') : emptyState(state.folderId ? '這個資料夾還沒有內容' : '還沒有收藏網頁', '新增收藏，或匯入瀏覽器的書籤 HTML 檔。');
-  const canAddChildFolder = !state.query && Boolean(state.folderId) && folderDepth(state.folderId, state.folders) < 2;
-  const folderMarkup = visibleFolders.length || canAddChildFolder ? `<section class="drive-section"><div class="drive-section-heading"><div><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2>${state.folderId && !state.query ? '<p>子資料夾只會出現在目前資料夾內。</p>' : ''}</div>${canAddChildFolder ? '<button class="secondary-button" data-action="create-folder">＋ 新增子資料夾</button>' : `<span>${visibleFolders.length} 個</span>`}</div>${visibleFolders.length ? `<div class="drive-folder-grid">${visibleFolders.map(folder => `<button class="drive-folder" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div>` : ''}</section>` : '';
+  const folderSortControl = visibleFolders.length && !state.query ? `<label class="sort-select">資料夾排序<select id="folderSortSelect"><option value="custom" ${state.folderSortBy === 'custom' ? 'selected' : ''}>自訂（可拖曳）</option><option value="name" ${state.folderSortBy === 'name' ? 'selected' : ''}>名稱 A–Z</option><option value="newest" ${state.folderSortBy === 'newest' ? 'selected' : ''}>建立時間：新到舊</option><option value="oldest" ${state.folderSortBy === 'oldest' ? 'selected' : ''}>建立時間：舊到新</option></select></label>` : '';
+  const folderDragAttrs = !state.query && state.folderSortBy === 'custom' ? 'draggable="true"' : '';
+  const folderMarkup = visibleFolders.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${state.query ? '符合的資料夾' : state.folderId ? '子資料夾' : '資料夾'}</h2><div class="drive-folder-tools">${folderSortControl}<span>${visibleFolders.length} 個</span></div></div><div class="drive-folder-grid" id="driveFolderGrid">${visibleFolders.map(folder => `<button class="drive-folder" ${folderDragAttrs} data-folder-reorder-id="${esc(folder.id)}" data-folder="${esc(folder.id)}"><span class="drive-folder-icon" aria-hidden="true">▰</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">›</span></button>`).join('')}</div></section>` : '';
   const grouped = `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item)).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
-  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><div><h2>${fileTitle}</h2>${!state.query ? '<p>相同第一標籤的收藏會相鄰排列；子資料夾可自行新增。</p>' : ''}</div><span>${items.length} 個</span></div>${grouped}</section>` : '';
+  const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><div><h2>${fileTitle}</h2>${!state.query ? '<p>相同第一標籤的收藏會相鄰排列。</p>' : ''}</div><span>${items.length} 個</span></div>${grouped}</section>` : '';
   $('#contentArea').innerHTML = `${selector}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
   $('#sortSelect')?.addEventListener('change', event => { state.sortBy = event.target.value; render(); });
+  $('#folderSortSelect')?.addEventListener('change', event => {
+    state.folderSortBy = event.target.value;
+    try { localStorage.setItem(folderSortStorageKey(), state.folderSortBy); } catch { }
+    render();
+  });
+  const folderGrid = $('#driveFolderGrid');
+  folderGrid?.addEventListener('dragstart', event => {
+    const folder = event.target.closest('[data-folder-reorder-id]');
+    if (!folder || state.folderSortBy !== 'custom') return;
+    state.draggedFolderId = folder.dataset.folderReorderId;
+    event.dataTransfer.setData('text/plain', state.draggedFolderId);
+    event.dataTransfer.effectAllowed = 'move';
+    folder.classList.add('folder-card-dragging');
+  });
+  folderGrid?.addEventListener('dragover', event => {
+    const folder = event.target.closest('[data-folder-reorder-id]');
+    if (!state.draggedFolderId || !folder || folder.dataset.folderReorderId === state.draggedFolderId) return;
+    event.preventDefault();
+    folderGrid.querySelectorAll('.folder-card-drop-target').forEach(item => item.classList.remove('folder-card-drop-target'));
+    folder.classList.add('folder-card-drop-target');
+  });
+  folderGrid?.addEventListener('drop', async event => {
+    const folder = event.target.closest('[data-folder-reorder-id]');
+    const draggedId = state.draggedFolderId || event.dataTransfer.getData('text/plain');
+    if (!folder || !draggedId || folder.dataset.folderReorderId === draggedId || state.folderSortBy !== 'custom') return;
+    event.preventDefault();
+    const rect = folder.getBoundingClientRect();
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
+    const insertAfter = Math.abs(dx) > Math.abs(dy) ? dx > 0 : dy > 0;
+    const orderedIds = visibleFolders.map(item => item.id).filter(id => id !== draggedId);
+    const targetIndex = orderedIds.indexOf(folder.dataset.folderReorderId);
+    orderedIds.splice(targetIndex + Number(insertAfter), 0, draggedId);
+    state.draggedFolderId = null;
+    try { await firebaseStore.reorderFolders(orderedIds); await reload(); }
+    catch (error) { toast(error.message || '無法調整資料夾順序。', 'error'); }
+  });
+  folderGrid?.addEventListener('dragend', () => {
+    state.draggedFolderId = null;
+    folderGrid.querySelectorAll('.folder-card-dragging, .folder-card-drop-target').forEach(folder => folder.classList.remove('folder-card-dragging', 'folder-card-drop-target'));
+  });
 }
 
 function renderTrash() {
@@ -374,7 +431,7 @@ function openFolderManager(parentId = null) {
   if (parentId && (!getFolder(parentId) || folderDepth(parentId, state.folders) >= 2)) parentId = null;
   const parentName = parentId ? getFolder(parentId).name : '';
   const rows = [];
-  const appendFolders = parentId => childFolders(parentId).forEach(folder => { rows.push(folder); appendFolders(folder.id); });
+  const appendFolders = parentId => state.folders.filter(folder => folder.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder).forEach(folder => { rows.push(folder); appendFolders(folder.id); });
   appendFolders(null);
   const rowMarkup = rows.map(folder => {
     const siblings = state.folders.filter(candidate => candidate.parentId === folder.parentId).sort((a, b) => a.sortOrder - b.sortOrder);
@@ -661,13 +718,14 @@ onAuthStateChanged(auth, async user => {
   try {
     if (!user) {
       await firebaseStore.setUser(null);
-      state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; state.folderId = null; state.view = 'home';
+      state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; state.folderId = null; state.view = 'home'; state.folderSortBy = 'custom';
       $('#workspace').classList.add('hidden'); $('#mobileBottomNav').classList.add('hidden'); $('#authScreen').classList.remove('hidden'); $('#searchInput').value = '';
       return;
     }
     const snapshot = await firebaseStore.setUser(user);
     if (version !== authChangeVersion || !snapshot) return;
     refresh(snapshot);
+    state.folderSortBy = loadFolderSort();
     loadPreferences();
     $('#profileName').textContent = snapshot.user.displayName || 'Google 使用者';
     $('#profileEmail').textContent = snapshot.user.email || 'Google 帳號';
