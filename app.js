@@ -5,7 +5,7 @@ import { firebaseStore } from './src/firebase-store.js?v=folder-position-save-20
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
 const DAY = 86400000;
-const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', fontSize: 'normal', reminderDays: 90 };
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', displayMode: 'card', fontSize: 'normal', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
 
 function loadPreferences() {
@@ -41,6 +41,7 @@ function applyPreferences() {
   document.documentElement.dataset.theme = preferences.theme;
   document.documentElement.dataset.palette = preferences.palette;
   document.documentElement.dataset.density = preferences.density;
+  document.documentElement.dataset.displayMode = preferences.displayMode;
   const fontScales = { small: '0.9', normal: '1', large: '1.15' };
   document.documentElement.style.setProperty('--font-scale', fontScales[preferences.fontSize] || '1');
 }
@@ -296,7 +297,7 @@ function renderBookmarks() {
     const selectionMark = state.selectionMode ? `<span class="multi-select-mark ${selected ? 'selected' : ''}" aria-hidden="true">${selected ? '✓' : ''}</span>` : '';
     return `<button class="drive-folder ${state.selectionMode && selected ? 'is-selected' : ''}" ${folderDragAttrs} ${!state.selectionMode && folderDragAttrs ? `data-folder-reorder-id="${esc(folder.id)}"` : ''} ${selectionAttrs}>${selectionMark}<span class="drive-folder-icon" aria-hidden="true">${folderIconEmoji(folder)}</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">${state.selectionMode ? '' : '›'}</span></button>`;
   }).join('')}</div></section>` : '';
-  const grouped = `<div class="bookmarks-grid">${items.map(item => bookmarkCard(item, { selectionMode: state.selectionMode, selected: state.selectedBookmarkIds.has(item.id) })).join('')}</div>`;
+  const grouped = `<div class="bookmarks-grid ${preferences.displayMode === 'list' ? 'list-view' : ''}">${items.map(item => bookmarkCard(item, { selectionMode: state.selectionMode, selected: state.selectedBookmarkIds.has(item.id) })).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
   const fileMarkup = items.length ? `<section class="drive-section"><div class="drive-section-heading"><h2>${fileTitle}</h2><div class="drive-folder-tools">${bookmarkSortControl}<span>${items.length} 個</span>${state.selectionMode ? `<button class="small-button select-all-toggle" id="selectAllVisibleBookmarks" aria-pressed="${allVisibleBookmarksSelected}" title="點擊可全選或取消目前顯示的網頁"><span class="select-all-box ${allVisibleBookmarksSelected ? 'checked' : ''}" aria-hidden="true">${allVisibleBookmarksSelected ? '✓' : ''}</span>全選</button>` : ''}</div></div>${grouped}</section>` : '';
   $('#contentArea').innerHTML = `${selectionControls}${folderMarkup}${fileMarkup}${visibleFolders.length || items.length ? '' : empty}`;
@@ -388,7 +389,7 @@ function renderMemories() {
 
 function renderSettings() {
   const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('網頁編排','舒適卡片留白較多；緊湊排列縮小間距，一頁可瀏覽更多收藏。','density',[['comfortable','舒適卡片'],['compact','緊湊排列']])}</section><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div>`;
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('網頁編排','選擇收藏的顯示形式。','displayMode',[['card','卡片模式'],['list','清單排列']])}${settingSelect('卡片留白','卡片模式下可調整內距；舒適卡片留白較多，緊湊排列更節省空間。','density',[['comfortable','舒適卡片'],['compact','緊湊排列']])}</section><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div>`;
 }
 
 function renderFaq() {
@@ -416,7 +417,7 @@ function renderFaq() {
       ['「歷史上的今天」是怎麼挑選的？', '顯示過去在今天這個日期收藏的網頁；當天新收藏的網頁不會列入。']
     ]],
     ['偏好設定', [
-      ['字體大小與卡片編排要在哪裡調整？', '到「偏好設定」的「外觀與編排」，可選較小、標準或較大的字體，以及舒適卡片或緊湊排列。'],
+      ['字體大小與卡片編排要在哪裡調整？', '到「偏好設定」的「外觀與編排」，可選卡片模式或清單排列；卡片模式還能調整舒適或緊湊留白，也可設定字體大小。'],
       ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
       ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。']
