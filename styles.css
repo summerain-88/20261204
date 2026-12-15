@@ -369,6 +369,7 @@
 .appearance-settings-card>.setting-row small{line-height:1.35}
 .topbar{position:sticky;top:0;z-index:40;background:var(--paper)}
 .folder-export-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 12px}
+.share-link-field{min-height:132px;max-height:38vh;resize:vertical;overflow-wrap:anywhere;word-break:break-all;font:calc(10px * var(--font-scale, 1))/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
 .folder-export-option{min-width:0;min-height:168px;padding:15px;display:grid;align-content:start;justify-items:start;gap:8px;border:1px solid #e1e8e1;border-radius:10px;background:#fff;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
 .folder-export-option:hover{transform:translateY(-1px);border-color:#9eb7a2;background:#f9fbf8}
 .folder-export-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:17px}
