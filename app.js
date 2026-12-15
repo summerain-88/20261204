@@ -85,6 +85,7 @@ function getBookmark(id) { return state.bookmarks.find(item => item.id === id); 
 function getFolder(id) { return state.folders.find(folder => folder.id === id); }
 function folderIconEmoji(folder) { return getFolderIcon(getFolderIconId(folder)).emoji; }
 function folderNameKey(name) { return String(name || '').normalize('NFKC').trim().toLocaleLowerCase('zh-Hant'); }
+function bookmarkTitleKey(title) { return String(title || '').normalize('NFKC').trim().toLocaleLowerCase('zh-Hant'); }
 function resolveFolderName(name, parentId, excludeId = null) {
   const key = folderNameKey(name);
   const siblings = state.folders.filter(folder => folder.id !== excludeId && (folder.parentId || null) === (parentId || null));
@@ -614,7 +615,7 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     <div class="form-row paired-fields"><div class="form-field"><div class="folder-location-label-row"><span class="field-label">資料夾</span><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleBookmarkFolderSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleBookmarkFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><button type="button" class="bookmark-folder-current" id="bookmarkFolderCurrent" aria-expanded="false"><span id="bookmarkFolderCurrentName">未分類</span><span aria-hidden="true">⌄</span></button><input type="hidden" id="folderId" name="folderId" value="${esc(selectedFolderId || '')}"><div class="bookmark-folder-picker-panel hidden" id="bookmarkFolderPickerPanel"><input id="bookmarkFolderSearch" type="search" aria-label="搜尋資料夾名稱或路徑" placeholder="輸入名稱或路徑…" autocomplete="off"><div class="bookmark-folder-options" id="bookmarkFolderOptions" role="listbox" aria-label="選擇資料夾"></div></div><div class="bookmark-folder-create-panel hidden" id="bookmarkFolderCreatePanel"><label for="bookmarkFolderNewName">新資料夾名稱</label><div><input id="bookmarkFolderNewName" maxlength="100" placeholder="例如：研究資料"><button type="button" class="small-button" id="createBookmarkFolderButton">建立</button></div></div><small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
     <div class="form-field"><label for="bookmarkNotes">備註</label><textarea id="bookmarkNotes" name="notes" maxlength="5000" rows="2" placeholder="記下重點或之後想回來看的原因。">${esc(item?.notes || '')}</textarea><small class="field-hint">最多 5,000 個字元。</small></div>
     <label class="favorite-check"><input id="bookmarkFavorite" type="checkbox" ${item?.isFavorite ? 'checked' : ''}><span class="checkmark">★</span><span><strong>加入常用清單</strong><small>顯示在首頁，最多 10 筆。</small></span></label>
-    <div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="saveBookmark">${editing ? '儲存變更' : '收進我的網頁'}</button></div>
+    <div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="saveBookmark">${editing ? '儲存變更' : '新增'}</button></div>
   </form>`;
   const parentId = state.view === 'all' && !state.query && state.folderId && folderDepth(state.folderId, state.folders) < MAX_FOLDERS
     ? state.folderId
@@ -626,7 +627,7 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     : '新資料夾會建立在最上層。';
   const creationTabs = withCreateTabs ? `<div class="create-mode-tabs" id="createModeTabs" role="tablist" aria-label="選擇新增類型"><button type="button" class="create-mode-tab active" id="createPageTab" role="tab" aria-selected="true" aria-controls="unifiedBookmarkPanel" data-create-mode="page">網頁</button><button type="button" class="create-mode-tab" id="createFolderTab" role="tab" aria-selected="false" aria-controls="unifiedFolderPanel" data-create-mode="folder">資料夾</button></div>` : '';
   const pagePanel = withCreateTabs ? `<div id="unifiedBookmarkPanel" class="create-mode-panel" role="tabpanel" aria-labelledby="createPageTab">${form}</div>` : form;
-  const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">＋ ${folderTitle}</button></div></form></div>` : '';
+  const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">新增</button></div></form></div>` : '';
   const modalTitle = editing ? '編輯收藏' : '新增網頁';
   const modalDescription = editing ? '更新網址、名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。';
   showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', modalTitle, modalDescription)}${creationTabs}${pagePanel}${folderPanel}`, false, true);
@@ -738,8 +739,8 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
   };
   $('#createBookmarkFolderButton').addEventListener('click', createBookmarkFolder);
   $('#bookmarkFolderNewName').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void createBookmarkFolder(); } });
-  $('#bookmarkUrl').addEventListener('input', () => { $('#urlError').classList.add('hidden'); $('#duplicateBookmarkChoice').classList.add('hidden'); $('#bookmarkUrl').setAttribute('aria-invalid', 'false'); });
-  let allowDuplicateUrl = null;
+  $('#bookmarkUrl').addEventListener('input', () => { $('#urlError').classList.add('hidden'); $('#duplicateBookmarkChoice').classList.add('hidden'); $('#bookmarkUrl').setAttribute('aria-invalid', 'false'); approvedDuplicateWarnings.clear(); });
+  let approvedDuplicateWarnings = new Set();
   $('#bookmarkForm').addEventListener('submit', async event => {
     event.preventDefault();
     const submit = $('#saveBookmark');
@@ -758,16 +759,23 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     if (tags.length > 20 || tags.some(tag => tag.length > 50)) return toast('標籤最多 20 個，每個標籤不可超過 50 個字元。', 'error');
     const notes = $('#bookmarkNotes').value;
     if (notes.length > 5000) return toast('備註不可超過 5,000 個字元。', 'error');
-    const duplicate = state.bookmarks.find(candidate => candidate.id !== item?.id && candidate.normalizedUrl === parsed.normalizedUrl);
-    const allowThisDuplicate = allowDuplicateUrl === parsed.normalizedUrl;
-    allowDuplicateUrl = null;
-    if (duplicate && !allowThisDuplicate) {
+    const duplicateUrl = state.bookmarks.find(candidate => candidate.id !== item?.id && candidate.normalizedUrl === parsed.normalizedUrl);
+    const duplicateTitle = state.bookmarks.find(candidate => candidate.id !== item?.id && candidate.normalizedUrl !== parsed.normalizedUrl && bookmarkTitleKey(candidate.title) === bookmarkTitleKey(title));
+    const warnings = [];
+    if (duplicateUrl) warnings.push({ key: `url:${parsed.normalizedUrl}`, item: duplicateUrl, kind: '網址' });
+    if (duplicateTitle) warnings.push({ key: `title:${bookmarkTitleKey(title)}:${parsed.normalizedUrl}`, item: duplicateTitle, kind: '標題' });
+    const warning = warnings.find(candidate => !approvedDuplicateWarnings.has(candidate.key));
+    if (warning) {
+      const { item: duplicate, kind } = warning;
       const location = duplicate.deletedAt ? '回收桶' : duplicate.folderId ? `「${folderPath(duplicate.folderId, state.folders)}」` : '未分類';
+      const message = kind === '網址'
+        ? `相同網址已收藏於${location}：「${esc(duplicate.title)}」。`
+        : `相同標題已收藏於${location}：「${esc(duplicate.title)}」，但網址不同。`;
       const panel = $('#duplicateBookmarkChoice');
-      panel.innerHTML = `<p>相同網址已收藏於${location}：「${esc(duplicate.title)}」。你可以查看原收藏，或仍要新增一筆。</p><div class="duplicate-choice-actions"><button type="button" class="small-button" id="viewDuplicateBookmark">查看原收藏</button><button type="button" class="small-button" id="keepDuplicateBookmark">仍要新增</button><button type="button" class="text-link" id="cancelDuplicateBookmark">取消</button></div>`;
+      panel.innerHTML = `<p>${message}你可以查看原收藏，或仍要新增一筆。</p><div class="duplicate-choice-actions"><button type="button" class="small-button" id="viewDuplicateBookmark">查看原收藏</button><button type="button" class="small-button" id="keepDuplicateBookmark">仍要新增</button><button type="button" class="text-link" id="cancelDuplicateBookmark">取消</button></div>`;
       panel.classList.remove('hidden');
       $('#viewDuplicateBookmark').addEventListener('click', () => { closeModal(); switchView(duplicate.deletedAt ? 'trash' : 'all', duplicate.deletedAt ? null : duplicate.folderId); });
-      $('#keepDuplicateBookmark').addEventListener('click', () => { allowDuplicateUrl = parsed.normalizedUrl; $('#bookmarkForm').requestSubmit(); });
+      $('#keepDuplicateBookmark').addEventListener('click', () => { approvedDuplicateWarnings.add(warning.key); $('#bookmarkForm').requestSubmit(); });
       $('#cancelDuplicateBookmark').addEventListener('click', () => panel.classList.add('hidden'));
       return;
     }
@@ -815,7 +823,7 @@ function openFolderManager(parentId = null) {
     return `<div class="folder-manager-row" data-folder-manager-row data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><span class="folder-manager-path"><span><span class="folder-manager-icon" aria-hidden="true">${folderIconEmoji(folder)}</span>${folder.parentId ? '↳ ' : ''}${esc(folder.name)}</span><small title="只計算直接放在此資料夾的收藏，不包含子資料夾內的網頁。">${esc(folderPath(folder.id, state.folders))} · 收藏 ${countInFolder(folder.id)} 筆</small></span><div class="folder-row-actions"><button class="small-button" type="button" data-folder-edit-id="${esc(folder.id)}">編輯</button></div></div>`;
   }).join('');
   const creationTitle = parentId ? `在「${parentName}」內新增子資料夾` : '新資料夾會建立在最上層。';
-  showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 可搜尋名稱或路徑；按「編輯」可改名、換圖示或刪除。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<button type="submit" class="primary-button">＋ ${parentId ? '建立子資料夾' : '建立資料夾'}</button></form><label class="folder-manager-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="folderManagerSearch" type="search" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off" aria-label="搜尋資料夾名稱或路徑"><small id="folderManagerCount">共 ${rows.length} 個</small></label><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty" id="folderManagerEmpty">尚未建立資料夾。</p>'}<p class="quiet-empty hidden" id="folderManagerNoResults">找不到符合名稱或路徑的資料夾。</p></div>` , true);
+  showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 可搜尋名稱或路徑；按「編輯」可改名、換圖示或刪除。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<button type="submit" class="primary-button">新增</button></form><label class="folder-manager-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="folderManagerSearch" type="search" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off" aria-label="搜尋資料夾名稱或路徑"><small id="folderManagerCount">共 ${rows.length} 個</small></label><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty" id="folderManagerEmpty">尚未建立資料夾。</p>'}<p class="quiet-empty hidden" id="folderManagerNoResults">找不到符合名稱或路徑的資料夾。</p></div>` , true);
   $('#newFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
     const name = $('#newFolderName').value.trim();
@@ -885,7 +893,7 @@ function openCreateFolderDialog(parentId = null) {
   const parentName = parentId ? getFolder(parentId).name : '';
   const title = parentId ? '新增子資料夾' : '新增資料夾';
   const description = parentId ? `這個子資料夾會建立在「${parentName}」裡，且只會出現在目前資料夾內。` : '新資料夾會建立在最上層。';
-  showModal(`${modalHeader('NEW FOLDER', title, description)}<form id="createFolderForm"><div class="form-field"><label for="createFolderName">資料夾名稱</label><input id="createFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">＋ ${title}</button></div></form>`, true);
+  showModal(`${modalHeader('NEW FOLDER', title, description)}<form id="createFolderForm"><div class="form-field"><label for="createFolderName">資料夾名稱</label><input id="createFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">新增</button></div></form>`, true);
   $('#createFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.submitter;
