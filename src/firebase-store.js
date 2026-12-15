@@ -317,9 +317,13 @@ export const firebaseStore = {
     for (const record of records) {
       try {
         if (known.has(record.normalizedUrl)) { skipped += 1; continue; }
-        let parentId = null;
-        let folderId = record.unfiledFolderId || null;
-        for (const name of record.folderNames) {
+        let parentId = record.targetFolderId ?? record.unfiledFolderId ?? null;
+        if (parentId && !data.folders.some(folder => folder.id === parentId)) throw new Error('找不到匯入位置。');
+        let folderId = parentId;
+        const availableLevels = Math.max(0, MAX_FOLDERS - (parentId ? folderDepth(parentId) : 0));
+        const folderNames = Array.isArray(record.folderNames) ? record.folderNames : [];
+        const importedTag = [folderNames.slice(availableLevels).join(' / '), record.deepTag || ''].filter(Boolean).join(' / ').slice(0, 50);
+        for (const name of folderNames.slice(0, availableLevels)) {
           let folder = data.folders.find(item => item.parentId === parentId && item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
           if (!folder) {
             const siblings = data.folders.filter(item => item.parentId === parentId);
@@ -329,7 +333,7 @@ export const firebaseStore = {
           parentId = folder.id;
           folderId = folder.id;
         }
-        const tags = record.deepTag ? [record.deepTag] : [];
+        const tags = importedTag ? [importedTag] : [];
         data.bookmarks.unshift({ id: makeId('bookmark'), url: record.url, normalizedUrl: record.normalizedUrl, title: record.title.slice(0, 200), folderId, tags, notes: '', isFavorite: false, favoriteOrder: null, source: 'browser-import', createdAt: now, updatedAt: now, lastOpenedAt: null, openCount: 0, deletedAt: null, deleteExpiresAt: null });
         known.add(record.normalizedUrl);
         added += 1;

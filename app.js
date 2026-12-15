@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=bulk-folder-delete-content-20261215';
+import { firebaseStore } from './src/firebase-store.js?v=bookmark-import-destination-20261215';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
@@ -1080,9 +1080,64 @@ function confirmPermanentDelete(item) {
 }
 
 function openImport() {
-  showModal(`${modalHeader('BOOKMARK IMPORT', '匯入瀏覽器書籤', '檔案只會在此瀏覽器解析，不會上傳。確認後才寫入模擬收藏。')}<label class="import-dropzone" for="bookmarkFile"><span class="upload-icon">↥</span><strong>選擇書籤 HTML 檔案</strong><small>支援 Chrome、Edge、Firefox 匯出的 .html 檔</small><input id="bookmarkFile" type="file" accept=".html,.htm,text/html"></label><div id="importPreview" class="import-preview"><p class="quiet-empty">選擇檔案後會顯示解析數量、來源資料夾路徑與重複項目。</p></div><div id="importProgress" class="import-progress hidden"><div class="progress-label"><span id="progressText">準備匯入…</span><span id="progressPercent">0%</span></div><progress id="progressBar" max="100" value="0"></progress></div><div class="form-field import-target"><label for="importUnfiled">未分類的收藏放入</label>${folderSelect('', true, 'importUnfiled')}</div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmImport" disabled>確認匯入</button></div>`, true);
+  const initialDestinationId = state.folders.some(folder => folder.id === state.folderId) ? state.folderId : null;
+  showModal(`${modalHeader('BOOKMARK IMPORT', '匯入瀏覽器書籤', '書籤檔會在瀏覽器解析；確認後，資料夾與網頁會同步至 Firebase。可選擇現有位置，或建立新資料夾。')}<label class="import-dropzone" for="bookmarkFile"><span class="upload-icon">↥</span><strong>選擇書籤 HTML 檔案</strong><small>支援 Chrome、Edge、Firefox 匯出的 .html 檔</small><input id="bookmarkFile" type="file" accept=".html,.htm,text/html"></label><div class="form-field import-target"><div class="folder-location-label-row"><label for="importDestination">匯入位置</label><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleImportDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleImportFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><input id="importDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="importDestination"></select><small class="field-hint" id="importDestinationHint">書籤檔內的資料夾會在選定位置下重建，同名資料夾會沿用；未分類網頁會直接放入此處。</small><div class="bookmark-folder-create-panel hidden" id="importFolderCreatePanel"><label for="importFolderNewName">新資料夾名稱</label><div><input id="importFolderNewName" maxlength="100" placeholder="例如：瀏覽器書籤"><small>確認匯入時建立在目前匯入位置內，並將網頁放入新資料夾。</small></div></div></div><div id="importPreview" class="import-preview"><p class="quiet-empty">選擇檔案後會顯示解析數量、來源資料夾路徑與重複項目。</p></div><div id="importProgress" class="import-progress hidden"><div class="progress-label"><span id="progressText">準備匯入…</span><span id="progressPercent">0%</span></div><progress id="progressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmImport" disabled>確認匯入</button></div>`, true);
   let parsed = null;
   let candidates = [];
+  let selectedDestinationId = initialDestinationId;
+  const importDestinations = () => [{ id: null, label: '最上層' }, ...state.folders.map(folder => ({ id: folder.id, label: folderPath(folder.id, state.folders) })).sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant'))];
+  const renderImportDestinations = () => {
+    const all = importDestinations();
+    const query = $('#importDestinationSearch').value.trim().toLocaleLowerCase('zh-Hant');
+    const matches = all.filter(destination => destination.label.toLocaleLowerCase('zh-Hant').includes(query));
+    const select = $('#importDestination');
+    if (!matches.length) {
+      select.innerHTML = '<option value="">找不到符合的資料夾</option>';
+      select.disabled = true;
+      return;
+    }
+    const selectionStillMatches = matches.some(destination => (destination.id || '') === (selectedDestinationId || ''));
+    const retained = !selectionStillMatches && all.some(destination => (destination.id || '') === (selectedDestinationId || ''))
+      ? all.filter(destination => (destination.id || '') === (selectedDestinationId || '')).map(destination => `<option value="${esc(destination.id || '')}" selected hidden>${esc(destination.label)}</option>`).join('')
+      : '';
+    select.innerHTML = `${retained}${destinationOptions(matches, selectionStillMatches ? selectedDestinationId : undefined)}`;
+    select.value = selectedDestinationId || '';
+    select.disabled = false;
+  };
+  const updateDestinationHint = () => {
+    const creating = !$('#importFolderCreatePanel').classList.contains('hidden') && $('#importFolderNewName').value.trim();
+    const targetDepth = (selectedDestinationId ? folderDepth(selectedDestinationId, state.folders) : 0) + Number(Boolean(creating));
+    const availableLevels = Math.max(0, MAX_FOLDERS - targetDepth);
+    const hasFolderPaths = candidates.some(record => record.folderNames.length || record.deepTag);
+    let hint = '書籤檔內的資料夾會在選定位置下重建，同名資料夾會沿用；未分類網頁會直接放入此處。';
+    if (creating && targetDepth > MAX_FOLDERS) hint = '目前位置已達兩層上限，無法在此新增資料夾；請改選最上層或第一層資料夾。';
+    else if (hasFolderPaths && availableLevels === 0) hint = '此位置已達資料夾層級上限；書籤檔中的資料夾路徑會併入標籤，網頁會放在此位置。';
+    else if (hasFolderPaths && availableLevels === 1) hint = '此位置最多還能保留一層匯入資料夾；更深的來源路徑會併入標籤。';
+    else if (hasFolderPaths && availableLevels < MAX_FOLDERS) hint = `此位置最多還能保留 ${availableLevels} 層匯入資料夾；更深的來源路徑會併入標籤。`;
+    $('#importDestinationHint').textContent = hint;
+  };
+  renderImportDestinations();
+  $('#importDestination').addEventListener('change', event => {
+    selectedDestinationId = event.target.value || null;
+    updateDestinationHint();
+  });
+  $('#importDestinationSearch').addEventListener('input', renderImportDestinations);
+  $('#toggleImportDestinationSearch').addEventListener('click', event => {
+    const input = $('#importDestinationSearch');
+    const open = input.classList.contains('hidden');
+    input.classList.toggle('hidden', !open);
+    event.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) input.focus(); else { input.value = ''; renderImportDestinations(); }
+  });
+  $('#toggleImportFolderCreate').addEventListener('click', event => {
+    const panel = $('#importFolderCreatePanel');
+    const open = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !open);
+    event.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) $('#importFolderNewName').focus();
+    updateDestinationHint();
+  });
+  $('#importFolderNewName').addEventListener('input', updateDestinationHint);
   $('#bookmarkFile').addEventListener('change', async event => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -1103,11 +1158,12 @@ function openImport() {
       const uniqueFolders = [...new Set(candidates.filter(item => !item.duplicate && item.folderNames.length).map(item => item.folderNames.join(' / ')))];
       const visible = candidates.slice(0, 8);
       const rows = visible.map(record => `<div class="import-preview-row"><strong>${esc(record.title)}</strong><span>${esc(record.path.join(' / ') || '未分類')}</span><small>${record.duplicate ? '重複 · 略過' : record.deepTag ? `新增 · 標籤：${esc(record.deepTag)}` : '新增'}</small></div>`).join('');
-      $('#importPreview').innerHTML = `<div class="import-summary"><div><strong>${result.records.length}</strong><span>有效網址</span></div><div><strong>${duplicates}</strong><span>重複略過</span></div><div><strong>${result.invalid}</strong><span>無效網址</span></div></div><p class="import-file-name">${esc(file.name)} · ${uniqueFolders.length} 個待建立資料夾路徑</p>${rows ? `<div class="import-preview-list"><div class="preview-heading">解析預覽 · 最多顯示 8 筆</div>${rows}</div>` : '<p class="quiet-empty">檔案中沒有可匯入的 HTTP 或 HTTPS 書籤。</p>'}${result.records.length > 8 ? `<p class="field-hint">另有 ${result.records.length - 8} 筆已解析書籤。</p>` : ''}`;
+      $('#importPreview').innerHTML = `<div class="import-summary"><div><strong>${result.records.length}</strong><span>有效網址</span></div><div><strong>${duplicates}</strong><span>重複略過</span></div><div><strong>${result.invalid}</strong><span>無效網址</span></div></div><p class="import-file-name">${esc(file.name)} · ${uniqueFolders.length} 個來源資料夾路徑</p>${rows ? `<div class="import-preview-list"><div class="preview-heading">解析預覽 · 最多顯示 8 筆</div>${rows}</div>` : '<p class="quiet-empty">檔案中沒有可匯入的 HTTP 或 HTTPS 書籤。</p>'}${result.records.length > 8 ? `<p class="field-hint">另有 ${result.records.length - 8} 筆已解析書籤。</p>` : ''}`;
       $('#confirmImport').disabled = !candidates.some(record => !record.duplicate);
       $('#confirmImport').textContent = `確認匯入 ${candidates.filter(record => !record.duplicate).length} 筆`;
       $('#confirmImport').dataset.invalid = String(result.invalid);
       $('#confirmImport').dataset.duplicates = String(duplicates);
+      updateDestinationHint();
     } catch {
       $('#importPreview').innerHTML = '<p class="field-error">無法解析此檔案。請確認它是瀏覽器匯出的書籤 HTML。</p>';
       $('#confirmImport').disabled = true;
@@ -1117,17 +1173,36 @@ function openImport() {
     const button = event.currentTarget;
     if (button.dataset.finished === 'true') { closeModal(); switchView('all'); return; }
     if (!parsed) return;
-    const unfiledFolderId = $('#importUnfiled').value || null;
-    const records = candidates.filter(record => !record.duplicate).map(record => ({ ...record, folderId: null, unfiledFolderId }));
     const summary = { added: 0, skipped: Number(button.dataset.duplicates || 0), failed: Number(button.dataset.invalid || 0) };
-    if (!records.length) return toast('沒有新的書籤可以匯入。', 'error');
+    const pending = candidates.filter(record => !record.duplicate);
+    if (!pending.length) return toast('沒有新的書籤可以匯入。', 'error');
+    const createFolder = !$('#importFolderCreatePanel').classList.contains('hidden');
+    const newFolderName = createFolder ? $('#importFolderNewName').value.trim() : '';
+    if (createFolder && !newFolderName) return toast('請輸入要新增的資料夾名稱。', 'error');
+    if (createFolder && selectedDestinationId && folderDepth(selectedDestinationId, state.folders) >= MAX_FOLDERS) return toast('此位置已達兩層上限，不能再新增子資料夾。', 'error');
     button.disabled = true;
     $('#importProgress').classList.remove('hidden');
     const progress = $('#progressBar');
-    const batches = [];
-    for (let index = 0; index < records.length; index += 400) batches.push(records.slice(index, index + 400));
     let completed = 0;
+    let targetFolderId = selectedDestinationId;
     try {
+      if (createFolder) {
+        $('#progressText').textContent = '正在建立匯入資料夾…';
+        await firebaseStore.saveFolder({ name: newFolderName, parentId: selectedDestinationId });
+        await reload();
+        const created = state.folders.find(folder => folder.parentId === (selectedDestinationId || null) && folder.name.toLocaleLowerCase() === newFolderName.toLocaleLowerCase());
+        if (!created) throw new Error('資料夾已建立，請重新整理後再匯入。');
+        targetFolderId = created.id;
+        selectedDestinationId = created.id;
+        renderImportDestinations();
+        $('#importFolderCreatePanel').classList.add('hidden');
+        $('#toggleImportFolderCreate').setAttribute('aria-expanded', 'false');
+        $('#importFolderNewName').value = '';
+        updateDestinationHint();
+      }
+      const records = pending.map(record => ({ ...record, targetFolderId }));
+      const batches = [];
+      for (let index = 0; index < records.length; index += 400) batches.push(records.slice(index, index + 400));
       for (const batch of batches) {
         $('#progressText').textContent = `正在匯入 ${Math.min(completed + batch.length, records.length)} / ${records.length} 筆…`;
         const result = await firebaseStore.importBatch(batch);
