@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-position-save-20261214';
+import { firebaseStore } from './src/firebase-store.js?v=folder-delete-content-20261215';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
@@ -723,7 +723,7 @@ function openFolderEditDialog(id) {
   const folder = getFolder(id);
   if (!folder) return toast('找不到這個資料夾，請重新整理後再試。', 'error');
   const destinations = folderParentDestinations(folder);
-  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱、位置或圖示，也可以移轉內容後刪除資料夾。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div><div class="form-field"><div class="folder-location-label-row"><label for="editFolderParent">資料夾位置</label><button type="button" class="small-button" id="toggleFolderParentSearch" aria-expanded="false">⌕ 搜尋位置</button></div><input id="editFolderParentSearch" class="hidden" type="search" aria-label="搜尋資料夾位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="editFolderParent" name="parentId">${destinationOptions(destinations, folder.parentId)}</select><small class="field-hint">資料夾最多兩層；移動後，裡面的子資料夾會一起保留。</small></div>${folderIconPicker(getFolderIconId(folder))}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button" id="saveFolderButton">儲存變更</button></div></form>`, true);
+  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱、位置或圖示，也可以移轉內容或連同內容一起刪除。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div><div class="form-field"><div class="folder-location-label-row"><label for="editFolderParent">資料夾位置</label><button type="button" class="small-button" id="toggleFolderParentSearch" aria-expanded="false">⌕ 搜尋位置</button></div><input id="editFolderParentSearch" class="hidden" type="search" aria-label="搜尋資料夾位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="editFolderParent" name="parentId">${destinationOptions(destinations, folder.parentId)}</select><small class="field-hint">資料夾最多兩層；移動後，裡面的子資料夾會一起保留。</small></div>${folderIconPicker(getFolderIconId(folder))}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button" id="saveFolderButton">儲存變更</button></div></form>`, true);
   bindDestinationSearch('editFolderParentSearch', 'editFolderParent', destinations, 'saveFolderButton');
   $('#toggleFolderParentSearch').addEventListener('click', event => {
     const search = $('#editFolderParentSearch');
@@ -785,11 +785,32 @@ function openFolderDelete(id) {
   const children = childFolders(id);
   const possibleDestinations = folderDeleteDestinations([id]);
   if (!possibleDestinations.length) return toast('目前無法安全移轉這些子資料夾；請先處理目的地的同名資料夾。', 'error');
-  showModal(`${modalHeader('MOVE CONTENTS', `刪除「${folder.name}」？`, '先選擇移轉位置，資料夾與收藏才會一起移動。')}<div class="transfer-summary"><strong>${contents.length} 筆收藏 · ${children.length} 個子資料夾</strong><span>不會靜默刪除其中的內容。</span></div><form id="deleteFolderForm"><div class="form-field"><label for="folderDestination">移轉到</label><select id="folderDestination">${destinationOptions(possibleDestinations)}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="folder-manager">取消</button><button type="submit" class="primary-button destructive-button">移轉並刪除資料夾</button></div></form>`);
+  const canMoveContents = possibleDestinations.length > 0;
+  const descendantCount = descendants.size - 1;
+  showModal(`${modalHeader('DELETE FOLDER', `刪除「${folder.name}」？`, '選擇移轉內容，或永久刪除資料夾內的所有內容。')}<div class="transfer-summary"><strong>${contents.length} 筆收藏 · ${descendantCount} 個子資料夾</strong><span>${canMoveContents ? '' : '目前沒有可移轉的位置。 ' }刪除所有內容會永久刪除網頁和子資料夾，無法還原。</span></div><form id="deleteFolderForm"><label class="folder-delete-choice"><input type="radio" name="folderDeleteMode" value="move" ${canMoveContents ? 'checked' : 'disabled'}><span><strong>移轉內容</strong><small>保留網頁和子資料夾，並選擇移轉位置。</small></span></label><div class="form-field folder-delete-destination ${canMoveContents ? '' : 'hidden'}" id="folderDeleteDestinationField"><label for="folderDestination">移轉到</label><select id="folderDestination" ${canMoveContents ? '' : 'disabled'}>${destinationOptions(possibleDestinations)}</select></div><label class="folder-delete-choice"><input type="radio" name="folderDeleteMode" value="delete"><span><strong>刪除所有內容</strong><small>永久刪除 ${contents.length} 筆收藏、${descendantCount} 個子資料夾，以及「${esc(folder.name)}」。此操作無法還原。</small></span></label><div class="modal-actions"><button type="button" class="secondary-button" data-action="folder-manager">取消</button><button type="submit" class="primary-button ${canMoveContents ? '' : 'destructive-button'}" id="confirmFolderDelete" ${canMoveContents ? '' : 'disabled'}>${canMoveContents ? '移轉並刪除資料夾' : '請先選擇刪除方式'}</button></div></form>`);
+  $('#deleteFolderForm').querySelectorAll('[name="folderDeleteMode"]').forEach(option => option.addEventListener('change', () => {
+    const deleteContents = $('#deleteFolderForm').elements.folderDeleteMode.value === 'delete';
+    $('#folderDeleteDestinationField').classList.toggle('hidden', deleteContents || !canMoveContents);
+    $('#confirmFolderDelete').textContent = deleteContents ? '永久刪除資料夾與內容' : '移轉並刪除資料夾';
+    $('#confirmFolderDelete').classList.toggle('destructive-button', deleteContents);
+    $('#confirmFolderDelete').disabled = !deleteContents && !canMoveContents;
+  }));
   $('#deleteFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
-    try { await firebaseStore.deleteFolder(id, $('#folderDestination').value || null); await reload(); closeModal(); toastSynced('內容已移轉，資料夾已刪除'); }
-    catch (error) { toast(error.message, 'error'); }
+    const deleteContents = $('#deleteFolderForm').elements.folderDeleteMode.value === 'delete';
+    if (deleteContents && !window.confirm(`確定永久刪除「${folder.name}」及其中 ${contents.length} 筆收藏與 ${descendantCount} 個子資料夾嗎？此操作無法還原。`)) return;
+    const button = $('#confirmFolderDelete');
+    setBusy(button, true, deleteContents ? '刪除中…' : '移轉中…');
+    try {
+      if (deleteContents) await firebaseStore.deleteFolderAndContents(id);
+      else await firebaseStore.deleteFolder(id, $('#folderDestination').value || null);
+      await reload();
+      closeModal();
+      toastSynced(deleteContents ? `已永久刪除資料夾與 ${contents.length} 筆收藏` : '內容已移轉，資料夾已刪除');
+    } catch (error) {
+      setBusy(button, false);
+      toast(error.message, 'error');
+    }
   });
 }
 

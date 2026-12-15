@@ -276,6 +276,13 @@ export const firebaseStore = {
     await persist();
   },
   async deleteFolder(id, destinationId) { return this.deleteFolders([id], destinationId); },
+  async deleteFolderAndContents(id) {
+    if (!data.folders.some(folder => folder.id === id)) throw new Error('找不到這個資料夾。');
+    const folderIds = folderDescendants(id, data.folders);
+    data.bookmarks = data.bookmarks.filter(item => !item.folderId || !folderIds.has(item.folderId));
+    data.folders = data.folders.filter(folder => !folderIds.has(folder.id));
+    await persist();
+  },
   async deleteFolders(ids, destinationId = null) {
     const uniqueIds = [...new Set(ids)];
     const folders = uniqueIds.map(id => data.folders.find(folder => folder.id === id));
