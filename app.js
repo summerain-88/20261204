@@ -7,6 +7,7 @@ const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: 
 const DAY = 86400000;
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', fontSize: 'normal', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
+const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
 function loadPreferences() {
   try {
@@ -42,6 +43,15 @@ function applyPreferences() {
   document.documentElement.dataset.palette = preferences.palette;
   document.documentElement.dataset.density = preferences.density;
   document.documentElement.dataset.displayMode = preferences.displayMode;
+  const palette = Object.prototype.hasOwnProperty.call(PALETTE_THEME_COLORS, preferences.palette) ? preferences.palette : 'lavender';
+  const brandIcon = $('#sidebarBrandIcon');
+  if (brandIcon) brandIcon.src = `./assets/brand/${palette}-full.png`;
+  const manifest = $('#appManifest');
+  if (manifest) manifest.href = `./manifest-${palette}.webmanifest`;
+  const appleTouchIcon = $('#appleTouchIcon');
+  if (appleTouchIcon) appleTouchIcon.href = `./assets/brand/${palette}-apple-180.png`;
+  const themeColor = $('#pageThemeColor');
+  if (themeColor) themeColor.content = PALETTE_THEME_COLORS[palette];
   const fontScales = { small: '0.9', normal: '1', large: '1.15' };
   document.documentElement.style.setProperty('--font-scale', fontScales[preferences.fontSize] || '1');
 }

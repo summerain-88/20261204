@@ -3,13 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#173f35">
+  <meta name="theme-color" id="pageThemeColor" content="#4d3d63">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="拾頁">
   <meta name="description" content="拾頁，讓收藏的網頁更容易整理與找回。">
   <title>拾頁｜網頁整理空間</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=folder-menu-arrow-20261215">
+  <link rel="stylesheet" href="styles.css?v=palette-icons-20261215">
+  <link rel="manifest" id="appManifest" href="./manifest-lavender.webmanifest">
+  <link rel="apple-touch-icon" id="appleTouchIcon" sizes="180x180" href="./assets/brand/lavender-apple-180.png">
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -26,7 +30,7 @@
 
   <div class="app-shell hidden" id="workspace">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" data-action="home" aria-label="拾頁首頁"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-word">拾頁<span>.</span></span></a>
+      <a class="brand" href="#" data-action="home" aria-label="拾頁首頁"><img class="sidebar-brand-icon" id="sidebarBrandIcon" src="./assets/brand/lavender-full.png" alt="" width="33" height="33"><span class="brand-word">拾頁<span>.</span></span></a>
       <div class="sidebar-caption">你的網頁收藏空間</div>
       <nav class="primary-nav" aria-label="主要導覽">
         <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span><span>首頁</span></button>
@@ -62,6 +66,6 @@
   <div class="mobile-add-menu hidden" id="mobileAddMenu" role="group" aria-label="快速新增"></div>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=folder-menu-arrow-20261215"></script>
+  <script type="module" src="app.js?v=palette-icons-20261215"></script>
 </body>
 </html>
