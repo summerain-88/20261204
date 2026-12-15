@@ -610,9 +610,9 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     : '新資料夾會建立在最上層。';
   const creationTabs = withCreateTabs ? `<div class="create-mode-tabs" id="createModeTabs" role="tablist" aria-label="選擇新增類型"><button type="button" class="create-mode-tab active" id="createPageTab" role="tab" aria-selected="true" aria-controls="unifiedBookmarkPanel" data-create-mode="page">網頁</button><button type="button" class="create-mode-tab" id="createFolderTab" role="tab" aria-selected="false" aria-controls="unifiedFolderPanel" data-create-mode="folder">資料夾</button></div>` : '';
   const pagePanel = withCreateTabs ? `<div id="unifiedBookmarkPanel" class="create-mode-panel" role="tabpanel" aria-labelledby="createPageTab">${form}</div>` : form;
-  const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required><small class="field-hint">${esc(folderHint)}</small></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">＋ ${folderTitle}</button></div></form></div>` : '';
-  const modalTitle = editing ? '編輯收藏' : withCreateTabs ? '新增網頁／資料夾' : '新增網頁';
-  const modalDescription = editing ? '更新網址、名稱與整理資訊。' : withCreateTabs ? '先顯示網頁表單，也可以切換到資料夾。' : '加入網址，再選擇資料夾、標籤與備註。';
+  const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">＋ ${folderTitle}</button></div></form></div>` : '';
+  const modalTitle = editing ? '編輯收藏' : '新增網頁';
+  const modalDescription = editing ? '更新網址、名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。';
   showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', modalTitle, modalDescription)}${creationTabs}${pagePanel}${folderPanel}`);
   const setCreateMode = mode => {
     const folderMode = mode === 'folder';
@@ -622,6 +622,9 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     $('#createPageTab').setAttribute('aria-selected', String(!folderMode));
     $('#createFolderTab').classList.toggle('active', folderMode);
     $('#createFolderTab').setAttribute('aria-selected', String(folderMode));
+    $('#modalTitle').textContent = folderMode ? folderTitle : '新增網頁';
+    $('#modalTitle').nextElementSibling.textContent = folderMode ? folderHint : '加入網址，再選擇資料夾、標籤與備註。';
+    $('#modalTitle').parentElement.querySelector('.modal-kicker').textContent = folderMode ? 'NEW FOLDER' : 'SAVE A PAGE';
   };
   if (withCreateTabs) {
     $('#createModeTabs').addEventListener('click', event => {
@@ -637,14 +640,8 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
       try {
         await firebaseStore.saveFolder({ name, parentId, iconId: $('#unifiedCreateFolderForm').elements.iconId.value });
         await reload();
-        const created = state.folders.find(folder => (folder.parentId || null) === (parentId || null) && folder.name.toLocaleLowerCase() === name.toLocaleLowerCase());
-        if (created) {
-          selectedFolderId = created.id;
-          updateBookmarkFolderSelection();
-        }
-        $('#unifiedCreateFolderName').value = '';
-        setBusy(button, false);
-        toastSynced(created ? '資料夾已建立並選為此網頁位置' : '資料夾已建立');
+        closeModal();
+        toastSynced(parentId ? '子資料夾已建立' : '資料夾已建立');
       } catch (error) {
         setBusy(button, false);
         toast(error.message || '建立資料夾失敗。', 'error');
