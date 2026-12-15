@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-delete-content-20261215';
+import { firebaseStore } from './src/firebase-store.js?v=bulk-folder-delete-content-20261215';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
@@ -936,16 +936,33 @@ function openBulkDeleteFolders() {
   const ids = [...state.selectedFolderIds];
   if (!ids.length) return;
   const destinations = folderDeleteDestinations(ids);
-  if (!destinations.length) return toast('目前無法安全移轉這些子資料夾；請先處理目的地的同名資料夾。', 'error');
   const descendants = bulkFolderDescendants(ids);
   const contentCount = state.bookmarks.filter(item => item.folderId && descendants.has(item.folderId)).length;
-  const childCount = state.folders.filter(folder => ids.includes(folder.parentId)).length;
-  showModal(`${modalHeader('MOVE CONTENTS', `刪除 ${ids.length} 個資料夾？`, '先選擇移轉位置，裡面的收藏與子資料夾會一起保留。')}<div class="transfer-summary"><strong>${contentCount} 筆收藏 · ${childCount} 個子資料夾</strong><span>資料夾本身刪除前會先移轉內容。</span></div><form id="bulkDeleteFoldersForm"><div class="form-field"><label for="bulkDeleteDestination">移轉到</label><select id="bulkDeleteDestination">${destinationOptions(destinations)}</select></div><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button destructive-button">移轉並刪除</button></div></form>`);
+  const childCount = descendants.size - ids.length;
+  const canMoveContents = destinations.length > 0;
+  const selectedNames = ids.map(id => getFolder(id)?.name).filter(Boolean).join('、');
+  showModal(`${modalHeader('DELETE FOLDERS', `刪除 ${ids.length} 個資料夾？`, '選擇移轉內容，或永久刪除資料夾內的所有內容。')}<div class="transfer-summary"><strong>${ids.length} 個資料夾 · ${contentCount} 筆收藏 · ${childCount} 個子資料夾</strong><span>${canMoveContents ? '' : '目前沒有可移轉的位置。 ' }刪除所有內容會永久刪除網頁和子資料夾，無法還原。</span></div><form id="bulkDeleteFoldersForm"><label class="folder-delete-choice"><input type="radio" name="bulkFolderDeleteMode" value="move" ${canMoveContents ? 'checked' : 'disabled'}><span><strong>移轉內容</strong><small>保留網頁和子資料夾，並選擇移轉位置。</small></span></label><div class="form-field folder-delete-destination ${canMoveContents ? '' : 'hidden'}" id="bulkDeleteDestinationField"><label for="bulkDeleteDestination">移轉到</label><select id="bulkDeleteDestination" ${canMoveContents ? '' : 'disabled'}>${destinationOptions(destinations)}</select></div><label class="folder-delete-choice"><input type="radio" name="bulkFolderDeleteMode" value="delete"><span><strong>刪除所有內容</strong><small>永久刪除 ${contentCount} 筆收藏、${childCount} 個子資料夾，以及 ${ids.length} 個所選資料夾。此操作無法還原。</small></span></label><div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button ${canMoveContents ? '' : 'destructive-button'}" id="confirmBulkFolderDelete" ${canMoveContents ? '' : 'disabled'}>${canMoveContents ? '移轉並刪除資料夾' : '請先選擇刪除方式'}</button></div></form>`);
+  $('#bulkDeleteFoldersForm').querySelectorAll('[name="bulkFolderDeleteMode"]').forEach(option => option.addEventListener('change', () => {
+    const deleteContents = $('#bulkDeleteFoldersForm').elements.bulkFolderDeleteMode.value === 'delete';
+    $('#bulkDeleteDestinationField').classList.toggle('hidden', deleteContents || !canMoveContents);
+    $('#confirmBulkFolderDelete').textContent = deleteContents ? '永久刪除所選資料夾與內容' : '移轉並刪除資料夾';
+    $('#confirmBulkFolderDelete').classList.toggle('destructive-button', deleteContents);
+    $('#confirmBulkFolderDelete').disabled = !deleteContents && !canMoveContents;
+  }));
   $('#bulkDeleteFoldersForm').addEventListener('submit', async event => {
     event.preventDefault();
+    const deleteContents = $('#bulkDeleteFoldersForm').elements.bulkFolderDeleteMode.value === 'delete';
+    if (deleteContents && !window.confirm(`確定永久刪除「${selectedNames}」及其中 ${contentCount} 筆收藏與 ${childCount} 個子資料夾嗎？此操作無法還原。`)) return;
     const button = event.submitter;
-    setBusy(button, true, '移轉中…');
-    try { await firebaseStore.deleteFolders(ids, $('#bulkDeleteDestination').value || null); clearSelection(true); await reload(); closeModal(); toastSynced(`已移轉內容並刪除 ${ids.length} 個資料夾`); }
+    setBusy(button, true, deleteContents ? '刪除中…' : '移轉中…');
+    try {
+      if (deleteContents) await firebaseStore.deleteFoldersAndContents(ids);
+      else await firebaseStore.deleteFolders(ids, $('#bulkDeleteDestination').value || null);
+      clearSelection(true);
+      await reload();
+      closeModal();
+      toastSynced(deleteContents ? `已永久刪除 ${ids.length} 個資料夾與 ${contentCount} 筆收藏` : `已移轉內容並刪除 ${ids.length} 個資料夾`);
+    }
     catch (error) { setBusy(button, false); toast(error.message || '刪除資料夾失敗。', 'error'); }
   });
 }

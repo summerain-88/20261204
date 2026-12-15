@@ -276,9 +276,13 @@ export const firebaseStore = {
     await persist();
   },
   async deleteFolder(id, destinationId) { return this.deleteFolders([id], destinationId); },
-  async deleteFolderAndContents(id) {
-    if (!data.folders.some(folder => folder.id === id)) throw new Error('找不到這個資料夾。');
-    const folderIds = folderDescendants(id, data.folders);
+  async deleteFolderAndContents(id) { return this.deleteFoldersAndContents([id]); },
+  async deleteFoldersAndContents(ids) {
+    const uniqueIds = [...new Set(ids)];
+    const folders = uniqueIds.map(id => data.folders.find(folder => folder.id === id));
+    if (!folders.length || folders.some(folder => !folder)) throw new Error('部分資料夾已不存在，請重新整理後再試。');
+    if (folders.some(folder => folder.parentId !== folders[0].parentId)) throw new Error('請在相同層級刪除資料夾。');
+    const folderIds = new Set(uniqueIds.flatMap(id => [...folderDescendants(id, data.folders)]));
     data.bookmarks = data.bookmarks.filter(item => !item.folderId || !folderIds.has(item.folderId));
     data.folders = data.folders.filter(folder => !folderIds.has(folder.id));
     await persist();
