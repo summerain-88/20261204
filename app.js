@@ -189,6 +189,15 @@ function setPageHeader() {
   renderNavCounts();
 }
 
+function recentOpenedTime(value) {
+  const elapsed = Math.max(0, Date.now() - Number(value));
+  if (elapsed < 60000) return '剛才';
+  if (elapsed < 3600000) return `${Math.floor(elapsed / 60000)} 分鐘前`;
+  if (elapsed < DAY) return `${Math.floor(elapsed / 3600000)} 小時前`;
+  if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)} 天前`;
+  return formatDate(value);
+}
+
 function bookmarkCard(item, options = {}) {
   const host = normalizeUrlInput(item.url)?.hostname || item.url;
   const folder = getFolder(item.folderId);
@@ -198,7 +207,7 @@ function bookmarkCard(item, options = {}) {
   const selectionAttrs = options.selectionMode ? `data-select-bookmark="${esc(item.id)}" tabindex="0" role="checkbox" aria-checked="${Boolean(options.selected)}" aria-label="選取 ${esc(item.title)}"` : `data-open="${esc(item.id)}" tabindex="0" role="link" aria-label="開啟 ${esc(item.title)}"`;
   const selectionMark = options.selectionMode ? `<span class="multi-select-mark ${options.selected ? 'selected' : ''}" aria-hidden="true">${options.selected ? '✓' : ''}</span>` : '';
   const cardActions = options.selectionMode ? '' : `<div class="card-actions"><button class="icon-button ${item.isFavorite ? 'is-favorite' : ''}" data-action="favorite" data-id="${esc(item.id)}" aria-label="${item.isFavorite ? '移出常用' : '加入常用'}" title="${item.isFavorite ? '移出常用' : '加入常用'}">${item.isFavorite ? '★' : '☆'}</button><button class="icon-button" data-action="edit" data-id="${esc(item.id)}" aria-label="編輯收藏" title="編輯">✎</button><button class="icon-button danger-icon" data-action="trash" data-id="${esc(item.id)}" aria-label="移至回收桶" title="移至回收桶">×</button></div>`;
-  const bookmarkDates = `<div class="bookmark-date-info"><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>${item.lastOpenedAt ? `最近開啟 ${esc(formatDate(item.lastOpenedAt))}` : '尚未開啟'}</span></div>`;
+  const bookmarkDates = `<div class="bookmark-date-info"><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>${item.lastOpenedAt ? `最近開啟 ${esc(recentOpenedTime(item.lastOpenedAt))}` : '尚未開啟'}</span></div>`;
   return `<article class="bookmark-card ${options.favoriteControls ? 'favorite-sort-card' : ''} ${options.selectionMode ? `selectable-card ${options.selected ? 'is-selected' : ''}` : ''}" ${draggable} ${selectionAttrs}>
     <div class="bookmark-card-top">${selectionMark}<span class="site-mark ${siteMarkTone(item.url)}">${esc(letter || '網')}</span><div class="bookmark-site"><span class="bookmark-domain">${esc(host)}</span><span class="bookmark-folder">${esc(folder ? folderPath(folder.id, state.folders) : '未分類')}</span></div>${cardActions}</div>
     <h3>${esc(item.title)}</h3><p class="bookmark-note ${item.notes ? '' : 'bookmark-note-empty'}">${item.notes ? esc(item.notes) : '&nbsp;'}</p><div class="bookmark-tag-slot">${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}</div>
