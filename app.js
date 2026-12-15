@@ -528,9 +528,10 @@ function switchView(view, folderId = null) {
   render();
 }
 
-function showModal(markup, wide = false) {
+function showModal(markup, wide = false, compactCreate = false) {
   const modal = $('#modal');
   modal.classList.toggle('wide', wide);
+  modal.classList.toggle('compact-create-modal', compactCreate);
   modal.innerHTML = markup;
   $('#modalBackdrop').classList.remove('hidden');
   document.body.classList.add('modal-open');
@@ -613,7 +614,7 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
   const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">＋ ${folderTitle}</button></div></form></div>` : '';
   const modalTitle = editing ? '編輯收藏' : '新增網頁';
   const modalDescription = editing ? '更新網址、名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。';
-  showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', modalTitle, modalDescription)}${creationTabs}${pagePanel}${folderPanel}`);
+  showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', modalTitle, modalDescription)}${creationTabs}${pagePanel}${folderPanel}`, false, true);
   const setCreateMode = mode => {
     const folderMode = mode === 'folder';
     $('#unifiedBookmarkPanel').classList.toggle('hidden', folderMode);

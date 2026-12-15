@@ -421,3 +421,11 @@
 :root[data-theme="dark"] .create-mode-tab{color:var(--dark-muted)}
 :root[data-theme="dark"] .create-mode-tab.active{border-color:#49564c;background:var(--dark-panel);color:var(--dark-text)}
 #bookmarkNotes{height:calc(3.1em + 22px);min-height:calc(3.1em + 22px);max-height:calc(3.1em + 22px);overflow-y:auto;resize:none}
+.modal.compact-create-modal{max-height:min(94dvh,900px);padding:20px}
+.modal.compact-create-modal .modal-header{margin-bottom:12px}
+.modal.compact-create-modal .create-mode-tabs{margin-bottom:10px}
+.modal.compact-create-modal .form-field{gap:4px;margin-bottom:8px}
+.modal.compact-create-modal #bookmarkUrl,.modal.compact-create-modal #bookmarkTitle,.modal.compact-create-modal #bookmarkTags{padding-top:8px;padding-bottom:8px}
+.modal.compact-create-modal .favorite-check{margin:3px 0 10px;padding:8px 10px}
+.modal.compact-create-modal .modal-actions{margin-top:12px}
+@media(max-width:650px){.modal.compact-create-modal{max-height:92dvh;padding:16px 14px}}
