@@ -3,56 +3,11 @@ import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } fr
 import { firebaseStore } from './src/firebase-store.js?v=duplicate-url-folder-name-prompt-20261215';
 
 const $ = selector => document.querySelector(selector);
-const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, pendingSharedBookmark: null, shareFormOpen: false };
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
 const DAY = 86400000;
-const PENDING_SHARE_KEY = 'shiye-pending-share-v1';
-const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', fontSize: 'normal', reminderDays: 90, receiveSharedLinks: false };
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', fontSize: 'normal', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
-
-function readPendingSharedBookmark() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const hasSharePayload = ['shareUrl', 'url', 'text'].some(key => params.has(key));
-    if (hasSharePayload) {
-      const sharedText = params.get('shareUrl') || params.get('url') || params.get('text') || '';
-      const sharedUrl = sharedText.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.!?，。！？）]+$/, '') || sharedText.trim();
-      const parsed = normalizeUrlInput(sharedUrl);
-      const pending = parsed ? {
-        url: parsed.url,
-        title: (params.get('shareTitle') || params.get('title') || '').trim().slice(0, 200)
-      } : { url: '', title: '' };
-      sessionStorage.setItem(PENDING_SHARE_KEY, JSON.stringify(pending));
-      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.hash}`);
-    }
-    return JSON.parse(sessionStorage.getItem(PENDING_SHARE_KEY) || 'null');
-  } catch {
-    return null;
-  }
-}
-
-state.pendingSharedBookmark = readPendingSharedBookmark();
-
-function clearPendingSharedBookmark() {
-  state.pendingSharedBookmark = null;
-  state.shareFormOpen = false;
-  try { sessionStorage.removeItem(PENDING_SHARE_KEY); } catch { /* Storage can be unavailable in private browsing. */ }
-}
-
-function openPendingSharedBookmark() {
-  const pending = state.pendingSharedBookmark;
-  if (!state.user || !preferences.receiveSharedLinks || !pending || state.shareFormOpen) return;
-  if (!pending.url) {
-    clearPendingSharedBookmark();
-    toast('分享內容中沒有可用的網頁網址，請重新分享。', 'error');
-    return;
-  }
-  state.shareFormOpen = true;
-  openBookmarkForm();
-  $('#bookmarkUrl').value = pending.url;
-  $('#bookmarkTitle').value = pending.title || '';
-  $('#bookmarkUrl').dispatchEvent(new Event('input', { bubbles: true }));
-}
 
 function loadPreferences() {
   try {
@@ -542,8 +497,7 @@ function renderMemories() {
 
 function renderSettings() {
   const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  const sharePendingNote = state.pendingSharedBookmark ? '<div class="setting-note">已收到一個待處理網址；開啟接收後會帶入新增網頁表單。</div>' : '';
-  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section><section class="settings-card share-settings-card"><header class="settings-card-header"><span class="section-stamp violet">↗</span><span><h2>分享至拾頁</h2><p>把其他 App 分享的網頁帶進新增表單。</p></span></header><label class="setting-toggle-row"><span><strong>啟用 iPhone／iPad 分享捷徑</strong><small>預設關閉；開啟後，拾頁會接收分享網址。</small></span><input type="checkbox" data-pref="receiveSharedLinks" ${preferences.receiveSharedLinks ? 'checked' : ''}></label>${sharePendingNote}<div class="share-settings-actions"><button type="button" class="secondary-button" data-action="ios-share-help">設定 iOS 捷徑 ↗</button></div></section></div></div>`;
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
 
 }
 
@@ -621,7 +575,6 @@ function showModal(markup, wide = false, compactCreate = false) {
 }
 
 function closeModal() {
-  if (state.shareFormOpen) clearPendingSharedBookmark();
   $('#modalBackdrop').classList.add('hidden');
   $('#modal').innerHTML = '';
   document.body.classList.remove('modal-open');
@@ -853,7 +806,6 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     try {
       if (editing) await firebaseStore.updateBookmark(item.id, data); else await firebaseStore.addBookmark(data);
       await reload();
-      if (state.shareFormOpen) clearPendingSharedBookmark();
       closeModal();
       toastSynced(editing ? '收藏已更新' : '已成功新增收藏');
     } catch (error) {
@@ -1489,15 +1441,6 @@ async function performAction(action, id, button) {
     case 'mobile-create-folder': closeMobileAddMenu(); openCreateFolderDialog(id || null); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
-    case 'ios-share-help':
-      showModal(`${modalHeader('SAVE FROM IOS', '設定 iPhone 分享捷徑', '只需設定一次；之後分享網址時，就能選「儲存至拾頁」。')}<div class="help-list"><p><strong>1. 開啟分享接收</strong><span>先打開偏好設定中的「啟用 iPhone／iPad 分享捷徑」。</span></p><p><strong>2. 在捷徑 App 建立捷徑</strong><span>新增「儲存至拾頁」，在捷徑詳細資料中打開「在分享表單中顯示」，並接收網址或 Safari 網頁。</span></p><p><strong>3. 加入開啟拾頁的動作</strong><span>依序取得輸入中的網址、將網址編碼，再用「打開 URL」開啟下方的拾頁收件網址。</span></p><p><strong>4. 從社群 App 試用</strong><span>分享貼文時選擇「儲存至拾頁」。拾頁會開啟新增表單，請確認資料夾與標題後再按「新增」。</span></p></div><div class="setting-note">Apple 會要求使用者自行確認加入捷徑；網站無法代替 iOS 安裝。分享捷徑只傳入網址，標題可在拾頁表單補上。</div><div class="share-settings-actions"><button type="button" class="secondary-button" data-action="copy-ios-share-prefix">複製收件網址前綴</button></div>`, false);
-      break;
-    case 'copy-ios-share-prefix': {
-      const prefix = `${window.location.origin}${window.location.pathname}?shareUrl=`;
-      try { await navigator.clipboard.writeText(prefix); toast('拾頁收件網址前綴已複製'); }
-      catch { toast('無法複製，請改用瀏覽器的複製功能。', 'error'); }
-      break;
-    }
     case 'search-filters': openSearchFilters(); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
@@ -1592,10 +1535,6 @@ onAuthStateChanged(auth, async user => {
     $('#workspace').classList.remove('hidden');
     $('#mobileBottomNav').classList.remove('hidden');
     render();
-    if (state.pendingSharedBookmark) {
-      if (preferences.receiveSharedLinks) openPendingSharedBookmark();
-      else toast('分享網址已暫存；請先在偏好設定開啟「分享至拾頁」。', 'error');
-    }
     window.scrollTo({ top: 0, behavior: 'instant' });
   } catch (error) {
     if (version === authChangeVersion) toast(`無法載入 Firebase 雲端資料：${error.message}`, 'error');
@@ -1688,7 +1627,6 @@ document.addEventListener('change', event => {
   preferences[key] = control.type === 'checkbox' ? control.checked : key === 'reminderDays' ? Number(control.value) : control.value;
   savePreferences();
   render();
-  if (key === 'receiveSharedLinks' && preferences.receiveSharedLinks) openPendingSharedBookmark();
   if (key === 'reminderDays') toast(`回憶提醒已調整為 ${preferences.reminderDays} 天。`);
 });
 $('#clearSearch').addEventListener('click', () => performAction('clear-search'));
