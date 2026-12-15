@@ -107,6 +107,21 @@ function renderNavCounts() {
   $('#allCount').textContent = activeBookmarks().length;
   $('#trashCount').textContent = trashedBookmarks().length;
   $('#memoryCount').textContent = reminderItems().length;
+  const now = new Date();
+  $('#sidebarToday').textContent = new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'long' }).format(now);
+  $('#sidebarFolderCount').textContent = state.folders.length;
+  $('#sidebarBookmarkCount').textContent = activeBookmarks().length;
+  const messages = [
+    '慢慢整理，也是在照顧未來的自己。',
+    '先收好一個好連結，就很不錯。',
+    '把重要的留下，靈感就不容易走丟。',
+    '今天也替值得一看的內容留個位置。',
+    '每次整理一點點，之後就更容易找回來。',
+    '讓好奇心帶路，喜歡的網頁記得收好。',
+    '已經整理得很好了，繼續照自己的步調。',
+  ];
+  const dayKey = now.getFullYear() * 372 + now.getMonth() * 31 + now.getDate();
+  $('#sidebarEncouragement').textContent = messages[dayKey % messages.length];
 }
 
 function titleForView() {
@@ -143,7 +158,7 @@ function setPageHeader() {
   const createFolderButton = $('#createFolderButton');
   const canCreateFolderHere = !state.folderId || folderDepth(state.folderId, state.folders) < 2;
   createFolderButton.classList.toggle('hidden', state.view !== 'all' || !canCreateFolderHere);
-  createFolderButton.innerHTML = state.folderId ? '<span>▰</span> 新增子資料夾' : '<span>▰</span> 新增資料夾';
+  createFolderButton.innerHTML = state.folderId ? '<span class="plus">＋</span> 新增子資料夾' : '<span class="plus">＋</span> 新增資料夾';
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   $('#clearSearch').classList.toggle('hidden', !state.query);

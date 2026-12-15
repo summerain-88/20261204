@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=bookmark-import-destination-20261215">
+  <link rel="stylesheet" href="styles.css?v=daily-sidebar-primary-folder-20261215">
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -37,7 +37,7 @@
       <div class="sidebar-bottom">
         <button class="nav-item" data-view="faq"><span class="nav-icon">?</span><span>常見問題</span></button>
         <button class="nav-item settings-nav" data-view="settings"><span class="nav-icon">⚙</span><span>偏好設定</span></button>
-        <div class="import-tip"><span class="tip-icon">↥</span><p><strong>從瀏覽器匯入書籤</strong><br>選擇匯出的 HTML 檔，快速收進來。</p><button class="text-link" data-action="import">開始匯入　↗</button></div>
+        <section class="daily-sidebar-card" aria-label="今日資訊"><div class="daily-sidebar-heading"><span class="tip-icon" aria-hidden="true">☀</span><div><strong>今天</strong><time id="sidebarToday"></time></div></div><p id="sidebarEncouragement"></p><div class="daily-sidebar-stats"><span><strong id="sidebarFolderCount">0</strong> 個資料夾</span><span><strong id="sidebarBookmarkCount">0</strong> 個網頁</span></div></section>
         <div class="profile-row"><div class="avatar" id="profileAvatar">G</div><div class="profile-copy"><strong id="profileName">Google 使用者</strong><span id="profileEmail">Google 帳號</span></div><button class="sign-out" data-action="sign-out" aria-label="登出 Google 帳號" title="登出">↗</button></div>
       </div>
     </aside>
@@ -51,7 +51,7 @@
       <section class="page-intro" id="pageIntro">
         <div class="intro-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> PERSONAL WEB LIBRARY</div><h1 id="pageTitle">好連結，<em>值得被好好收藏。</em></h1><p id="pageDescription">把散落的網頁收進剛剛好的位置，下一次更快找回來。</p></div>
         <div class="intro-art" aria-hidden="true"><span class="intro-ring ring-one"></span><span class="intro-ring ring-two"></span><span class="intro-sheet"><i></i><i></i><i></i></span><span class="intro-spark">✳</span></div>
-        <div class="intro-actions" id="toolbar"><button class="secondary-button hidden" id="folderBack" data-action="folder-back">← 上層資料夾</button><button class="secondary-button hidden" id="createFolderButton" data-action="create-folder"><span>▰</span> 新增資料夾</button><button class="secondary-button" data-action="import"><span>↥</span> 匯入書籤</button><button class="primary-button" data-action="add"><span class="plus">＋</span> 新增網頁</button></div>
+        <div class="intro-actions" id="toolbar"><button class="secondary-button hidden" id="folderBack" data-action="folder-back">← 上層資料夾</button><button class="primary-button hidden" id="createFolderButton" data-action="create-folder"><span class="plus">＋</span> 新增資料夾</button><button class="secondary-button" data-action="import"><span>↥</span> 匯入書籤</button><button class="primary-button" data-action="add"><span class="plus">＋</span> 新增網頁</button></div>
       </section>
       <section class="welcome-banner" id="welcomeBanner"><div><span class="banner-kicker">讓收藏更有條理</span><h2>把散落的網頁，收進剛剛好的位置。</h2><p>用資料夾、標籤與備註整理好，下次更快找回來。</p></div><div class="banner-art" aria-hidden="true"><span class="banner-circle"></span><span class="banner-page"><i></i><i></i><i></i></span><span class="banner-spark">✳</span></div></section>
       <section class="content-area" id="contentArea" aria-live="polite"></section>
@@ -61,6 +61,6 @@
   <nav class="mobile-bottom-nav hidden" id="mobileBottomNav" aria-label="快速導覽"><button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>首頁</small></button><button class="mobile-nav-item" data-view="all"><span>▦</span><small>所有網頁</small></button><button class="mobile-nav-item" data-action="add"><span>＋</span><small>新增</small></button><button class="mobile-nav-item" data-view="trash"><span class="trash-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg></span><small>回收桶</small></button><button class="mobile-nav-item" data-view="memories"><span>↻</span><small>回憶網頁</small></button></nav>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=bookmark-import-destination-20261215"></script>
+  <script type="module" src="app.js?v=daily-sidebar-primary-folder-20261215"></script>
 </body>
 </html>
