@@ -420,3 +420,4 @@
 :root[data-theme="dark"] .create-mode-tabs{background:var(--dark-panel-alt)}
 :root[data-theme="dark"] .create-mode-tab{color:var(--dark-muted)}
 :root[data-theme="dark"] .create-mode-tab.active{border-color:#49564c;background:var(--dark-panel);color:var(--dark-text)}
+#bookmarkNotes{height:calc(3.1em + 22px);min-height:calc(3.1em + 22px);max-height:calc(3.1em + 22px);overflow-y:auto;resize:none}
