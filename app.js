@@ -346,7 +346,7 @@ function renderBookmarks() {
     const selected = state.selectedFolderIds.has(folder.id);
     const selectionAttrs = state.selectionMode ? `data-select-folder="${esc(folder.id)}" aria-pressed="${selected}"` : `data-folder="${esc(folder.id)}"`;
     const selectionMark = state.selectionMode ? `<span class="multi-select-mark ${selected ? 'selected' : ''}" aria-hidden="true">${selected ? '✓' : ''}</span>` : '';
-    const folderActions = state.selectionMode ? '' : `<div class="folder-card-actions"><button type="button" class="folder-card-menu-toggle" data-folder-menu-toggle aria-expanded="false" aria-label="資料夾「${esc(folder.name)}」的選項" title="資料夾選項">⋮</button><div class="folder-card-menu hidden"><button type="button" data-action="folder-edit" data-id="${esc(folder.id)}">✎ 編輯</button><button type="button" class="danger" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button></div></div>`;
+    const folderActions = state.selectionMode ? '' : `<div class="folder-card-actions"><button type="button" class="folder-card-menu-toggle" data-folder-menu-toggle aria-expanded="false" aria-label="資料夾「${esc(folder.name)}」的選項" title="資料夾選項">⋮</button><div class="folder-card-menu hidden"><button type="button" data-action="folder-edit" data-id="${esc(folder.id)}">✎ 編輯</button><button type="button" data-action="folder-export" data-id="${esc(folder.id)}">⇩ 匯出資料夾</button><button type="button" class="danger" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button></div></div>`;
     const folderArrowLabel = state.selectionMode ? `選取資料夾「${esc(folder.name)}」` : `開啟資料夾「${esc(folder.name)}」`;
     return `<div class="drive-folder ${state.selectionMode && selected ? 'is-selected' : ''}" ${folderDragAttrs} ${!state.selectionMode && folderDragAttrs ? `data-folder-reorder-id="${esc(folder.id)}"` : ''}><button type="button" class="drive-folder-main" ${selectionAttrs}>${selectionMark}<span class="drive-folder-icon" aria-hidden="true">${folderIconEmoji(folder)}</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span></button>${folderActions}<button type="button" class="drive-folder-arrow-button" ${selectionAttrs} aria-label="${folderArrowLabel}">›</button></div>`;
   }).join('')}</div></section>` : '';
@@ -779,6 +779,75 @@ function openCreateFolderDialog(parentId = null) {
   });
 }
 
+function sortedFolderBookmarks(folderId) {
+  return activeBookmarks()
+    .filter(item => item.folderId === folderId)
+    .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'zh-Hant'));
+}
+
+function folderShareSection(folder) {
+  const bookmarks = sortedFolderBookmarks(folder.id);
+  const bookmarkList = bookmarks.length ? `<ul>${bookmarks.map(item => {
+    const title = item.title || item.url;
+    const normalized = normalizeUrlInput(item.url);
+    const link = normalized ? `<a href="${esc(normalized.url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`;
+    const tags = (item.tags || []).length ? `<div class="tags">${item.tags.map(tag => `<span>${esc(tag)}</span>`).join('')}</div>` : '';
+    const notes = item.notes ? `<p>${esc(item.notes)}</p>` : '';
+    return `<li>${link}${tags}${notes}</li>`;
+  }).join('')}</ul>` : '<p class="empty">這個資料夾沒有直接收藏的網頁。</p>';
+  const children = childFolders(folder.id).map(folderShareSection).join('');
+  return `<section class="folder"><h2>${esc(folderIconEmoji(folder))} ${esc(folder.name)}</h2>${bookmarkList}${children}</section>`;
+}
+
+function bookmarkHtmlFolder(folder) {
+  const bookmarks = sortedFolderBookmarks(folder.id).map(item => {
+    const normalized = normalizeUrlInput(item.url);
+    if (!normalized) return '';
+    return `<DT><A HREF="${esc(normalized.url)}">${esc(item.title || normalized.url)}</A>`;
+  }).filter(Boolean);
+  const children = childFolders(folder.id).map(bookmarkHtmlFolder);
+  const entries = [...bookmarks, ...children].join('\n');
+  return `<DT><H3>${esc(folder.name)}</H3>\n<DL><p>${entries ? `\n${entries}\n` : ''}</DL><p>`;
+}
+
+function openFolderExportDialog(id) {
+  const folder = getFolder(id);
+  if (!folder) return;
+  const descendants = folderDescendants(id, state.folders);
+  const bookmarkCount = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
+  const folderCount = descendants.size;
+  showModal(`${modalHeader('EXPORT FOLDER', '匯出資料夾', `「${folder.name}」及其子資料夾，共 ${folderCount} 個資料夾、${bookmarkCount} 個網頁。`)}<div class="folder-export-options"><button type="button" class="folder-export-option" data-action="folder-export-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▤</span><strong>分享用 HTML 頁面</strong><small>可直接用瀏覽器開啟，保留資料夾層級、網頁連結、標籤與備註。</small><span class="folder-export-cta">下載分享頁　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-bookmarks" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▣</span><strong>瀏覽器書籤 HTML</strong><small>可匯入 Chrome、Edge、Firefox 或拾頁；保留資料夾層級、網頁標題與網址。</small><span class="folder-export-cta">下載書籤檔　↗</span></button></div><p class="folder-export-note">檔案會在目前瀏覽器產生，不會上傳。分享頁包含備註與標籤；書籤檔不包含這些資料。</p>`, true);
+}
+
+function downloadFolderExport(id, format) {
+  const folder = getFolder(id);
+  if (!folder) return toast('找不到要匯出的資料夾。', 'error');
+  let markup;
+  let suffix;
+  if (format === 'share') {
+    suffix = '分享頁';
+    markup = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(folder.name)}｜拾頁資料夾分享</title><style>*{box-sizing:border-box}body{margin:0;padding:28px 16px;background:#f5f7f3;color:#263a30;font:16px/1.65 system-ui,-apple-system,"Noto Sans TC",sans-serif}main{width:min(100%,880px);margin:auto}.page-header{margin-bottom:20px;padding:24px;border:1px solid #e2e9e1;border-radius:16px;background:#fff}.page-header p{margin:0;color:#789083;font-size:13px}.page-header h1{margin:5px 0;font-size:28px}.folder{margin:14px 0;padding:18px;border:1px solid #e2e9e1;border-radius:12px;background:#fff}.folder .folder{margin:12px 0 0 14px;background:#fbfcfa}.folder h2{margin:0 0 10px;font-size:19px}.folder ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}.folder li{padding:10px 12px;border-radius:8px;background:#f7f9f6}.folder a{color:#285c47;font-weight:600;text-decoration:none;overflow-wrap:anywhere}.folder a:hover{text-decoration:underline}.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.tags span{padding:1px 8px;border-radius:20px;background:#e9f0e9;color:#58705d;font-size:12px}.folder li p{margin:5px 0 0;color:#738078;font-size:14px;white-space:pre-wrap}.empty{margin:0;color:#89958d;font-size:14px}.footer{margin:20px 0;color:#8b978f;text-align:center;font-size:12px}@media(max-width:520px){body{padding:16px 10px}.page-header,.folder{padding:14px}.folder .folder{margin-left:5px}.page-header h1{font-size:23px}}</style></head><body><main><header class="page-header"><p>由拾頁匯出的資料夾</p><h1>${esc(folderIconEmoji(folder))} ${esc(folder.name)}</h1><p>包含 ${folderDescendants(id, state.folders).size} 個資料夾與 ${activeBookmarks().filter(item => item.folderId && folderDescendants(id, state.folders).has(item.folderId)).length} 個網頁</p></header>${folderShareSection(folder)}<p class="footer">以拾頁匯出 · 網頁連結由原網站提供</p></main></body></html>`;
+  } else {
+    suffix = '書籤';
+    markup = `<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>拾頁匯出的書籤</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n${bookmarkHtmlFolder(folder)}\n</DL><p>`;
+  }
+  const safeName = (folder.name || '資料夾').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/\s+/g, ' ').replace(/[. ]+$/g, '').slice(0, 80) || '資料夾';
+  const blob = new Blob(['\ufeff', markup], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${safeName}-${suffix}.html`;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  closeModal();
+  const descendants = folderDescendants(id, state.folders);
+  const count = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
+  toast(`已匯出「${folder.name}」資料夾，共 ${count} 個網頁。`);
+}
+
 function openFolderDelete(id) {
   const folder = getFolder(id);
   if (!folder) return;
@@ -1104,6 +1173,9 @@ async function performAction(action, id, button) {
     case 'create-folder': openCreateFolderDialog(state.folderId); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
+    case 'folder-export': openFolderExportDialog(id); break;
+    case 'folder-export-share': downloadFolderExport(id, 'share'); break;
+    case 'folder-export-bookmarks': downloadFolderExport(id, 'bookmarks'); break;
     case 'folder-back': {
       const parentId = getFolder(state.folderId)?.parentId || null;
       switchView('all', parentId);
