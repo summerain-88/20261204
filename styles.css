@@ -59,6 +59,7 @@
 .setting-row small,.tag-group-toggle small{color:#9aa59c;font-size:calc(9px * var(--font-scale, 1))}
 .setting-row select{width:min(42%,190px);min-width:120px;height:39px;padding:0 11px;border:1px solid #dfe6df;border-radius:8px;background:#fff;color:#506558;font-size:calc(11px * var(--font-scale, 1))}
 .setting-note{margin:15px 0 0;padding:13px;border-radius:8px;background:#f7f8f5;color:#8e9b91;font-size:calc(10px * var(--font-scale, 1));line-height:1.7}
+.account-backup-card{margin-bottom:24px}.backup-summary{display:grid;gap:5px}.backup-summary strong{color:#52675b;font-size:calc(11px * var(--font-scale, 1))}.backup-summary small{color:#9aa59c;font-size:calc(9px * var(--font-scale, 1));line-height:1.5}.backup-actions{margin-top:14px;display:flex;justify-content:flex-start}
 .tag-group-toggle{min-height:63px;display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #edf0ed}
 .tag-group-toggle input{width:17px;height:17px;accent-color:var(--forest)}
 .tag-setting-list{display:grid;gap:7px;padding-top:12px}
@@ -88,6 +89,8 @@
 :root[data-theme="dark"] .search-box,:root[data-theme="dark"] .setting-row select,:root[data-theme="dark"] .memory-row,:root[data-theme="dark"] .recent-row,:root[data-theme="dark"] .tag-setting-row{background:#202e27;color:#d6e0d7;border-color:#35463b}
 :root[data-theme="dark"] .settings-card-header h2,:root[data-theme="dark"] .quick-categories .section-heading h2,:root[data-theme="dark"] .memory-heading h2,:root[data-theme="dark"] .bookmark-card h3,:root[data-theme="dark"] .section-heading h2{color:#e0e9e1}
 :root[data-theme="dark"] .setting-row strong,:root[data-theme="dark"] .tag-group summary,:root[data-theme="dark"] .quick-folder strong{color:#cad8cd}
+:root[data-theme="dark"] .backup-summary strong{color:var(--dark-text)}
+:root[data-theme="dark"] .backup-summary small{color:var(--dark-muted)}
 :root[data-theme="dark"] .quick-folder,:root[data-theme="dark"] .setting-note,:root[data-theme="dark"] .help-list p{background:#25352c}
 :root[data-theme="dark"] .settings-gear{background:#2c4035;color:#dce6dc}
 :root[data-theme="dark"] .app-footer,:root[data-theme="dark"] .memory-section{border-color:#35463b}

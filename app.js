@@ -165,7 +165,7 @@ function titleForView() {
   if (state.view === 'trash') return ['回收桶', `保留 ${TRASH_DAYS} 天，可還原或永久刪除。`];
   if (state.view === 'memories') return ['回憶網頁', '依上次開啟時間與收藏日期，重新想起曾經收好的網頁。'];
   if (state.view === 'faq') return ['常見問題', '快速查看收藏、資料夾與整理方式的說明。'];
-  if (state.view === 'settings') return ['偏好設定', '調整分類、外觀，回憶提醒方式與資料夾管理，設定會儲存在目前瀏覽器。'];
+  if (state.view === 'settings') return ['偏好設定', '管理分類、外觀與資料夾，設定回憶提醒或下載資料備份；偏好設定會儲存在目前瀏覽器。'];
   if (state.folderId && getFolder(state.folderId)) {
     const folder = getFolder(state.folderId);
     return [folder.name, `資料夾 · ${folderPath(folder.id, state.folders)} · 建立於 ${formatDate(folder.createdAt)}`];
@@ -499,6 +499,39 @@ function renderSettings() {
   const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
   $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
 
+  const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
+  const trashCount = state.bookmarks.length - activeCount;
+  const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>將目前帳號的收藏資料下載到這台裝置。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序，以及目前瀏覽器的外觀偏好。</small></div><div class="setting-note">備份檔在瀏覽器中產生，不會上傳至雲端。檔案包含收藏網址與備註，請妥善保管。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（JSON）</button></div></section>';
+  $('#contentArea').insertAdjacentHTML('beforeend', backupCard);
+}
+
+function downloadAccountBackup() {
+  const now = new Date();
+  const date = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const backup = {
+    format: 'shiye-account-backup',
+    version: 1,
+    exportedAt: now.toISOString(),
+    data: {
+      folders: state.folders.map(folder => ({ ...folder })),
+      bookmarks: state.bookmarks.map(bookmark => ({ ...bookmark })),
+    },
+    browserPreferences: {
+      preferences: { ...preferences },
+      folderSortBy: state.folderSortBy,
+      bookmarkSortBy: state.sortBy,
+    },
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = '拾頁完整備份_' + date + '.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  toast('備份檔已開始下載，請妥善保管。');
 }
 
 function renderFaq() {
@@ -529,7 +562,8 @@ function renderFaq() {
       ['字體大小與卡片編排要在哪裡調整？', '到「偏好設定」的「外觀與編排」，可為首頁常用與所有網頁各自選擇卡片或清單；寬闊或緊密排列適用於兩種編排，也可設定字體大小。'],
       ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
-      ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。']
+      ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。'],
+      ['如何下載收藏備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（JSON）」。檔案在目前裝置產生，包含資料夾、收藏與回收桶資料，請自行妥善保存。']
     ]]
   ];
   const renderQuestions = questions => questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('');
@@ -1441,6 +1475,7 @@ async function performAction(action, id, button) {
     case 'mobile-create-folder': closeMobileAddMenu(); openCreateFolderDialog(id || null); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
+    case 'download-account-backup': downloadAccountBackup(); break;
     case 'search-filters': openSearchFilters(); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
