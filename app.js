@@ -533,8 +533,9 @@ function renderFaq() {
     ]]
   ];
   const renderQuestions = questions => questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('');
-  const shared = `<section class="faq-section"><h2>共用說明</h2><div class="faq-list">${renderQuestions(sharedQuestions)}</div></section>`;
-  const sections = groups.map(([title, questions]) => `<section class="faq-section"><h2>${title}</h2><div class="faq-list">${renderQuestions(questions)}</div></section>`).join('');
+  const renderFaqSection = (title, questions) => `<details class="faq-section"><summary class="faq-section-toggle">${title}</summary><div class="faq-list">${renderQuestions(questions)}</div></details>`;
+  const shared = renderFaqSection('共用說明', sharedQuestions);
+  const sections = groups.map(([title, questions]) => renderFaqSection(title, questions)).join('');
   $('#contentArea').innerHTML = `${shared}${sections}`;
 }
 
