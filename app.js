@@ -346,8 +346,9 @@ function renderBookmarks() {
     const selected = state.selectedFolderIds.has(folder.id);
     const selectionAttrs = state.selectionMode ? `data-select-folder="${esc(folder.id)}" aria-pressed="${selected}"` : `data-folder="${esc(folder.id)}"`;
     const selectionMark = state.selectionMode ? `<span class="multi-select-mark ${selected ? 'selected' : ''}" aria-hidden="true">${selected ? '✓' : ''}</span>` : '';
-    const folderActions = state.selectionMode ? '' : `<div class="folder-card-actions"><button type="button" class="folder-card-action" data-action="folder-edit" data-id="${esc(folder.id)}" aria-label="編輯資料夾「${esc(folder.name)}」" title="編輯資料夾">✎</button><button type="button" class="folder-card-action danger" data-action="folder-delete" data-id="${esc(folder.id)}" aria-label="刪除資料夾「${esc(folder.name)}」" title="刪除資料夾">×</button></div>`;
-    return `<div class="drive-folder ${state.selectionMode && selected ? 'is-selected' : ''}" ${folderDragAttrs} ${!state.selectionMode && folderDragAttrs ? `data-folder-reorder-id="${esc(folder.id)}"` : ''}><button type="button" class="drive-folder-main" ${selectionAttrs}>${selectionMark}<span class="drive-folder-icon" aria-hidden="true">${folderIconEmoji(folder)}</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span><span class="drive-folder-arrow">${state.selectionMode ? '' : '›'}</span></button>${folderActions}</div>`;
+    const folderActions = state.selectionMode ? '' : `<div class="folder-card-actions"><button type="button" class="folder-card-menu-toggle" data-folder-menu-toggle aria-expanded="false" aria-label="資料夾「${esc(folder.name)}」的選項" title="資料夾選項">⋯</button><div class="folder-card-menu hidden"><button type="button" data-action="folder-edit" data-id="${esc(folder.id)}">✎ 編輯</button><button type="button" class="danger" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button></div></div>`;
+    const folderArrowLabel = state.selectionMode ? `選取資料夾「${esc(folder.name)}」` : `開啟資料夾「${esc(folder.name)}」`;
+    return `<div class="drive-folder ${state.selectionMode && selected ? 'is-selected' : ''}" ${folderDragAttrs} ${!state.selectionMode && folderDragAttrs ? `data-folder-reorder-id="${esc(folder.id)}"` : ''}><button type="button" class="drive-folder-main" ${selectionAttrs}>${selectionMark}<span class="drive-folder-icon" aria-hidden="true">${folderIconEmoji(folder)}</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span></button>${folderActions}<button type="button" class="drive-folder-arrow-button" ${selectionAttrs} aria-label="${folderArrowLabel}">›</button></div>`;
   }).join('')}</div></section>` : '';
   const grouped = `<div class="bookmarks-grid ${preferences.displayMode === 'list' ? 'list-view' : ''}">${items.map(item => bookmarkCard(item, { selectionMode: state.selectionMode, selected: state.selectedBookmarkIds.has(item.id) })).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
@@ -1197,13 +1198,34 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
+function closeFolderCardMenus() {
+  document.querySelectorAll('.drive-folder.menu-open').forEach(folder => folder.classList.remove('menu-open'));
+  document.querySelectorAll('.folder-card-menu').forEach(menu => menu.classList.add('hidden'));
+  document.querySelectorAll('[data-folder-menu-toggle]').forEach(button => button.setAttribute('aria-expanded', 'false'));
+}
+
 document.addEventListener('click', event => {
+  const menuToggle = event.target.closest('[data-folder-menu-toggle]');
+  if (menuToggle) {
+    const folder = menuToggle.closest('.drive-folder');
+    const menu = folder.querySelector('.folder-card-menu');
+    const shouldOpen = menu.classList.contains('hidden');
+    closeFolderCardMenus();
+    if (shouldOpen) {
+      folder.classList.add('menu-open');
+      menu.classList.remove('hidden');
+      menuToggle.setAttribute('aria-expanded', 'true');
+    }
+    return;
+  }
+  const clickedFolderMenu = event.target.closest('.folder-card-menu');
+  if (!clickedFolderMenu) closeFolderCardMenus();
   const viewButton = event.target.closest('[data-view]');
   if (viewButton) { if (viewButton.closest('#modal')) closeModal(); switchView(viewButton.dataset.view); return; }
   const folderButton = event.target.closest('[data-folder]');
   if (folderButton) { switchView('all', folderButton.dataset.folder); return; }
   const actionButton = event.target.closest('[data-action]');
-  if (actionButton) { void performAction(actionButton.dataset.action, actionButton.dataset.id, actionButton); return; }
+  if (actionButton) { closeFolderCardMenus(); void performAction(actionButton.dataset.action, actionButton.dataset.id, actionButton); return; }
   const selectedFolder = event.target.closest('[data-select-folder]');
   if (selectedFolder) {
     const folder = getFolder(selectedFolder.dataset.selectFolder);
@@ -1229,6 +1251,7 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.querySelector('.drive-folder.menu-open')) { closeFolderCardMenus(); return; }
   const selectedBookmark = event.target.closest?.('[data-select-bookmark]');
   if (selectedBookmark && (event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) {
     event.preventDefault();
