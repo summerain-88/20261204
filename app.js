@@ -810,16 +810,28 @@ function bookmarkHtmlFolder(folder) {
   return `<DT><H3>${esc(folder.name)}</H3>\n<DL><p>${entries ? `\n${entries}\n` : ''}</DL><p>`;
 }
 
+function folderShareText(folder, depth = 0, bookmarks = activeBookmarks()) {
+  const indent = '  '.repeat(depth);
+  const lines = [`${indent}📁 ${folder.name}`];
+  bookmarks.filter(item => item.folderId === folder.id).forEach(item => {
+    lines.push(`${indent}• ${item.title || item.url}`, `${indent}  ${item.url}`);
+    if (item.tags?.length) lines.push(`${indent}  標籤：${item.tags.join('、')}`);
+    if (item.notes) lines.push(`${indent}  備註：${item.notes}`);
+  });
+  childFolders(folder.id).forEach(child => lines.push('', folderShareText(child, depth + 1, bookmarks)));
+  return lines.join('\n');
+}
+
 function openFolderExportDialog(id) {
   const folder = getFolder(id);
   if (!folder) return;
   const descendants = folderDescendants(id, state.folders);
   const bookmarkCount = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
   const folderCount = descendants.size;
-  showModal(`${modalHeader('EXPORT FOLDER', '匯出資料夾', `「${folder.name}」及其子資料夾，共 ${folderCount} 個資料夾、${bookmarkCount} 個網頁。`)}<div class="folder-export-options"><button type="button" class="folder-export-option" data-action="folder-export-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▤</span><strong>分享用 HTML 頁面</strong><small>可直接用瀏覽器開啟，保留資料夾層級、網頁連結、標籤與備註。</small><span class="folder-export-cta">下載分享頁　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-bookmarks" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▣</span><strong>瀏覽器書籤 HTML</strong><small>可匯入 Chrome、Edge、Firefox 或拾頁；保留資料夾層級、網頁標題與網址。</small><span class="folder-export-cta">下載書籤檔　↗</span></button></div><p class="folder-export-note">檔案會在目前瀏覽器產生，不會上傳。分享頁包含備註與標籤；書籤檔不包含這些資料。</p>`, true);
+  showModal(`${modalHeader('EXPORT FOLDER', '匯出資料夾', `「${folder.name}」及其子資料夾，共 ${folderCount} 個資料夾、${bookmarkCount} 個網頁。`)}<div class="folder-export-options"><button type="button" class="folder-export-option" data-action="folder-export-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">↗</span><strong>直接分享</strong><small>開啟系統分享面板傳送 HTML；不支援時會分享或複製文字清單。</small><span class="folder-export-cta">分享資料夾　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-download-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▤</span><strong>下載分享頁</strong><small>可在瀏覽器開啟，保留資料夾層級、網頁連結、標籤與備註。</small><span class="folder-export-cta">下載 HTML　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-bookmarks" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▣</span><strong>瀏覽器書籤</strong><small>可匯入 Chrome、Edge、Firefox 或拾頁；保留資料夾、標題與網址。</small><span class="folder-export-cta">下載書籤檔　↗</span></button></div><p class="folder-export-note">分享內容只在此瀏覽器整理，不會上傳 Firebase。文字分享會包含資料夾、網址、標籤與備註。</p>`, true);
 }
 
-function downloadFolderExport(id, format) {
+async function downloadFolderExport(id, format, preferShare = false) {
   const folder = getFolder(id);
   if (!folder) return toast('找不到要匯出的資料夾。', 'error');
   let markup;
@@ -833,10 +845,44 @@ function downloadFolderExport(id, format) {
   }
   const safeName = (folder.name || '資料夾').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/\s+/g, ' ').replace(/[. ]+$/g, '').slice(0, 80) || '資料夾';
   const blob = new Blob(['\ufeff', markup], { type: 'text/html;charset=utf-8' });
+  const fileName = `${safeName}-${suffix}.html`;
+  if (preferShare && format === 'share' && typeof navigator.share === 'function' && typeof File === 'function') {
+    const file = new File([blob], fileName, { type: 'text/html' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `${folder.name}｜拾頁資料夾分享`, text: `分享「${folder.name}」資料夾。` });
+        closeModal();
+        const descendants = folderDescendants(id, state.folders);
+        const count = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
+        return toast(`已分享「${folder.name}」資料夾，共 ${count} 個網頁。`);
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+  }
+  if (preferShare && format === 'share') {
+    const text = folderShareText(folder);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: `${folder.name}｜拾頁資料夾分享`, text });
+        closeModal();
+        return toast(`已分享「${folder.name}」資料夾文字清單。`);
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        closeModal();
+        return toast('資料夾內容已複製，可以貼到聊天中分享。');
+      } catch {}
+    }
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${safeName}-${suffix}.html`;
+  link.download = fileName;
   link.hidden = true;
   document.body.append(link);
   link.click();
@@ -845,7 +891,7 @@ function downloadFolderExport(id, format) {
   closeModal();
   const descendants = folderDescendants(id, state.folders);
   const count = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
-  toast(`已匯出「${folder.name}」資料夾，共 ${count} 個網頁。`);
+  toast(preferShare ? `無法使用直接分享，已下載「${folder.name}」分享頁。` : `已匯出「${folder.name}」資料夾，共 ${count} 個網頁。`);
 }
 
 function openFolderDelete(id) {
@@ -1174,7 +1220,8 @@ async function performAction(action, id, button) {
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
     case 'folder-export': openFolderExportDialog(id); break;
-    case 'folder-export-share': downloadFolderExport(id, 'share'); break;
+    case 'folder-export-share': await downloadFolderExport(id, 'share', true); break;
+    case 'folder-export-download-share': await downloadFolderExport(id, 'share'); break;
     case 'folder-export-bookmarks': downloadFolderExport(id, 'bookmarks'); break;
     case 'folder-back': {
       const parentId = getFolder(state.folderId)?.parentId || null;
