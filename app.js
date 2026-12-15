@@ -543,32 +543,85 @@ function openBookmarkForm(id = '') {
   const item = id ? getBookmark(id) : null;
   if (id && (!item || item.deletedAt)) return toast('找不到這筆收藏，請重新整理後再試。', 'error');
   const editing = Boolean(item);
-  let selectedFolderId = item?.folderId || null;
-  const bookmarkFolderDestinations = [{ id: null, label: '未分類' }, ...state.folders.map(folder => ({ id: folder.id, label: folderPath(folder.id, state.folders) })).sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant'))];
-  const folderSearchToggle = state.folders.length > 1 ? '<button type="button" class="small-button" id="toggleBookmarkFolderSearch" aria-expanded="false">⌕ 搜尋資料夾</button>' : '';
-  const folderSearchInput = state.folders.length > 1 ? '<input id="bookmarkFolderSearch" class="hidden" type="search" aria-label="搜尋資料夾名稱或路徑" placeholder="輸入資料夾名稱或路徑…" autocomplete="off">' : '';
+  let selectedFolderId = state.folders.some(folder => folder.id === item?.folderId) ? item.folderId : null;
   const form = `<form id="bookmarkForm" novalidate>
     <div class="form-field"><label for="bookmarkUrl">網頁網址 <span class="required-mark">必填</span></label><input id="bookmarkUrl" name="url" type="text" maxlength="2048" placeholder="https://example.com" value="${esc(item?.url || '')}" required autocomplete="url"><small class="field-hint">貼上網址即可；未輸入協定時會自動補上 https://。僅接受 HTTP 或 HTTPS。</small><p class="field-error hidden" id="urlError"></p></div>
     <div class="form-field"><label for="bookmarkTitle">標題</label><input id="bookmarkTitle" name="title" type="text" maxlength="200" placeholder="留白時使用網址網域作為標題" value="${esc(item?.title || '')}"><small class="field-hint">最多 200 個字元。</small></div>
-    <div class="form-row paired-fields"><div class="form-field"><div class="folder-location-label-row"><label for="folderId">資料夾</label>${folderSearchToggle}</div>${folderSearchInput}${folderSelect(item?.folderId || '')}<small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
+    <div class="form-row paired-fields"><div class="form-field"><div class="folder-location-label-row"><span class="field-label">資料夾</span><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleBookmarkFolderSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleBookmarkFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><button type="button" class="bookmark-folder-current" id="bookmarkFolderCurrent" aria-expanded="false"><span id="bookmarkFolderCurrentName">未分類</span><span aria-hidden="true">⌄</span></button><input type="hidden" id="folderId" name="folderId" value="${esc(selectedFolderId || '')}"><div class="bookmark-folder-picker-panel hidden" id="bookmarkFolderPickerPanel"><input id="bookmarkFolderSearch" type="search" aria-label="搜尋資料夾名稱或路徑" placeholder="輸入名稱或路徑…" autocomplete="off"><div class="bookmark-folder-options" id="bookmarkFolderOptions" role="listbox" aria-label="選擇資料夾"></div></div><div class="bookmark-folder-create-panel hidden" id="bookmarkFolderCreatePanel"><label for="bookmarkFolderNewName">新資料夾名稱</label><div><input id="bookmarkFolderNewName" maxlength="100" placeholder="例如：研究資料"><button type="button" class="small-button" id="createBookmarkFolderButton">建立</button></div></div><small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
     <div class="form-field"><label for="bookmarkNotes">備註</label><textarea id="bookmarkNotes" name="notes" maxlength="5000" rows="4" placeholder="記下重點或之後想回來看的原因。">${esc(item?.notes || '')}</textarea><small class="field-hint">最多 5,000 個字元。</small></div>
     <label class="favorite-check"><input id="bookmarkFavorite" type="checkbox" ${item?.isFavorite ? 'checked' : ''}><span class="checkmark">★</span><span><strong>加入常用清單</strong><small>顯示在首頁，最多 10 筆。</small></span></label>
     <div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="saveBookmark">${editing ? '儲存變更' : '收進我的網頁'}</button></div>
   </form>`;
   showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', editing ? '編輯收藏' : '新增網頁', editing ? '更新網址、名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。')}${form}`);
-  if (state.folders.length > 1) {
-    bindDestinationSearch('bookmarkFolderSearch', 'folderId', bookmarkFolderDestinations);
-    $('#folderId').addEventListener('change', () => { selectedFolderId = $('#folderId').value || null; });
-    $('#toggleBookmarkFolderSearch').addEventListener('click', event => {
-      const search = $('#bookmarkFolderSearch');
-      const expanded = search.classList.contains('hidden');
-      search.classList.toggle('hidden', !expanded);
-      event.currentTarget.setAttribute('aria-expanded', String(expanded));
-      event.currentTarget.textContent = expanded ? '收起搜尋' : '⌕ 搜尋資料夾';
-      if (expanded) search.focus();
-      else { search.value = ''; search.dispatchEvent(new Event('input')); }
-    });
-  }
+  const folderDestinations = () => [{ id: null, label: '未分類' }, ...state.folders.map(folder => ({ id: folder.id, label: folderPath(folder.id, state.folders) })).sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant'))];
+  const renderBookmarkFolderOptions = () => {
+    const query = $('#bookmarkFolderSearch').value.trim().toLocaleLowerCase('zh-Hant');
+    const matches = folderDestinations().filter(destination => destination.label.toLocaleLowerCase('zh-Hant').includes(query));
+    $('#bookmarkFolderOptions').innerHTML = matches.length
+      ? matches.map(destination => `<button type="button" class="bookmark-folder-option ${destination.id === selectedFolderId ? 'selected' : ''}" role="option" aria-selected="${destination.id === selectedFolderId}" data-folder-option="${esc(destination.id || '')}">${esc(destination.label)}${destination.id === selectedFolderId ? '<span aria-hidden="true">✓</span>' : ''}</button>`).join('')
+      : '<p class="bookmark-folder-empty">找不到符合的資料夾。</p>';
+  };
+  const updateBookmarkFolderSelection = () => {
+    const selected = folderDestinations().find(destination => destination.id === selectedFolderId);
+    $('#folderId').value = selectedFolderId || '';
+    $('#bookmarkFolderCurrentName').textContent = selected?.label || '未分類';
+    renderBookmarkFolderOptions();
+  };
+  const setBookmarkFolderPanel = open => {
+    $('#bookmarkFolderPickerPanel').classList.toggle('hidden', !open);
+    $('#bookmarkFolderCurrent').setAttribute('aria-expanded', String(open));
+    $('#toggleBookmarkFolderSearch').setAttribute('aria-expanded', String(open));
+    if (open) { renderBookmarkFolderOptions(); $('#bookmarkFolderSearch').focus(); }
+    else $('#bookmarkFolderSearch').value = '';
+  };
+  const toggleBookmarkFolderPicker = () => {
+    $('#bookmarkFolderCreatePanel').classList.add('hidden');
+    $('#toggleBookmarkFolderCreate').setAttribute('aria-expanded', 'false');
+    setBookmarkFolderPanel($('#bookmarkFolderPickerPanel').classList.contains('hidden'));
+  };
+  updateBookmarkFolderSelection();
+  $('#bookmarkFolderCurrent').addEventListener('click', toggleBookmarkFolderPicker);
+  $('#toggleBookmarkFolderSearch').addEventListener('click', toggleBookmarkFolderPicker);
+  $('#bookmarkFolderSearch').addEventListener('input', renderBookmarkFolderOptions);
+  $('#bookmarkFolderOptions').addEventListener('click', event => {
+    const option = event.target.closest('[data-folder-option]');
+    if (!option) return;
+    selectedFolderId = option.dataset.folderOption || null;
+    updateBookmarkFolderSelection();
+    setBookmarkFolderPanel(false);
+  });
+  $('#toggleBookmarkFolderCreate').addEventListener('click', event => {
+    const panel = $('#bookmarkFolderCreatePanel');
+    const open = panel.classList.contains('hidden');
+    setBookmarkFolderPanel(false);
+    panel.classList.toggle('hidden', !open);
+    event.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) $('#bookmarkFolderNewName').focus();
+  });
+  const createBookmarkFolder = async () => {
+    const button = $('#createBookmarkFolderButton');
+    const name = $('#bookmarkFolderNewName').value.trim();
+    if (!name) return toast('請輸入資料夾名稱。', 'error');
+    setBusy(button, true, '建立中…');
+    try {
+      await firebaseStore.saveFolder({ name, parentId: null });
+      await reload();
+      const created = state.folders.find(folder => !folder.parentId && folder.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+      if (!created) throw new Error('資料夾已建立，請重新整理後選取。');
+      selectedFolderId = created.id;
+      updateBookmarkFolderSelection();
+      $('#bookmarkFolderNewName').value = '';
+      $('#bookmarkFolderCreatePanel').classList.add('hidden');
+      $('#toggleBookmarkFolderCreate').setAttribute('aria-expanded', 'false');
+      setBusy(button, false);
+      toastSynced('資料夾已建立並選為此網頁位置');
+    } catch (error) {
+      setBusy(button, false);
+      toast(error.message || '建立資料夾失敗。', 'error');
+    }
+  };
+  $('#createBookmarkFolderButton').addEventListener('click', createBookmarkFolder);
+  $('#bookmarkFolderNewName').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void createBookmarkFolder(); } });
   $('#bookmarkUrl').addEventListener('input', () => { $('#urlError').classList.add('hidden'); $('#bookmarkUrl').setAttribute('aria-invalid', 'false'); });
   $('#bookmarkForm').addEventListener('submit', async event => {
     event.preventDefault();
@@ -598,7 +651,7 @@ function openBookmarkForm(id = '') {
     }
     const isFavorite = $('#bookmarkFavorite').checked;
     if (isFavorite && !item?.isFavorite && favoriteBookmarks().length >= MAX_FAVORITES) return toast('常用清單最多 10 筆，請先移出一筆。', 'error');
-    const data = { url: parsed.url, normalizedUrl: parsed.normalizedUrl, title, folderId: $('#folderId').disabled ? selectedFolderId : $('#folderId').value || null, tags, notes, isFavorite, favoriteOrder: isFavorite ? (item?.favoriteOrder ?? favoriteBookmarks().length) : null, source: item?.source || 'manual' };
+    const data = { url: parsed.url, normalizedUrl: parsed.normalizedUrl, title, folderId: selectedFolderId, tags, notes, isFavorite, favoriteOrder: isFavorite ? (item?.favoriteOrder ?? favoriteBookmarks().length) : null, source: item?.source || 'manual' };
     setBusy(submit, true, '儲存中…');
     try {
       if (editing) await firebaseStore.updateBookmark(item.id, data); else await firebaseStore.addBookmark(data);
