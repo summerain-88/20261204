@@ -333,6 +333,12 @@
   .mobile-nav-item span{font-size:calc(18px * var(--font-scale, 1));line-height:1.3}
   .mobile-nav-item small{font-size:calc(9px * var(--font-scale, 1))}
   .mobile-nav-item.active{color:var(--forest);font-weight:700}
+  :root[data-theme="dark"] .mobile-bottom-nav{background:var(--dark-panel);border-color:#35463b}
+  .collection-tools{flex-wrap:wrap;align-items:flex-start}
+  .drive-folder-tools{flex-wrap:wrap;justify-content:flex-end}
+  .modal-backdrop{padding:16px}
+}
+@media(max-width:850px){
   .mobile-nav-item[data-action="mobile-add-menu"] span{width:31px;height:31px;display:grid;place-items:center;border-radius:10px;background:var(--forest);color:#fff;font-size:calc(19px * var(--font-scale, 1))}
   .mobile-nav-item[data-action="mobile-add-menu"] small{color:#66776b}
   .mobile-add-menu{position:fixed;z-index:41;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));width:min(320px,calc(100vw - 32px));padding:10px;border:1px solid #e2e9e2;border-radius:14px;background:#fff;box-shadow:0 14px 38px rgba(24,48,40,.2);transform:translateX(-50%)}
@@ -343,15 +349,11 @@
   .mobile-add-option>span:last-child{display:grid;gap:1px}
   .mobile-add-option strong{color:#40584b;font-size:calc(11px * var(--font-scale, 1))}
   .mobile-add-option small{color:#8b978e;font-size:calc(9px * var(--font-scale, 1))}
-  :root[data-theme="dark"] .mobile-bottom-nav{background:var(--dark-panel);border-color:#35463b}
   :root[data-theme="dark"] .mobile-add-menu{background:var(--dark-panel);border-color:#35463b}
   :root[data-theme="dark"] .mobile-add-menu-heading,:root[data-theme="dark"] .mobile-add-option small{color:var(--dark-muted)}
   :root[data-theme="dark"] .mobile-add-option strong{color:var(--dark-text)}
   :root[data-theme="dark"] .mobile-add-option:hover{background:var(--dark-panel-alt)}
   :root[data-theme="dark"] .mobile-add-option-icon{background:var(--dark-panel-alt);color:var(--dark-text)}
-  .collection-tools{flex-wrap:wrap;align-items:flex-start}
-  .drive-folder-tools{flex-wrap:wrap;justify-content:flex-end}
-  .modal-backdrop{padding:16px}
 }
 @media (max-width:390px){
   .drive-folder-grid{grid-template-columns:minmax(0,1fr)}
