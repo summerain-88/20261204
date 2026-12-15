@@ -412,3 +412,4 @@
 .daily-sidebar-card>p{margin:9px 0 10px;color:#c2d1c5;font-size:calc(10px * var(--font-scale, 1));line-height:1.55}
 .daily-sidebar-stats{display:flex;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid rgba(220,235,225,.13);color:#a9beb2;font-size:calc(9px * var(--font-scale, 1))}
 .daily-sidebar-stats strong{color:#eef4ee;font-size:calc(10px * var(--font-scale, 1))}
+.nav-icon svg{width:18px;height:18px;display:block;margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
