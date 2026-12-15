@@ -390,6 +390,7 @@
 .bookmark-folder-create-panel>div{flex-wrap:wrap}.bookmark-folder-create-panel>div>small{flex-basis:100%;color:#89958d;font-size:calc(9px * var(--font-scale, 1));line-height:1.45}
 .daily-sidebar-card{margin:18px 1px 15px;padding:12px;border:1px solid rgba(220,235,225,.15);border-radius:11px;background:rgba(255,255,255,.055)}
 .daily-sidebar-heading{display:flex;align-items:center;gap:9px}
+.daily-sidebar-heading .tip-icon svg{width:15px;height:15px;fill:none;stroke:var(--forest);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
 .daily-sidebar-heading>div{display:grid;gap:1px;line-height:1.35}
 .daily-sidebar-heading strong{color:#eef4ee;font-size:calc(11px * var(--font-scale, 1))}
 .daily-sidebar-heading time{color:#a9beb2;font-size:calc(10px * var(--font-scale, 1))}

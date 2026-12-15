@@ -157,7 +157,7 @@ function setPageHeader() {
   $('#folderBack').classList.toggle('hidden', !state.folderId || state.view !== 'all' || Boolean(state.query));
   const createFolderButton = $('#createFolderButton');
   const canCreateFolderHere = !state.folderId || folderDepth(state.folderId, state.folders) < 2;
-  createFolderButton.classList.toggle('hidden', state.view !== 'all' || !canCreateFolderHere);
+  createFolderButton.classList.toggle('hidden', !['home', 'all'].includes(state.view) || !canCreateFolderHere);
   createFolderButton.innerHTML = state.folderId ? '<span class="plus">＋</span> 新增子資料夾' : '<span class="plus">＋</span> 新增資料夾';
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
