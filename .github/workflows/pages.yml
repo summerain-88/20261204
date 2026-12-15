@@ -42,6 +42,8 @@ jobs:
               | jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length' || echo 0)
             if [[ "$count" == "1" ]]; then
               echo "Pages artifact is available."
+              # Give the Pages deployment service time to index the uploaded artifact.
+              sleep 10
               exit 0
             fi
             echo "Waiting for Pages artifact registration (attempt ${attempt}/10; found ${count})."
