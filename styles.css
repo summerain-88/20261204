@@ -367,3 +367,4 @@
 .appearance-settings-card>.setting-row>span{flex:1;min-width:0}
 .appearance-settings-card>.setting-row strong{white-space:nowrap}
 .appearance-settings-card>.setting-row small{line-height:1.35}
+.topbar{position:sticky;top:0;z-index:40;background:var(--paper)}
