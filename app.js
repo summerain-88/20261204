@@ -501,7 +501,7 @@ function renderSettings() {
 
   const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
   const trashCount = state.bookmarks.length - activeCount;
-  const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>將目前帳號的收藏資料下載到這台裝置。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序，以及目前瀏覽器的外觀偏好。</small></div><div class="setting-note">備份檔在瀏覽器中產生，不會上傳至雲端。檔案包含收藏網址與備註，請妥善保管。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（JSON）</button></div></section>';
+  const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>下載可閱讀的完整備份檔，並保存目前資料副本。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序，以及目前瀏覽器的外觀偏好。</small></div><div class="setting-note">檔案在瀏覽器中產生，不會上傳至雲端。內容包含收藏網址與備註，請妥善保管。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（HTML）</button></div></section>';
   $('#contentArea').insertAdjacentHTML('beforeend', backupCard);
 }
 
@@ -522,16 +522,38 @@ function downloadAccountBackup() {
       bookmarkSortBy: state.sortBy,
     },
   };
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+  const active = state.bookmarks.filter(item => !item.deletedAt);
+  const trashed = state.bookmarks.filter(item => item.deletedAt);
+  const renderEntry = item => {
+    const tags = Array.isArray(item.tags) && item.tags.length
+      ? '<div class="tags">' + item.tags.map(tag => '<span>' + esc(tag) + '</span>').join('') + '</div>'
+      : '';
+    const notes = item.notes ? '<p class="notes">' + esc(item.notes).replace(/\n/g, '<br>') + '</p>' : '';
+    const favorite = item.isFavorite ? '<span class="favorite">常用</span>' : '';
+    return '<article><h3><a href="' + esc(item.url) + '">' + esc(item.title || item.url) + '</a> ' + favorite + '</h3><p class="url">' + esc(item.url) + '</p>' + tags + notes + '<p class="dates">收藏於 ' + esc(formatDate(item.createdAt)) + (item.lastOpenedAt ? ' · 最近開啟 ' + esc(formatDate(item.lastOpenedAt)) : '') + '</p></article>';
+  };
+  const folderSections = state.folders
+    .slice()
+    .sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant'))
+    .map(folder => {
+      const items = active.filter(item => item.folderId === folder.id);
+      return '<section class="folder"><h2>' + esc(folderPath(folder.id, state.folders)) + '</h2>' + (items.length ? items.map(renderEntry).join('') : '<p class="empty">這個資料夾目前沒有網頁。</p>') + '</section>';
+    }).join('');
+  const unfiled = active.filter(item => !state.folders.some(folder => folder.id === item.folderId));
+  const unfiledSection = unfiled.length ? '<section class="folder"><h2>未分類</h2>' + unfiled.map(renderEntry).join('') + '</section>' : '';
+  const trashSection = '<section class="folder trash"><h2>回收桶 (' + trashed.length + ')</h2>' + (trashed.length ? trashed.map(item => '<div class="trash-entry">' + renderEntry(item) + '<p class="dates">刪除於 ' + esc(formatDate(item.deletedAt)) + '</p></div>').join('') : '<p class="empty">回收桶目前沒有網頁。</p>') + '</section>';
+  const backupJson = JSON.stringify(backup).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  const html = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拾頁完整備份 ' + date + '</title><style>body{max-width:900px;margin:32px auto;padding:0 18px;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#26372e;line-height:1.65;background:#f7f8f5}h1{margin-bottom:4px}header{margin-bottom:28px;padding-bottom:18px;border-bottom:1px solid #dce5dc}.summary,.folder{padding:18px;margin:14px 0;border:1px solid #dce5dc;border-radius:12px;background:#fff}.folder h2{font-size:19px;margin:0 0 12px}article{padding:12px 0;border-top:1px solid #edf0ed}article:first-of-type{border-top:0}h3{font-size:16px;margin:0 0 4px}a{color:#315d49;overflow-wrap:anywhere}.url,.dates,.empty{color:#78877c;font-size:13px;overflow-wrap:anywhere}.notes{white-space:normal;overflow-wrap:anywhere}.tags{display:flex;gap:6px;flex-wrap:wrap}.tags span,.favorite{padding:2px 8px;border-radius:999px;background:#edf4ef;color:#45684f;font-size:12px}.trash{border-color:#edd9d9}.trash h2{color:#8b4c4c}.trash-entry{padding:8px 0;border-top:1px solid #f1e6e6}.trash-entry article{border-top:0}.empty{font-style:italic}.footnote{margin:24px 0;color:#78877c;font-size:13px}@media print{body{margin:0;background:#fff}.summary,.folder{break-inside:avoid;box-shadow:none}}</style></head><body><header><h1>拾頁完整備份</h1><p>匯出時間：' + esc(now.toLocaleString()) + '</p><p>' + state.folders.length + ' 個資料夾 · ' + active.length + ' 個網頁 · ' + trashed.length + ' 筆回收桶</p></header><section class="summary"><strong>這份檔案包含可閱讀的收藏清單與完整備份資料。</strong><p>備份資料以 JSON 格式保存在此 HTML 檔內，供相容的還原功能讀取。請妥善保存此檔案。</p></section>' + (folderSections || '<p class="empty">目前沒有資料夾。</p>') + unfiledSection + trashSection + '<p class="footnote">拾頁 · 此檔案可離線開啟，不會連線或上傳資料。</p><script type="application/json" id="shiye-backup-data">' + backupJson + '</script></body></html>';
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
-  link.download = '拾頁完整備份_' + date + '.json';
+  link.download = '拾頁完整備份_' + date + '.html';
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-  toast('備份檔已開始下載，請妥善保管。');
+  toast('HTML 備份檔已開始下載，請妥善保管。');
 }
 
 function renderFaq() {
@@ -563,7 +585,7 @@ function renderFaq() {
       ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
       ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。'],
-      ['如何下載收藏備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（JSON）」。檔案在目前裝置產生，包含資料夾、收藏與回收桶資料，請自行妥善保存。']
+      ['如何下載收藏備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。檔案可在瀏覽器離線檢視，並包含未顯示的完整備份資料，請自行妥善保存。']
     ]]
   ];
   const renderQuestions = questions => questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('');
