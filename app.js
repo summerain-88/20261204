@@ -10,14 +10,30 @@ const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'com
 let preferences = { ...DEFAULT_PREFERENCES };
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
+function parseSharedUrl(value) {
+  let candidate = String(value || '').trim();
+  for (let attempt = 0; candidate && attempt < 3; attempt += 1) {
+    const rawUrl = candidate.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.!?，。！？）]+$/, '') || candidate;
+    const parsed = normalizeUrlInput(rawUrl);
+    if (parsed) return parsed;
+    try {
+      const decoded = decodeURIComponent(candidate);
+      if (decoded === candidate) break;
+      candidate = decoded;
+    } catch {
+      break;
+    }
+  }
+  return null;
+}
+
 function readPendingSharedBookmark() {
   try {
     const params = new URLSearchParams(window.location.search);
     const hasSharePayload = ['shareUrl', 'url', 'text'].some(key => params.has(key));
     if (hasSharePayload) {
       const sharedText = params.get('shareUrl') || params.get('url') || params.get('text') || '';
-      const sharedUrl = sharedText.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.!?，。！？）]+$/, '') || sharedText.trim();
-      const parsed = normalizeUrlInput(sharedUrl);
+      const parsed = parseSharedUrl(sharedText);
       const pending = parsed ? {
         url: parsed.url,
         title: (params.get('shareTitle') || params.get('title') || '').trim().slice(0, 200)
@@ -44,7 +60,7 @@ function openPendingSharedBookmark() {
   if (!state.user || !preferences.receiveSharedLinks || !pending || state.shareFormOpen) return;
   if (!pending.url) {
     clearPendingSharedBookmark();
-    toast('分享內容中沒有可用的網頁網址，請重新分享。', 'error');
+    toast('拾頁有開啟，但捷徑沒有傳入有效網址。請確認「從輸入取得 URL」有取得內容，再分享一次。', 'error');
     return;
   }
   state.shareFormOpen = true;
