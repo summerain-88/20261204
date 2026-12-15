@@ -431,3 +431,6 @@
 @media(max-width:650px){.modal.compact-create-modal{max-height:92dvh;padding:16px 14px}}
 .paired-fields #bookmarkTags,.paired-fields #bookmarkFolderCurrent{width:100%;height:38px;min-height:38px}
 .paired-fields label[for="bookmarkTags"]{min-height:25px;display:flex;align-items:center}
+
+.duplicate-choice{margin-top:8px;padding:10px 11px;border:1px solid #eadcc8;border-radius:8px;background:#fcf8f1;color:#766448;font-size:calc(10px * var(--font-scale, 1));line-height:1.55}.duplicate-choice p{margin:0 0 7px}.duplicate-choice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.duplicate-choice-actions .text-link{min-height:29px;padding:0 6px;border:0;background:transparent;color:#7b897f;font-size:calc(9px * var(--font-scale, 1));cursor:pointer}:root[data-theme="dark"] .duplicate-choice{border-color:#665846;background:#332f28;color:#e4d2ad}
+@media(max-width:650px){.duplicate-choice-actions{gap:5px}.duplicate-choice-actions .small-button{padding:0 7px}}

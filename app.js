@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=bookmark-import-destination-20261215';
+import { firebaseStore } from './src/firebase-store.js?v=duplicate-url-folder-name-prompt-20261215';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
@@ -84,6 +84,21 @@ function favoriteBookmarks() { return activeBookmarks().filter(item => item.isFa
 function getBookmark(id) { return state.bookmarks.find(item => item.id === id); }
 function getFolder(id) { return state.folders.find(folder => folder.id === id); }
 function folderIconEmoji(folder) { return getFolderIcon(getFolderIconId(folder)).emoji; }
+function folderNameKey(name) { return String(name || '').normalize('NFKC').trim().toLocaleLowerCase('zh-Hant'); }
+function resolveFolderName(name, parentId, excludeId = null) {
+  const key = folderNameKey(name);
+  const siblings = state.folders.filter(folder => folder.id !== excludeId && (folder.parentId || null) === (parentId || null));
+  if (!siblings.some(folder => folderNameKey(folder.name) === key)) return name;
+  const names = new Set(siblings.map(folder => folderNameKey(folder.name)));
+  let number = 1;
+  let suggestion = '';
+  do {
+    const suffix = ` (${number++})`;
+    suggestion = `${[...name].slice(0, 100 - suffix.length).join('').trimEnd()}${suffix}`;
+  } while (names.has(folderNameKey(suggestion)));
+  const accepted = window.confirm(`同一層已有「${name}」。要以「${suggestion}」建立嗎？按「取消」即可返回。`);
+  return accepted ? suggestion : null;
+}
 function siteMarkTone(url) {
   const domain = (normalizeUrlInput(url)?.hostname || String(url || '')).replace(/^www\./i, '').toLocaleLowerCase('en');
   let hash = 2166136261;
@@ -594,7 +609,7 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
   withCreateTabs = withCreateTabs && !editing;
   let selectedFolderId = state.folders.some(folder => folder.id === item?.folderId) ? item.folderId : null;
   const form = `<form id="bookmarkForm" novalidate>
-    <div class="form-field"><label for="bookmarkUrl">網頁網址 <span class="required-mark">必填</span></label><input id="bookmarkUrl" name="url" type="text" maxlength="2048" placeholder="https://example.com" value="${esc(item?.url || '')}" required autocomplete="url"><small class="field-hint">貼上網址即可；未輸入協定時會自動補上 https://。僅接受 HTTP 或 HTTPS。</small><p class="field-error hidden" id="urlError"></p></div>
+    <div class="form-field"><label for="bookmarkUrl">網頁網址 <span class="required-mark">必填</span></label><input id="bookmarkUrl" name="url" type="text" maxlength="2048" placeholder="https://example.com" value="${esc(item?.url || '')}" required autocomplete="url"><small class="field-hint">貼上網址即可；未輸入協定時會自動補上 https://。僅接受 HTTP 或 HTTPS。</small><p class="field-error hidden" id="urlError"></p><div class="duplicate-choice hidden" id="duplicateBookmarkChoice" role="status"></div></div>
     <div class="form-field"><label for="bookmarkTitle">標題</label><input id="bookmarkTitle" name="title" type="text" maxlength="200" placeholder="留白時使用網址網域作為標題" value="${esc(item?.title || '')}"><small class="field-hint">最多 200 個字元。</small></div>
     <div class="form-row paired-fields"><div class="form-field"><div class="folder-location-label-row"><span class="field-label">資料夾</span><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleBookmarkFolderSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleBookmarkFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><button type="button" class="bookmark-folder-current" id="bookmarkFolderCurrent" aria-expanded="false"><span id="bookmarkFolderCurrentName">未分類</span><span aria-hidden="true">⌄</span></button><input type="hidden" id="folderId" name="folderId" value="${esc(selectedFolderId || '')}"><div class="bookmark-folder-picker-panel hidden" id="bookmarkFolderPickerPanel"><input id="bookmarkFolderSearch" type="search" aria-label="搜尋資料夾名稱或路徑" placeholder="輸入名稱或路徑…" autocomplete="off"><div class="bookmark-folder-options" id="bookmarkFolderOptions" role="listbox" aria-label="選擇資料夾"></div></div><div class="bookmark-folder-create-panel hidden" id="bookmarkFolderCreatePanel"><label for="bookmarkFolderNewName">新資料夾名稱</label><div><input id="bookmarkFolderNewName" maxlength="100" placeholder="例如：研究資料"><button type="button" class="small-button" id="createBookmarkFolderButton">建立</button></div></div><small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
     <div class="form-field"><label for="bookmarkNotes">備註</label><textarea id="bookmarkNotes" name="notes" maxlength="5000" rows="2" placeholder="記下重點或之後想回來看的原因。">${esc(item?.notes || '')}</textarea><small class="field-hint">最多 5,000 個字元。</small></div>
@@ -637,9 +652,11 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
       const button = $('#unifiedCreateFolderSubmit');
       const name = $('#unifiedCreateFolderName').value.trim();
       if (!name) return toast('請輸入資料夾名稱。', 'error');
+      const finalName = resolveFolderName(name, parentId);
+      if (finalName === null) return;
       setBusy(button, true, '建立中…');
       try {
-        await firebaseStore.saveFolder({ name, parentId, iconId: $('#unifiedCreateFolderForm').elements.iconId.value });
+        await firebaseStore.saveFolder({ name: finalName, parentId, iconId: $('#unifiedCreateFolderForm').elements.iconId.value });
         await reload();
         closeModal();
         toastSynced(parentId ? '子資料夾已建立' : '資料夾已建立');
@@ -698,11 +715,14 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     const button = $('#createBookmarkFolderButton');
     const name = $('#bookmarkFolderNewName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
+    const finalName = resolveFolderName(name, null);
+    if (finalName === null) return;
+    const previousIds = new Set(state.folders.map(folder => folder.id));
     setBusy(button, true, '建立中…');
     try {
-      await firebaseStore.saveFolder({ name, parentId: null });
+      await firebaseStore.saveFolder({ name: finalName, parentId: null });
       await reload();
-      const created = state.folders.find(folder => !folder.parentId && folder.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+      const created = state.folders.find(folder => !previousIds.has(folder.id));
       if (!created) throw new Error('資料夾已建立，請重新整理後選取。');
       selectedFolderId = created.id;
       updateBookmarkFolderSelection();
@@ -718,7 +738,8 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
   };
   $('#createBookmarkFolderButton').addEventListener('click', createBookmarkFolder);
   $('#bookmarkFolderNewName').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void createBookmarkFolder(); } });
-  $('#bookmarkUrl').addEventListener('input', () => { $('#urlError').classList.add('hidden'); $('#bookmarkUrl').setAttribute('aria-invalid', 'false'); });
+  $('#bookmarkUrl').addEventListener('input', () => { $('#urlError').classList.add('hidden'); $('#duplicateBookmarkChoice').classList.add('hidden'); $('#bookmarkUrl').setAttribute('aria-invalid', 'false'); });
+  let allowDuplicateUrl = null;
   $('#bookmarkForm').addEventListener('submit', async event => {
     event.preventDefault();
     const submit = $('#saveBookmark');
@@ -738,11 +759,16 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     const notes = $('#bookmarkNotes').value;
     if (notes.length > 5000) return toast('備註不可超過 5,000 個字元。', 'error');
     const duplicate = state.bookmarks.find(candidate => candidate.id !== item?.id && candidate.normalizedUrl === parsed.normalizedUrl);
-    if (duplicate) {
-      const location = duplicate.deletedAt ? '回收桶' : '現有收藏';
-      $('#urlError').textContent = `此網址已存在於${location}：「${duplicate.title}」。`;
-      $('#urlError').classList.remove('hidden');
-      urlInput.setAttribute('aria-invalid', 'true');
+    const allowThisDuplicate = allowDuplicateUrl === parsed.normalizedUrl;
+    allowDuplicateUrl = null;
+    if (duplicate && !allowThisDuplicate) {
+      const location = duplicate.deletedAt ? '回收桶' : duplicate.folderId ? `「${folderPath(duplicate.folderId, state.folders)}」` : '未分類';
+      const panel = $('#duplicateBookmarkChoice');
+      panel.innerHTML = `<p>相同網址已收藏於${location}：「${esc(duplicate.title)}」。你可以查看原收藏，或仍要新增一筆。</p><div class="duplicate-choice-actions"><button type="button" class="small-button" id="viewDuplicateBookmark">查看原收藏</button><button type="button" class="small-button" id="keepDuplicateBookmark">仍要新增</button><button type="button" class="text-link" id="cancelDuplicateBookmark">取消</button></div>`;
+      panel.classList.remove('hidden');
+      $('#viewDuplicateBookmark').addEventListener('click', () => { closeModal(); switchView(duplicate.deletedAt ? 'trash' : 'all', duplicate.deletedAt ? null : duplicate.folderId); });
+      $('#keepDuplicateBookmark').addEventListener('click', () => { allowDuplicateUrl = parsed.normalizedUrl; $('#bookmarkForm').requestSubmit(); });
+      $('#cancelDuplicateBookmark').addEventListener('click', () => panel.classList.add('hidden'));
       return;
     }
     const isFavorite = $('#bookmarkFavorite').checked;
@@ -794,7 +820,9 @@ function openFolderManager(parentId = null) {
     event.preventDefault();
     const name = $('#newFolderName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
-    try { await firebaseStore.saveFolder({ name, parentId, iconId: $('#newFolderForm').elements.iconId.value }); await reload(); openFolderManager(parentId); toastSynced(parentId ? '子資料夾已建立' : '資料夾已建立'); }
+    const finalName = resolveFolderName(name, parentId);
+    if (finalName === null) return;
+    try { await firebaseStore.saveFolder({ name: finalName, parentId, iconId: $('#newFolderForm').elements.iconId.value }); await reload(); openFolderManager(parentId); toastSynced(parentId ? '子資料夾已建立' : '資料夾已建立'); }
     catch (error) { toast(error.message, 'error'); }
   });
   $('#modal').querySelectorAll('[data-folder-edit-id]').forEach(button => {
@@ -836,9 +864,12 @@ function openFolderEditDialog(id) {
     const button = event.submitter;
     const name = $('#editFolderName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
+    const parentId = $('#editFolderParent').value || null;
+    const finalName = resolveFolderName(name, parentId, id);
+    if (finalName === null) return;
     setBusy(button, true, '儲存中…');
     try {
-      await firebaseStore.saveFolder({ id, name, parentId: $('#editFolderParent').value || null, iconId: $('#editFolderForm').elements.iconId.value });
+      await firebaseStore.saveFolder({ id, name: finalName, parentId, iconId: $('#editFolderForm').elements.iconId.value });
       await reload();
       openFolderManager();
       toastSynced('資料夾已更新');
@@ -860,9 +891,11 @@ function openCreateFolderDialog(parentId = null) {
     const button = event.submitter;
     const name = $('#createFolderName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
+    const finalName = resolveFolderName(name, parentId);
+    if (finalName === null) return;
     setBusy(button, true, '建立中…');
     try {
-      await firebaseStore.saveFolder({ name, parentId, iconId: $('#createFolderForm').elements.iconId.value });
+      await firebaseStore.saveFolder({ name: finalName, parentId, iconId: $('#createFolderForm').elements.iconId.value });
       await reload();
       closeModal();
       toastSynced(parentId ? '子資料夾已建立' : '資料夾已建立');
@@ -1274,6 +1307,8 @@ function openImport() {
     const newFolderName = createFolder ? $('#importFolderNewName').value.trim() : '';
     if (createFolder && !newFolderName) return toast('請輸入要新增的資料夾名稱。', 'error');
     if (createFolder && selectedDestinationId && folderDepth(selectedDestinationId, state.folders) >= MAX_FOLDERS) return toast('此位置已達兩層上限，不能再新增子資料夾。', 'error');
+    const finalFolderName = createFolder ? resolveFolderName(newFolderName, selectedDestinationId) : null;
+    if (createFolder && finalFolderName === null) return;
     button.disabled = true;
     $('#importProgress').classList.remove('hidden');
     const progress = $('#progressBar');
@@ -1282,7 +1317,7 @@ function openImport() {
     try {
       if (createFolder) {
         $('#progressText').textContent = '正在建立匯入資料夾…';
-        await firebaseStore.saveFolder({ name: newFolderName, parentId: selectedDestinationId });
+        await firebaseStore.saveFolder({ name: finalFolderName, parentId: selectedDestinationId });
         await reload();
         const created = state.folders.find(folder => folder.parentId === (selectedDestinationId || null) && folder.name.toLocaleLowerCase() === newFolderName.toLocaleLowerCase());
         if (!created) throw new Error('資料夾已建立，請重新整理後再匯入。');
