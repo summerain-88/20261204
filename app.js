@@ -502,7 +502,7 @@ function renderSettings() {
   const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
   const trashCount = state.bookmarks.length - activeCount;
   const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>下載可閱讀的完整備份檔，並保存目前資料副本。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序，以及目前瀏覽器的外觀偏好。</small></div><div class="setting-note">檔案在瀏覽器中產生，不會上傳至雲端。內容包含收藏網址與備註，請妥善保管。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（HTML）</button></div></section>';
-  $('#contentArea').insertAdjacentHTML('beforeend', backupCard);
+  $('.settings-side-stack').insertAdjacentHTML('beforeend', backupCard);
 }
 
 function downloadAccountBackup() {
