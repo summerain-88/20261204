@@ -164,10 +164,10 @@ function setPageHeader() {
   $('#welcomeBanner').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query));
   $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories', 'faq'].includes(state.view));
   $('#folderBack').classList.toggle('hidden', !state.folderId || state.view !== 'all' || Boolean(state.query));
-  const createFolderButton = $('#createFolderButton');
+  const createFolderMenuToggle = $('#createFolderMenuToggle');
   const canCreateFolderHere = !state.folderId || folderDepth(state.folderId, state.folders) < 2;
-  createFolderButton.classList.toggle('hidden', !['home', 'all'].includes(state.view) || !canCreateFolderHere);
-  createFolderButton.innerHTML = state.folderId ? '<span class="plus">＋</span> 子資料夾' : '<span class="plus">＋</span> 資料夾';
+  createFolderMenuToggle.classList.toggle('hidden', !['home', 'all'].includes(state.view) || !canCreateFolderHere);
+  if (!canCreateFolderHere || !['home', 'all'].includes(state.view)) closeFolderAddMenu();
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   $('#clearSearch').classList.toggle('hidden', !state.query);
@@ -521,6 +521,7 @@ function render() {
 
 function switchView(view, folderId = null) {
   closeMobileAddMenu();
+  closeFolderAddMenu();
   clearSelection(true);
   state.view = view;
   state.folderId = folderId;
@@ -568,6 +569,32 @@ function openMobileAddMenu() {
   const folderHint = parentId ? `建立在「${esc(folderName)}」裡` : '建立在最上層';
   menu.innerHTML = `<div class="mobile-add-menu-heading">快速新增</div><button type="button" class="mobile-add-option" data-action="add"><span class="mobile-add-option-icon" aria-hidden="true">↗</span><span><strong>新增網頁</strong><small>收藏網址並整理內容</small></span></button><button type="button" class="mobile-add-option" data-action="mobile-create-folder" data-id="${esc(parentId || '')}"><span class="mobile-add-option-icon" aria-hidden="true">▰</span><span><strong>${folderTitle}</strong><small>${folderHint}</small></span></button>`;
   menu.classList.remove('hidden');
+  toggle.setAttribute('aria-expanded', 'true');
+}
+
+function closeFolderAddMenu() {
+  const menu = $('#createFolderMenu');
+  const toggle = $('#createFolderMenuToggle');
+  if (!menu || !toggle) return;
+  menu.classList.add('hidden');
+  toggle.setAttribute('aria-expanded', 'false');
+  $('#pageIntro').classList.remove('folder-add-menu-open');
+}
+
+function openFolderAddMenu() {
+  const menu = $('#createFolderMenu');
+  const toggle = $('#createFolderMenuToggle');
+  if (!menu || !toggle) return;
+  if (!menu.classList.contains('hidden')) return closeFolderAddMenu();
+  const parentId = state.view === 'all' && !state.query && state.folderId && folderDepth(state.folderId, state.folders) < MAX_FOLDERS
+    ? state.folderId
+    : null;
+  const folderName = parentId ? getFolder(parentId)?.name : '';
+  const title = parentId ? '新增子資料夾' : '新增資料夾';
+  const hint = parentId ? `建立在「${esc(folderName)}」裡` : '建立在最上層';
+  menu.innerHTML = `<button type="button" class="folder-add-menu-option" data-action="create-folder" data-id="${esc(parentId || '')}"><span class="folder-add-menu-icon" aria-hidden="true">▰</span><span><strong>${title}</strong><small>${hint}</small></span></button>`;
+  menu.classList.remove('hidden');
+  $('#pageIntro').classList.add('folder-add-menu-open');
   toggle.setAttribute('aria-expanded', 'true');
 }
 
@@ -1333,7 +1360,8 @@ async function performAction(action, id, button) {
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
     case 'search-filters': openSearchFilters(); break;
-    case 'create-folder': openCreateFolderDialog(state.folderId); break;
+    case 'folder-add-menu': openFolderAddMenu(); break;
+    case 'create-folder': closeFolderAddMenu(); openCreateFolderDialog(id || null); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
     case 'folder-export': openFolderExportDialog(id); break;
@@ -1442,6 +1470,8 @@ function closeFolderCardMenus() {
 document.addEventListener('click', event => {
   const mobileAddMenu = $('#mobileAddMenu');
   if (mobileAddMenu && !mobileAddMenu.contains(event.target) && !event.target.closest('#mobileAddToggle')) closeMobileAddMenu();
+  const folderAddMenu = $('#createFolderMenu');
+  if (folderAddMenu && !folderAddMenu.contains(event.target) && !event.target.closest('#createFolderMenuToggle')) closeFolderAddMenu();
   const menuToggle = event.target.closest('[data-folder-menu-toggle]');
   if (menuToggle) {
     const folder = menuToggle.closest('.drive-folder');
@@ -1489,6 +1519,7 @@ document.addEventListener('click', event => {
 
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !$('#mobileAddMenu').classList.contains('hidden')) { closeMobileAddMenu(); return; }
+  if (event.key === 'Escape' && !$('#createFolderMenu').classList.contains('hidden')) { closeFolderAddMenu(); $('#createFolderMenuToggle').focus(); return; }
   if (event.key === 'Escape' && document.querySelector('.drive-folder.menu-open')) { closeFolderCardMenus(); return; }
   const selectedBookmark = event.target.closest?.('[data-select-bookmark]');
   if (selectedBookmark && (event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) {

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=folder-button-hierarchy-20261215">
+  <link rel="stylesheet" href="styles.css?v=folder-dropdown-20261215">
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -51,7 +51,7 @@
       <section class="page-intro" id="pageIntro">
         <div class="intro-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> PERSONAL WEB LIBRARY</div><h1 id="pageTitle">好連結，<em>值得被好好收藏。</em></h1><p id="pageDescription">把散落的網頁收進剛剛好的位置，下一次更快找回來。</p></div>
         <div class="intro-art" aria-hidden="true"><span class="intro-ring ring-one"></span><span class="intro-ring ring-two"></span><span class="intro-sheet"><i></i><i></i><i></i></span><span class="intro-spark">✳</span></div>
-        <div class="intro-actions" id="toolbar"><button class="secondary-button hidden" id="folderBack" data-action="folder-back">← 上層資料夾</button><button class="secondary-button" data-action="import"><span>↥</span> 匯入書籤</button><button class="secondary-button folder-add-button hidden" id="createFolderButton" data-action="create-folder"><span class="plus">＋</span> 資料夾</button><button class="primary-button" data-action="add"><span class="plus">＋</span> 新增網頁</button></div>
+        <div class="intro-actions" id="toolbar"><button class="secondary-button hidden" id="folderBack" data-action="folder-back">← 上層資料夾</button><button class="secondary-button" data-action="import"><span>↥</span> 匯入書籤</button><button class="primary-button" data-action="add"><span class="plus">＋</span> 新增網頁</button><button type="button" class="secondary-button folder-add-menu-toggle hidden" id="createFolderMenuToggle" data-action="folder-add-menu" aria-label="新增資料夾選項" aria-controls="createFolderMenu" aria-expanded="false" title="新增資料夾選項"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="folder-add-menu hidden" id="createFolderMenu" role="group" aria-label="新增資料夾"></div></div>
       </section>
       <section class="welcome-banner" id="welcomeBanner"><div><span class="banner-kicker">讓收藏更有條理</span><h2>把散落的網頁，收進剛剛好的位置。</h2><p>用資料夾、標籤與備註整理好，下次更快找回來。</p></div><div class="banner-art" aria-hidden="true"><span class="banner-circle"></span><span class="banner-page"><i></i><i></i><i></i></span><span class="banner-spark">✳</span></div></section>
       <section class="content-area" id="contentArea" aria-live="polite"></section>
@@ -62,6 +62,6 @@
   <div class="mobile-add-menu hidden" id="mobileAddMenu" role="group" aria-label="快速新增"></div>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=folder-button-hierarchy-20261215"></script>
+  <script type="module" src="app.js?v=folder-dropdown-20261215"></script>
 </body>
 </html>

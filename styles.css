@@ -413,7 +413,19 @@
 .daily-sidebar-stats{display:flex;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid rgba(220,235,225,.13);color:#a9beb2;font-size:calc(9px * var(--font-scale, 1))}
 .daily-sidebar-stats strong{color:#eef4ee;font-size:calc(10px * var(--font-scale, 1))}
 .nav-icon svg{width:18px;height:18px;display:block;margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.intro-actions .folder-add-button{min-height:35px;padding:0 11px;gap:5px;font-size:calc(11px * var(--font-scale, 1))}
-.intro-actions .folder-add-button:hover{background:#f3f6f2;border-color:#cbd8cc;color:#405c49;transform:none}
-:root[data-theme="dark"] .intro-actions .folder-add-button:hover{background:var(--dark-panel-alt);border-color:#66786b;color:var(--dark-text)}
-@media(max-width:650px){.intro-actions .folder-add-button{min-height:33px;padding:0 8px;font-size:calc(9px * var(--font-scale, 1))}}
+.folder-add-menu-toggle{width:34px;min-height:39px;padding:0 8px}
+.folder-add-menu-toggle svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
+.folder-add-menu-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.folder-add-menu{position:absolute;z-index:6;top:calc(100% + 7px);right:0;width:min(230px,calc(100vw - 28px));padding:6px;border:1px solid #e2e9e2;border-radius:10px;background:#fff;box-shadow:0 12px 30px rgba(24,48,40,.16)}
+.folder-add-menu-option{width:100%;min-height:48px;padding:6px 8px;display:flex;align-items:center;gap:9px;border:0;border-radius:7px;background:transparent;text-align:left;cursor:pointer}
+.folder-add-menu-option:hover{background:#f3f6f2}
+.folder-add-menu-icon{width:29px;height:29px;flex:none;display:grid;place-items:center;border-radius:8px;background:#edf2ec;color:#617a67;font-size:calc(14px * var(--font-scale, 1))}
+.folder-add-menu-option>span:last-child{display:grid;gap:1px}
+.folder-add-menu-option strong{color:#40584b;font-size:calc(10px * var(--font-scale, 1))}
+.folder-add-menu-option small{color:#8b978e;font-size:calc(9px * var(--font-scale, 1))}
+.page-intro.folder-add-menu-open{z-index:15;overflow:visible}
+:root[data-theme="dark"] .folder-add-menu{background:var(--dark-panel);border-color:#35463b}
+:root[data-theme="dark"] .folder-add-menu-option:hover{background:var(--dark-panel-alt)}
+:root[data-theme="dark"] .folder-add-menu-option strong{color:var(--dark-text)}
+:root[data-theme="dark"] .folder-add-menu-option small{color:var(--dark-muted)}
+:root[data-theme="dark"] .folder-add-menu-icon{background:var(--dark-panel-alt);color:var(--dark-text)}
