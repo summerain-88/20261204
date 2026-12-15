@@ -84,6 +84,15 @@ function favoriteBookmarks() { return activeBookmarks().filter(item => item.isFa
 function getBookmark(id) { return state.bookmarks.find(item => item.id === id); }
 function getFolder(id) { return state.folders.find(folder => folder.id === id); }
 function folderIconEmoji(folder) { return getFolderIcon(getFolderIconId(folder)).emoji; }
+function siteMarkTone(url) {
+  const domain = (normalizeUrlInput(url)?.hostname || String(url || '')).replace(/^www\./i, '').toLocaleLowerCase('en');
+  let hash = 2166136261;
+  for (const character of domain) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `site-tone-${(hash >>> 0) % 4}`;
+}
 function folderIconPicker(selectedId = DEFAULT_FOLDER_ICON) {
   return `<fieldset class="form-field folder-icon-field"><legend>選擇圖示</legend><div class="folder-icon-picker" role="radiogroup" aria-label="資料夾圖示">${FOLDER_ICONS.map(icon => `<label class="folder-icon-option" title="${esc(icon.label)}"><input type="radio" name="iconId" value="${esc(icon.id)}" ${icon.id === selectedId ? 'checked' : ''}><span aria-hidden="true">${icon.emoji}</span><small>${esc(icon.label)}</small></label>`).join('')}</div></fieldset>`;
 }
@@ -179,7 +188,7 @@ function bookmarkCard(item, options = {}) {
   const cardActions = options.selectionMode ? '' : `<div class="card-actions"><button class="icon-button ${item.isFavorite ? 'is-favorite' : ''}" data-action="favorite" data-id="${esc(item.id)}" aria-label="${item.isFavorite ? '移出常用' : '加入常用'}" title="${item.isFavorite ? '移出常用' : '加入常用'}">${item.isFavorite ? '★' : '☆'}</button><button class="icon-button" data-action="edit" data-id="${esc(item.id)}" aria-label="編輯收藏" title="編輯">✎</button><button class="icon-button danger-icon" data-action="trash" data-id="${esc(item.id)}" aria-label="移至回收桶" title="移至回收桶">×</button></div>`;
   const bookmarkDates = `<div class="bookmark-date-info"><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>${item.lastOpenedAt ? `最近開啟 ${esc(formatDate(item.lastOpenedAt))}` : '尚未開啟'}</span></div>`;
   return `<article class="bookmark-card ${options.favoriteControls ? 'favorite-sort-card' : ''} ${options.selectionMode ? `selectable-card ${options.selected ? 'is-selected' : ''}` : ''}" ${draggable} ${selectionAttrs}>
-    <div class="bookmark-card-top">${selectionMark}<span class="site-mark">${esc(letter || '網')}</span><div class="bookmark-site"><span class="bookmark-domain">${esc(host)}</span><span class="bookmark-folder">${esc(folder ? folderPath(folder.id, state.folders) : '未分類')}</span></div>${cardActions}</div>
+    <div class="bookmark-card-top">${selectionMark}<span class="site-mark ${siteMarkTone(item.url)}">${esc(letter || '網')}</span><div class="bookmark-site"><span class="bookmark-domain">${esc(host)}</span><span class="bookmark-folder">${esc(folder ? folderPath(folder.id, state.folders) : '未分類')}</span></div>${cardActions}</div>
     <h3>${esc(item.title)}</h3><p class="bookmark-note ${item.notes ? '' : 'bookmark-note-empty'}">${item.notes ? esc(item.notes) : '&nbsp;'}</p><div class="bookmark-tag-slot">${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}</div>
     <div class="bookmark-card-footer">${bookmarkDates}${favoriteControls}<span class="open-count">已開啟 ${Number(item.openCount) || 0} 次　↗</span></div>
   </article>`;
@@ -264,12 +273,12 @@ function renderHome() {
   const favoriteGrid = favorites.length ? `<div class="favorites-grid ${preferences.homeDisplayMode === 'list' ? 'list-view' : ''}" id="favoritesGrid">${favorites.map(item => bookmarkCard(item, { favoriteControls: state.reorderingFavorites })).join('')}</div>` : emptyState('常用清單還是空的', '在所有網頁將常用收藏加到首頁，最多可放 10 筆。', false);
   const recentMarkup = recent.length ? `<div class="recent-list">${recent.map(item => {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
-    return `<button class="recent-row" data-open="${esc(item.id)}"><span class="recent-mark">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="recent-time">${esc(shortDate(item.createdAt))}</span><span class="recent-arrow">↗</span></button>`;
+    return `<button class="recent-row" data-open="${esc(item.id)}"><span class="recent-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="recent-time">${esc(shortDate(item.createdAt))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<p class="quiet-empty">新增收藏後，最近收藏會顯示在這裡。</p>';
   const recentOpened = activeBookmarks().filter(item => item.lastOpenedAt).sort((a, b) => b.lastOpenedAt - a.lastOpenedAt).slice(0, 4);
   const recentOpenedMarkup = recentOpened.length ? `<div class="recent-list">${recentOpened.map(item => {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
-    return `<button class="recent-row" data-open="${esc(item.id)}"><span class="recent-mark">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="recent-time">${esc(shortDate(item.lastOpenedAt))}</span><span class="recent-arrow">↗</span></button>`;
+    return `<button class="recent-row" data-open="${esc(item.id)}"><span class="recent-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="recent-time">${esc(shortDate(item.lastOpenedAt))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<p class="quiet-empty">從拾頁開啟網頁後，最近開啟的收藏會顯示在這裡。</p>';
   const folderItems = topFolders().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || compareFolderOrder(a, b)).slice(0, 5).map(folder => {
     const descendants = folderDescendants(folder.id, state.folders);
@@ -434,7 +443,7 @@ function renderTrash() {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
     const remaining = Math.max(0, Math.ceil((item.deleteExpiresAt - Date.now()) / DAY));
     const folder = getFolder(item.folderId);
-    return `<article class="trash-row"><span class="site-mark small-mark">${esc(host.charAt(0).toUpperCase())}</span><div class="trash-copy"><strong>${esc(item.title)}</strong><span>${esc(host)}${folder ? `　·　${esc(folderPath(folder.id, state.folders))}` : ''}</span></div><div class="trash-dates"><span>刪除於 ${esc(formatDate(item.deletedAt))}</span><small>${remaining ? `預計 ${esc(formatDate(item.deleteExpiresAt))} 清除 · 剩 ${remaining} 天` : '已到清除期限'}</small></div><div class="trash-actions"><button class="small-button" data-action="restore" data-id="${esc(item.id)}">還原</button><button class="small-button destructive" data-action="permanent" data-id="${esc(item.id)}">永久刪除</button></div></article>`;
+    return `<article class="trash-row"><span class="site-mark small-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><div class="trash-copy"><strong>${esc(item.title)}</strong><span>${esc(host)}${folder ? `　·　${esc(folderPath(folder.id, state.folders))}` : ''}</span></div><div class="trash-dates"><span>刪除於 ${esc(formatDate(item.deletedAt))}</span><small>${remaining ? `預計 ${esc(formatDate(item.deleteExpiresAt))} 清除 · 剩 ${remaining} 天` : '已到清除期限'}</small></div><div class="trash-actions"><button class="small-button" data-action="restore" data-id="${esc(item.id)}">還原</button><button class="small-button destructive" data-action="permanent" data-id="${esc(item.id)}">永久刪除</button></div></article>`;
   }).join('')}</div>` : emptyState('回收桶目前是空的', '移除的收藏會在這裡保留 30 天。', false);
   $('#contentArea').innerHTML = `<div class="trash-notice"><span>ⓘ</span><p>收藏會在刪除 30 天後永久清除。你可以在到期前還原，或選擇立即永久刪除。</p></div>${list}`;
 }
@@ -450,7 +459,7 @@ function renderMemories() {
   const rows = items => items.length ? `<div class="memory-list">${items.map(item => {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
     const stamp = item.lastOpenedAt || item.createdAt;
-    return `<button class="memory-row" data-open="${esc(item.id)}"><span class="recent-mark">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="memory-date">${esc(shortDate(stamp))}</span><span class="recent-arrow">↗</span></button>`;
+    return `<button class="memory-row" data-open="${esc(item.id)}"><span class="recent-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="memory-date">${esc(shortDate(stamp))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<div class="memory-empty">目前沒有符合條件的網頁。之後符合條件的收藏會出現在這裡。</div>';
   $('#contentArea').innerHTML = `<div class="memory-summary"><strong>${reminders.length} 個久未開啟</strong><span>只在此頁提醒，不會發送背景推播</span></div><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">GENTLE REMINDER</span><h2>最近很久沒見</h2><p>超過偏好設定的 ${Number(preferences.reminderDays)} 天未開啟 · 最多顯示 5 個</p></div><button class="secondary-button" data-view="settings">調整提醒</button></div>${rows(reminders)}</section><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">ON THIS DAY</span><h2>歷史上的今天</h2><p>回顧過去在今天收藏的網頁</p></div><span class="today-badge">${today.getMonth() + 1} 月 ${today.getDate()} 日</span></div>${anniversaries.length ? rows(anniversaries) : '<div class="memory-empty">今天還沒有往年同日收藏的網頁；有紀錄時會在這裡重現。</div>'}</section>`;
 }
