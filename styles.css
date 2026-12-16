@@ -507,3 +507,10 @@
 :root[data-theme="dark"] .faq-search-clear{background:var(--dark-panel-alt);color:var(--dark-text)}
 :root[data-theme="dark"] .memory-year-select select{border-color:#49564c;background:var(--dark-panel);color:var(--dark-text)}
 @media(max-width:650px){.memory-history-heading{align-items:flex-start;flex-direction:column;gap:10px}.memory-history-tools{width:100%;justify-content:flex-start}.memory-year-select select{min-height:32px}}
+.toast.show{display:flex;align-items:center;gap:10px;pointer-events:auto}
+.toast>span{flex:1;min-width:0}
+.toast-undo{flex:none;min-height:32px;padding:4px 10px;border:1px solid #cbd9cd;border-radius:7px;background:#eef3ed;color:#315b45;font-size:calc(11px * var(--font-scale, 1));font-weight:700;white-space:nowrap;cursor:pointer}
+.toast-undo:hover{background:#e1ebe0}
+.toast-undo:disabled{cursor:wait}
+:root[data-theme="dark"] .toast-undo{border-color:#53685a;background:#30463a;color:#edf3ef}
+:root[data-theme="dark"] .toast-undo:hover{background:#3a5544}

@@ -1,9 +1,9 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=duplicate-url-folder-name-prompt-20261215';
+import { firebaseStore } from './src/firebase-store.js?v=bulk-undo-toast-20261216';
 
 const $ = selector => document.querySelector(selector);
-const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
 const DAY = 86400000;
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
@@ -71,17 +71,58 @@ function reminderItems() {
   return candidates.sort((a, b) => (a.lastOpenedAt || a.createdAt) - (b.lastOpenedAt || b.createdAt)).slice(0, 5);
 }
 
-function toast(message, kind = 'success') {
+function toast(message, kind = 'success', undoAction = null) {
   const element = $('#toast');
-  element.textContent = message;
+  const messageElement = $('#toastMessage');
+  const undoButton = $('#toastUndo');
+  if (messageElement) messageElement.textContent = message;
+  else element.textContent = message;
   element.dataset.kind = kind;
   element.classList.add('show');
+  state.toastUndoAction = undoAction;
+  if (undoButton) {
+    undoButton.classList.toggle('hidden', !undoAction);
+    undoButton.disabled = false;
+    undoButton.textContent = '復原';
+    undoButton.onclick = undoAction ? async () => {
+      if (state.toastUndoAction !== undoAction) return;
+      clearTimeout(state.toastTimer);
+      undoButton.disabled = true;
+      undoButton.textContent = '復原中…';
+      try {
+        await undoAction();
+        toastSynced('已復原');
+      } catch (error) {
+        toast(error.message || '復原失敗，請重新整理後再試。', 'error');
+      }
+    } : null;
+  }
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => element.classList.remove('show'), 3200);
+  state.toastTimer = setTimeout(() => {
+    element.classList.remove('show');
+    state.toastUndoAction = null;
+    if (undoButton) {
+      undoButton.classList.add('hidden');
+      undoButton.onclick = null;
+    }
+  }, undoAction ? 8000 : 3200);
 }
 
 function toastSynced(message, kind = 'success') {
   toast(`${message} · 已同步至 Firebase`, kind);
+}
+
+function toastSyncedWithUndo(message, undoAction) {
+  toast(`${message} · 已同步至 Firebase`, 'success', undoAction);
+}
+
+function bookmarkTrashSnapshot(item) {
+  return {
+    id: item.id,
+    folderId: item.folderId || null,
+    isFavorite: Boolean(item.isFavorite),
+    favoriteOrder: item.favoriteOrder ?? null,
+  };
 }
 
 async function copyBookmarkLink(id) {
@@ -1431,8 +1472,22 @@ function openBulkMoveBookmarks() {
     event.preventDefault();
     if ($('#bulkBookmarkDestination').disabled) return;
     const button = event.submitter;
+    const destinationId = $('#bulkBookmarkDestination').value || null;
+    const previousLocations = ids.map(id => ({ id, folderId: getBookmark(id)?.folderId || null }));
+    const changed = previousLocations.some(position => position.folderId !== destinationId);
     setBusy(button, true, '移動中…');
-    try { await firebaseStore.moveBookmarks(ids, $('#bulkBookmarkDestination').value || null); clearSelection(true); await reload(); closeModal(); toastSynced(`已移動 ${ids.length} 個網頁`); }
+    try {
+      await firebaseStore.moveBookmarks(ids, destinationId);
+      clearSelection(true);
+      await reload();
+      closeModal();
+      if (changed) {
+        toastSyncedWithUndo(`已移動 ${ids.length} 個網頁`, async () => {
+          await firebaseStore.undoBookmarkMoves(previousLocations, destinationId);
+          await reload();
+        });
+      } else toastSynced(`已移動 ${ids.length} 個網頁`);
+    }
     catch (error) { setBusy(button, false); toast(error.message || '移動網頁失敗。', 'error'); }
   });
 }
@@ -1455,8 +1510,25 @@ function openBulkMoveFolders() {
     event.preventDefault();
     if ($('#bulkFolderParent').disabled) return;
     const button = event.submitter;
+    const destinationId = $('#bulkFolderParent').value || null;
+    const previousPositions = ids.map(id => {
+      const folder = getFolder(id);
+      return { id, parentId: folder?.parentId || null, sortOrder: folder?.sortOrder ?? 0 };
+    });
+    const changed = previousPositions.some(position => position.parentId !== destinationId);
     setBusy(button, true, '移動中…');
-    try { await firebaseStore.moveFolders(ids, $('#bulkFolderParent').value || null); clearSelection(true); await reload(); closeModal(); toastSynced(`已移動 ${ids.length} 個資料夾`); }
+    try {
+      await firebaseStore.moveFolders(ids, destinationId);
+      clearSelection(true);
+      await reload();
+      closeModal();
+      if (changed) {
+        toastSyncedWithUndo(`已移動 ${ids.length} 個資料夾`, async () => {
+          await firebaseStore.undoFolderMoves(previousPositions, destinationId);
+          await reload();
+        });
+      } else toastSynced(`已移動 ${ids.length} 個資料夾`);
+    }
     catch (error) {
       setBusy(button, false);
       const errorMessage = $('#bulkMoveFolderError');
@@ -1671,7 +1743,15 @@ async function openBookmark(id) {
 async function moveToTrash(id) {
   const item = getBookmark(id);
   if (!item || !window.confirm(`將「${item.title}」移至回收桶？可在 30 天內還原。`)) return;
-  try { await firebaseStore.moveToTrash(id); await reload(); toastSynced('收藏已移至回收桶'); }
+  const previousState = [bookmarkTrashSnapshot(item)];
+  try {
+    const deletedAt = await firebaseStore.moveToTrash(id);
+    await reload();
+    toastSyncedWithUndo('收藏已移至回收桶', async () => {
+      await firebaseStore.undoBookmarksToTrash(previousState, deletedAt);
+      await reload();
+    });
+  }
   catch (error) { toast(error.message || '移至回收桶失敗。', 'error'); }
 }
 
@@ -1753,8 +1833,18 @@ async function performAction(action, id, button) {
     case 'bulk-delete-folders': openBulkDeleteFolders(); break;
     case 'confirm-bulk-trash': {
       const ids = [...state.selectedBookmarkIds];
+      const previousStates = ids.map(id => getBookmark(id)).filter(Boolean).map(bookmarkTrashSnapshot);
       setBusy(button, true, '移動中…');
-      try { await firebaseStore.moveBookmarksToTrash(ids); clearSelection(true); await reload(); closeModal(); toastSynced(`已將 ${ids.length} 個網頁移至回收桶`); }
+      try {
+        const deletedAt = await firebaseStore.moveBookmarksToTrash(ids);
+        clearSelection(true);
+        await reload();
+        closeModal();
+        toastSyncedWithUndo(`已將 ${ids.length} 個網頁移至回收桶`, async () => {
+          await firebaseStore.undoBookmarksToTrash(previousStates, deletedAt);
+          await reload();
+        });
+      }
       catch (error) { setBusy(button, false); toast(error.message || '移至回收桶失敗。', 'error'); }
       break;
     }

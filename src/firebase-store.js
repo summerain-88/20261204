@@ -152,6 +152,7 @@ export const firebaseStore = {
     const now = Date.now();
     Object.assign(item, { isFavorite: false, favoriteOrder: null, deletedAt: now, deleteExpiresAt: now + 30 * DAY, updatedAt: now });
     await persist();
+    return now;
   },
   async moveBookmarks(ids, folderId = null) {
     const uniqueIds = [...new Set(ids)];
@@ -162,12 +163,37 @@ export const firebaseStore = {
     items.forEach(item => { item.folderId = folderId || null; item.updatedAt = now; });
     await persist();
   },
+  async undoBookmarkMoves(positions, expectedFolderId) {
+    const items = positions.map(position => ({ position, item: data.bookmarks.find(bookmark => bookmark.id === position.id && !bookmark.deletedAt) }));
+    if (!items.length || items.some(({ item }) => !item)) throw new Error('部分網頁已不存在，無法復原移動。');
+    if (items.some(({ item }) => (item.folderId || null) !== (expectedFolderId || null))) throw new Error('部分網頁的位置已變更，無法復原這次移動。');
+    if (positions.some(position => position.folderId && !data.folders.some(folder => folder.id === position.folderId))) throw new Error('原資料夾已不存在，無法復原移動。');
+    const now = Date.now();
+    items.forEach(({ position, item }) => { item.folderId = position.folderId || null; item.updatedAt = now; });
+    await persist();
+  },
   async moveBookmarksToTrash(ids) {
     const uniqueIds = [...new Set(ids)];
     const items = uniqueIds.map(id => data.bookmarks.find(bookmark => bookmark.id === id && !bookmark.deletedAt));
     if (!items.length || items.some(item => !item)) throw new Error('部分網頁已不存在，請重新整理後再試。');
     const now = Date.now();
     items.forEach(item => Object.assign(item, { isFavorite: false, favoriteOrder: null, deletedAt: now, deleteExpiresAt: now + 30 * DAY, updatedAt: now }));
+    await persist();
+    return now;
+  },
+  async undoBookmarksToTrash(previousItems, expectedDeletedAt) {
+    const items = previousItems.map(previous => ({ previous, item: data.bookmarks.find(bookmark => bookmark.id === previous.id) }));
+    if (!items.length || items.some(({ item }) => !item || Number(item.deletedAt) !== Number(expectedDeletedAt))) throw new Error('部分網頁已變更，無法復原這次刪除。');
+    if (previousItems.some(previous => previous.folderId && !data.folders.some(folder => folder.id === previous.folderId))) throw new Error('原資料夾已不存在，無法復原網頁。');
+    const now = Date.now();
+    items.forEach(({ previous, item }) => Object.assign(item, {
+      folderId: previous.folderId || null,
+      isFavorite: Boolean(previous.isFavorite),
+      favoriteOrder: previous.favoriteOrder ?? null,
+      deletedAt: null,
+      deleteExpiresAt: null,
+      updatedAt: now,
+    }));
     await persist();
   },
   async restoreBookmark(id, folderId) {
@@ -273,6 +299,34 @@ export const firebaseStore = {
     const siblings = data.folders.filter(folder => folder.parentId === (parentId || null) && !selectedIds.has(folder.id));
     const now = Date.now();
     folders.forEach((folder, index) => { folder.parentId = parentId || null; folder.sortOrder = siblings.length + index; folder.updatedAt = now; });
+    await persist();
+  },
+  async undoFolderMoves(positions, expectedParentId) {
+    const folders = positions.map(position => ({ position, folder: data.folders.find(item => item.id === position.id) }));
+    if (!folders.length || folders.some(({ folder }) => !folder)) throw new Error('部分資料夾已不存在，無法復原移動。');
+    if (folders.some(({ folder }) => (folder.parentId || null) !== (expectedParentId || null))) throw new Error('部分資料夾的位置已變更，無法復原這次移動。');
+    const targetParentIds = new Set(positions.map(position => position.parentId || null));
+    if (targetParentIds.size !== 1) throw new Error('原資料夾位置不一致，無法復原這次移動。');
+    const targetParentId = positions[0].parentId || null;
+    if (targetParentId && !data.folders.some(folder => folder.id === targetParentId)) throw new Error('原資料夾位置已不存在，無法復原移動。');
+    const selectedIds = new Set(positions.map(position => position.id));
+    const descendants = new Set(positions.flatMap(position => [...folderDescendants(position.id, data.folders)]));
+    if (targetParentId && descendants.has(targetParentId)) throw new Error('原資料夾位置目前不適用，無法復原移動。');
+    const selectedFolders = folders.map(({ folder }) => folder);
+    const targetDepth = targetParentId ? folderDepth(targetParentId) : 0;
+    for (const folder of selectedFolders) {
+      const subtree = folderDescendants(folder.id, data.folders);
+      const maxRelativeDepth = Math.max(...[...subtree].map(folderId => folderDepth(folderId) - folderDepth(folder.id)));
+      if (targetDepth + 1 + maxRelativeDepth > MAX_FOLDERS) throw new Error('原資料夾位置目前會超過層級限制，無法復原移動。');
+    }
+    const duplicate = data.folders.find(candidate => candidate.parentId === targetParentId && !selectedIds.has(candidate.id) && selectedFolders.some(folder => folder.name.toLocaleLowerCase() === candidate.name.toLocaleLowerCase()));
+    if (duplicate) throw new Error('原資料夾位置已有同名資料夾，無法復原移動。');
+    const now = Date.now();
+    folders.forEach(({ position, folder }) => {
+      folder.parentId = targetParentId;
+      folder.sortOrder = position.sortOrder;
+      folder.updatedAt = now;
+    });
     await persist();
   },
   async deleteFolder(id, destinationId) { return this.deleteFolders([id], destinationId); },
