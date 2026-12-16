@@ -45,6 +45,15 @@ function applyPreferences() {
   document.documentElement.dataset.displayMode = preferences.displayMode;
   document.documentElement.dataset.bookmarkColumns = ['2', '3', '4', '5'].includes(String(preferences.bookmarkColumns)) ? String(preferences.bookmarkColumns) : 'auto';
   document.documentElement.dataset.folderColumns = ['2', '3', '4', '5'].includes(String(preferences.folderColumns)) ? String(preferences.folderColumns) : 'auto';
+  const themeToggle = $('#themeToggle');
+  if (themeToggle) {
+    const nextThemeLabel = preferences.theme === 'dark' ? '淺色' : '深色';
+    themeToggle.setAttribute('aria-label', `切換至${nextThemeLabel}模式`);
+    themeToggle.title = `切換至${nextThemeLabel}模式`;
+    themeToggle.innerHTML = preferences.theme === 'dark'
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2m10-10h-2M4 12H2m17.07-7.07-1.41 1.41M6.34 17.66l-1.41 1.41m14.14 0-1.41-1.41M6.34 6.34 4.93 4.93"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8a8.5 8.5 0 1 0 11.4 11.4Z"/></svg>';
+  }
   const palette = Object.prototype.hasOwnProperty.call(PALETTE_THEME_COLORS, preferences.palette) ? preferences.palette : 'lavender';
   const brandIcon = $('#sidebarBrandIcon');
   if (brandIcon) brandIcon.src = `./assets/brand/${palette}-full.png`;
@@ -1786,6 +1795,7 @@ async function reorderFavorite(id, direction) {
 async function performAction(action, id, button) {
   switch (action) {
     case 'home': switchView('home'); break;
+    case 'toggle-theme': preferences.theme = preferences.theme === 'dark' ? 'light' : 'dark'; savePreferences(); render(); break;
     case 'add': closeMobileAddMenu(); openBookmarkForm(); break;
     case 'add-unified': openBookmarkForm('', true); break;
     case 'mobile-add-menu': openMobileAddMenu(); break;
