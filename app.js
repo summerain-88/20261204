@@ -5,7 +5,7 @@ import { firebaseStore } from './src/firebase-store.js?v=duplicate-url-folder-na
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
 const DAY = 86400000;
-const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, anniversaryYears: '5' };
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
@@ -60,7 +60,15 @@ function applyPreferences() {
 
 function reminderItems() {
   const cutoff = Date.now() - Number(preferences.reminderDays) * DAY;
-  return activeBookmarks().filter(item => (item.lastOpenedAt || item.createdAt || Date.now()) <= cutoff).sort((a, b) => (a.lastOpenedAt || a.createdAt) - (b.lastOpenedAt || b.createdAt)).slice(0, 5);
+  const candidates = activeBookmarks().filter(item => (item.lastOpenedAt || item.createdAt || Date.now()) <= cutoff);
+  if (preferences.reminderMode === 'random') {
+    for (let index = candidates.length - 1; index > 0; index--) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [candidates[index], candidates[swapIndex]] = [candidates[swapIndex], candidates[index]];
+    }
+    return candidates.slice(0, 5);
+  }
+  return candidates.sort((a, b) => (a.lastOpenedAt || a.createdAt) - (b.lastOpenedAt || b.createdAt)).slice(0, 5);
 }
 
 function toast(message, kind = 'success') {
@@ -552,12 +560,13 @@ function renderMemories() {
     return `<button class="memory-row" data-open="${esc(item.id)}"><span class="recent-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="memory-date">${esc(shortDate(stamp))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<div class="memory-empty">目前沒有符合條件的網頁。之後符合條件的收藏會出現在這裡。</div>';
   const anniversaryRangeOptions = [['1', '近 1 年'], ['3', '近 3 年'], ['5', '近 5 年'], ['10', '近 10 年'], ['all', '全部年份']];
-  $('#contentArea').innerHTML = `<div class="memory-summary"><strong>${reminders.length} 個久未開啟</strong><span>只在此頁提醒，不會發送背景推播</span></div><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">GENTLE REMINDER</span><h2>最近很久沒見</h2><p>超過偏好設定的 ${Number(preferences.reminderDays)} 天未開啟 · 最多顯示 5 個</p></div><button class="secondary-button" data-view="settings">調整提醒</button></div>${rows(reminders)}</section><section class="memory-section"><div class="memory-heading memory-history-heading"><div><span class="eyebrow">ON THIS DAY</span><h2>歷史上的今天</h2><p>回顧過去在今天收藏的網頁</p></div><div class="memory-history-tools"><span class="today-badge">${today.getMonth() + 1} 月 ${today.getDate()} 日</span><label class="memory-year-select"><span class="sr-only">回顧年份範圍</span><select data-pref="anniversaryYears" aria-label="歷史上的今天年份範圍">${anniversaryRangeOptions.map(([value, text]) => `<option value="${value}" ${anniversaryYears === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label></div></div>${anniversaries.length ? rows(anniversaries) : '<div class="memory-empty">所選年份範圍內沒有同日收藏，可以調整範圍查看更多紀錄。</div>'}</section>`;
+  const reminderModeLabel = preferences.reminderMode === 'random' ? '隨機挑選' : '依最久未開啟排序';
+  $('#contentArea').innerHTML = `<div class="memory-summary"><strong>${reminders.length} 個久未開啟</strong><span>只在此頁提醒，不會發送背景推播</span></div><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">GENTLE REMINDER</span><h2>最近很久沒見</h2><p>超過偏好設定的 ${Number(preferences.reminderDays)} 天未開啟 · 最多顯示 5 個 · ${reminderModeLabel}</p></div><button class="secondary-button" data-view="settings">調整提醒</button></div>${rows(reminders)}</section><section class="memory-section"><div class="memory-heading memory-history-heading"><div><span class="eyebrow">ON THIS DAY</span><h2>歷史上的今天</h2><p>回顧過去在今天收藏的網頁</p></div><div class="memory-history-tools"><span class="today-badge">${today.getMonth() + 1} 月 ${today.getDate()} 日</span><label class="memory-year-select"><span class="sr-only">回顧年份範圍</span><select data-pref="anniversaryYears" aria-label="歷史上的今天年份範圍">${anniversaryRangeOptions.map(([value, text]) => `<option value="${value}" ${anniversaryYears === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label></div></div>${anniversaries.length ? rows(anniversaries) : '<div class="memory-empty">所選年份範圍內沒有同日收藏，可以調整範圍查看更多紀錄。</div>'}</section>`;
 }
 
 function renderSettings() {
   const settingSelect = (label, hint, name, options) => `<label class="setting-row${['bookmarkColumns', 'folderColumns'].includes(name) ? ' desktop-column-setting' : ''}"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}${settingSelect('網頁卡片欄數','卡片模式下桌面版可選每列數量；清單固定一列，平板與手機自動排版。','bookmarkColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}${settingSelect('資料夾欄數','桌面版可選每列數量；平板與手機依螢幕自動排版。','folderColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}${settingSelect('網頁卡片欄數','卡片模式下桌面版可選每列數量；清單固定一列，平板與手機自動排版。','bookmarkColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}${settingSelect('資料夾欄數','桌面版可選每列數量；平板與手機依螢幕自動排版。','folderColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}${settingSelect('網頁挑選方式','選擇依最久未開啟排序，或隨機挑選符合條件的網頁。','reminderMode',[['oldest','最久未開啟'],['random','隨機挑選']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
 
   const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
   const trashCount = state.bookmarks.length - activeCount;
@@ -638,7 +647,7 @@ function renderFaq() {
       ['移到回收桶的網頁可以還原嗎？', `可以。網頁會在回收桶保留 ${TRASH_DAYS} 天；期限內可還原，也可選擇永久刪除。超過期限後會自動清除。`]
     ]],
     ['回憶網頁', [
-      ['「最近很久沒見」會顯示哪些網頁？', '依偏好設定的天數，列出最久未從拾頁開啟的網頁，最多五筆；不是隨機挑選。從未在拾頁開啟的網頁會依收藏時間計算。'],
+      ['「最近很久沒見」會顯示哪些網頁？', '依偏好設定的天數篩選，最多顯示五筆；可選擇依最久未開啟順序排列，或從符合條件的網頁中隨機挑選。從未在拾頁開啟的網頁會依收藏時間計算。'],
       ['「歷史上的今天」是怎麼挑選的？', '顯示過去在今天這個日期收藏的網頁；當天新收藏的網頁不會列入。可選近 1、3、5、10 年或全部年份，預設顯示近 5 年。']
     ]],
     ['偏好設定', [
@@ -1784,6 +1793,7 @@ document.addEventListener('change', event => {
   savePreferences();
   render();
   if (key === 'reminderDays') toast(`回憶提醒已調整為 ${preferences.reminderDays} 天。`);
+  if (key === 'reminderMode') toast(`久未開啟網頁已改為${preferences.reminderMode === 'random' ? '隨機挑選' : '依最久未開啟排序'}。`);
 });
 $('#clearSearch').addEventListener('click', () => performAction('clear-search'));
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
