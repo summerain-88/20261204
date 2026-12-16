@@ -230,7 +230,11 @@ function renderSidebarMoment(now = new Date()) {
     .sort((a, b) => String(a.title || a.url).localeCompare(String(b.title || b.url), 'zh-Hant'));
   if (staleBookmarks.length) {
     const item = pick(staleBookmarks, 31);
-    moments.push(`「${item.title || item.url}」好一陣子沒被打開，正在窗邊喝茶。`);
+    const title = item.title || item.url;
+    moments.push(pick([
+      `「${title}」好一陣子沒被打開，正在窗邊喝茶。`,
+      `「${title}」好久沒見到你，正抱著茶杯發呆呢。`
+    ], 211));
   }
 
   const weekCutoff = nowMs - 7 * DAY;
@@ -253,24 +257,41 @@ function renderSidebarMoment(now = new Date()) {
     const first = items[firstIndex];
     const second = items[(firstIndex + step) % items.length];
     const dayLabel = dayKey === todayKey ? '今天' : new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric' }).format(new Date(first.lastOpenedAt));
-    moments.push(`「${first.title || first.url}」和「${second.title || second.url}」${dayLabel}一起出門逛了。`);
+    const firstTitle = first.title || first.url;
+    const secondTitle = second.title || second.url;
+    moments.push(pick([
+      `「${firstTitle}」和「${secondTitle}」${dayLabel}一起出門逛了。`,
+      `「${firstTitle}」和「${secondTitle}」${dayLabel}碰面，聊起各自的新發現。`
+    ], 223));
   }
 
   const newcomers = [
     ...bookmarks.filter(item => localDayKey(item.createdAt) === todayKey).map(item => ({ label: `網頁「${item.title || item.url}」` })),
     ...state.folders.filter(folder => localDayKey(folder.createdAt) === todayKey).map(folder => ({ label: `資料夾「${folder.name}」` }))
   ].sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant'));
-  if (newcomers.length) moments.push(`今天的新住戶是${pick(newcomers, 71).label}，已經登記入住。`);
+  if (newcomers.length) {
+    const newcomer = pick(newcomers, 71).label;
+    moments.push(pick([
+      `今天的新住戶是${newcomer}，已經登記入住。`,
+      `歡迎${newcomer}今天搬進拾頁，快來找個喜歡的位置吧。`
+    ], 227));
+  }
 
   if (!bookmarks.length && state.folders.length) {
     const folder = pick([...state.folders].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')), 109);
-    moments.push(`資料夾「${folder.name}」今天很安靜，等網頁來串門子。`);
+    moments.push(pick([
+      `資料夾「${folder.name}」今天很安靜，等網頁來串門子。`,
+      `資料夾「${folder.name}」正整理書架，期待第一個網頁入住。`
+    ], 229));
   }
 
   const emptyFolders = bookmarks.length ? state.folders.filter(folder => countFolderContents(folder.id) === 0).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')) : [];
   if (emptyFolders.length) {
     const folder = pick(emptyFolders, 89);
-    moments.push(`資料夾「${folder.name}」正在泡茶，等新網頁來串門子。`);
+    moments.push(pick([
+      `資料夾「${folder.name}」正在泡茶，等新網頁來串門子。`,
+      `資料夾「${folder.name}」空著書架，期待下一個網頁住進來。`
+    ], 233));
   }
 
   if (moments.length) {
@@ -280,12 +301,22 @@ function renderSidebarMoment(now = new Date()) {
   bookmarks.sort((a, b) => String(a.title || a.url).localeCompare(String(b.title || b.url), 'zh-Hant'));
   if (bookmarks.length) {
     const item = pick(bookmarks, 149);
-    target.textContent = `「${item.title || item.url}」今天在小窩裡曬太陽，等你下次回來。`;
+    const title = item.title || item.url;
+    target.textContent = pick([
+      `「${title}」今天在小窩裡曬太陽，等你下次回來。`,
+      `「${title}」正安靜地躺在收藏架上，隨時等你再訪。`
+    ], 239);
   } else if (state.folders.length) {
     const folder = pick([...state.folders].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')), 173);
-    target.textContent = `資料夾「${folder.name}」今天很安靜，等網頁來串門子。`;
+    target.textContent = pick([
+      `資料夾「${folder.name}」今天很安靜，等網頁來串門子。`,
+      `資料夾「${folder.name}」正替第一個網頁住戶留著書架。`
+    ], 241);
   } else {
-    target.textContent = '今天的小窩很安靜，等下一位新住戶來報到。';
+    target.textContent = pick([
+      '今天的小窩很安靜，等下一位新住戶來報到。',
+      '拾頁的小房間還空著，期待第一個網頁入住。'
+    ], 251);
   }
 }
 
