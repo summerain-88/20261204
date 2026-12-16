@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=filled-themed-default-folder-icon-20261216">
+  <link rel="stylesheet" href="styles.css?v=daily-bookmark-moment-20261216">
   <link rel="manifest" id="appManifest" href="./manifest-lavender.webmanifest">
   <link rel="apple-touch-icon" id="appleTouchIcon" sizes="180x180" href="./assets/brand/lavender-apple-180.png">
 </head>
@@ -50,7 +50,7 @@
       <div class="sidebar-bottom">
         <button class="nav-item" data-view="faq"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4m-2-19a7 7 0 0 0-4.1 12.7c.7.5 1.1 1.2 1.1 2.3h6c0-1.1.4-1.8 1.1-2.3A7 7 0 0 0 12 2Z"/></svg></span><span>常見問題</span></button>
         <button class="nav-item settings-nav" data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.75 4.15 10.02 3.73 9.55 1.79 14.45 1.79 13.98 3.73 15.25 4.15 16.44 4.75 17.49 3.05 20.95 6.51 19.25 7.56 19.85 8.75 20.27 10.02 22.21 9.55 22.21 14.45 20.27 13.98 19.85 15.25 19.25 16.44 20.95 17.49 17.49 20.95 16.44 19.25 15.25 19.85 13.98 20.27 14.45 22.21 9.55 22.21 10.02 20.27 8.75 19.85 7.56 19.25 6.51 20.95 3.05 17.49 4.75 16.44 4.15 15.25 3.73 13.98 1.79 14.45 1.79 9.55 3.73 10.02 4.15 8.75 4.75 7.56 3.05 6.51 6.51 3.05 7.56 4.75Z"/><circle cx="12" cy="12" r="3"/></svg></span><span>偏好設定</span></button>
-        <section class="daily-sidebar-card" aria-label="今日資訊"><div class="daily-sidebar-heading"><span class="tip-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3v3m10-3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2Z"/><path d="M8 13h2m4 0h2m-8 4h2m4 0h2"/></svg></span><div><strong>今天</strong><time id="sidebarToday"></time></div></div><p id="sidebarEncouragement"></p><div class="daily-sidebar-stats"><span><strong id="sidebarFolderCount">0</strong> 個資料夾</span><span><strong id="sidebarBookmarkCount">0</strong> 個網頁</span></div></section>
+        <section class="daily-sidebar-card" aria-label="今日資訊"><div class="daily-sidebar-heading"><span class="tip-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3v3m10-3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2Z"/><path d="M8 13h2m4 0h2m-8 4h2m4 0h2"/></svg></span><div><strong>今天</strong><time id="sidebarToday"></time></div></div><p id="sidebarEncouragement"></p><p class="daily-sidebar-moment" id="sidebarMoment"></p><div class="daily-sidebar-stats"><span><strong id="sidebarFolderCount">0</strong> 個資料夾</span><span><strong id="sidebarBookmarkCount">0</strong> 個網頁</span></div></section>
         <div class="profile-row"><div class="avatar" id="profileAvatar">G</div><div class="profile-copy"><strong id="profileName">Google 使用者</strong><span id="profileEmail">Google 帳號</span></div><button class="sign-out" data-action="sign-out" aria-label="登出 Google 帳號" title="登出">↗</button></div>
       </div>
     </aside>
@@ -75,6 +75,6 @@
   <div class="mobile-add-menu hidden" id="mobileAddMenu" role="group" aria-label="快速新增"></div>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=filled-themed-default-folder-icon-20261216"></script>
+  <script type="module" src="app.js?v=daily-bookmark-moment-20261216"></script>
 </body>
 </html>
