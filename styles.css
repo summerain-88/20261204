@@ -451,3 +451,20 @@
 @media(max-width:850px){.trash-row{display:grid;grid-template-columns:31px minmax(0,1fr);align-items:center;gap:7px 9px;padding:10px 11px}.trash-row>.small-mark{grid-column:1;grid-row:1}.trash-copy{grid-column:2;grid-row:1;min-width:0}.trash-dates{grid-column:1/-1;grid-row:2;min-width:0;margin:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}.trash-dates>span,.trash-dates>small{min-width:0;overflow-wrap:anywhere}.trash-actions{grid-column:1/-1;grid-row:3;justify-content:flex-end}.trash-actions .small-button{min-height:31px;padding:0 9px}}
 @media(max-width:650px){.drive-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.drive-folder-main{min-height:64px;padding:8px 4px 8px 7px;gap:6px}.drive-folder{min-height:64px}.drive-folder-icon{width:25px;height:25px}.folder-card-menu-toggle{width:22px;height:30px}.drive-folder-copy strong{font-size:calc(9px * var(--font-scale, 1))}.drive-folder-copy small{font-size:calc(7px * var(--font-scale, 1))}}
+
+.daily-sidebar-heading .tip-icon{background:var(--accent-soft);color:var(--accent-ink)}
+.daily-sidebar-heading .tip-icon svg{stroke:currentColor}
+:root[data-theme="dark"] .daily-sidebar-heading .tip-icon{background:color-mix(in srgb,var(--accent) 22%,#173f35);color:var(--accent)}
+.bookmark-copy-link{grid-column:2;grid-row:1}
+.bookmark-copy-link svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:root[data-theme="dark"] .bookmark-copy-link{color:var(--dark-muted)}
+@media(min-width:1101px){
+  :root[data-bookmark-columns="2"] .bookmarks-grid:not(.list-view),:root[data-bookmark-columns="2"] .favorites-grid:not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-bookmark-columns="3"] .bookmarks-grid:not(.list-view),:root[data-bookmark-columns="3"] .favorites-grid:not(.list-view){grid-template-columns:repeat(3,minmax(0,1fr))}
+  :root[data-bookmark-columns="4"] .bookmarks-grid:not(.list-view),:root[data-bookmark-columns="4"] .favorites-grid:not(.list-view){grid-template-columns:repeat(4,minmax(0,1fr))}
+  :root[data-bookmark-columns="5"] .bookmarks-grid:not(.list-view),:root[data-bookmark-columns="5"] .favorites-grid:not(.list-view){grid-template-columns:repeat(5,minmax(0,1fr))}
+  :root[data-folder-columns="2"] .drive-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-folder-columns="3"] .drive-folder-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  :root[data-folder-columns="4"] .drive-folder-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  :root[data-folder-columns="5"] .drive-folder-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}

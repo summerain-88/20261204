@@ -5,7 +5,7 @@ import { firebaseStore } from './src/firebase-store.js?v=duplicate-url-folder-na
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
 const DAY = 86400000;
-const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', fontSize: 'normal', reminderDays: 90 };
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90 };
 let preferences = { ...DEFAULT_PREFERENCES };
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
@@ -43,6 +43,8 @@ function applyPreferences() {
   document.documentElement.dataset.palette = preferences.palette;
   document.documentElement.dataset.density = preferences.density;
   document.documentElement.dataset.displayMode = preferences.displayMode;
+  document.documentElement.dataset.bookmarkColumns = ['2', '3', '4', '5'].includes(String(preferences.bookmarkColumns)) ? String(preferences.bookmarkColumns) : 'auto';
+  document.documentElement.dataset.folderColumns = ['2', '3', '4', '5'].includes(String(preferences.folderColumns)) ? String(preferences.folderColumns) : 'auto';
   const palette = Object.prototype.hasOwnProperty.call(PALETTE_THEME_COLORS, preferences.palette) ? preferences.palette : 'lavender';
   const brandIcon = $('#sidebarBrandIcon');
   if (brandIcon) brandIcon.src = `./assets/brand/${palette}-full.png`;
@@ -72,6 +74,38 @@ function toast(message, kind = 'success') {
 
 function toastSynced(message, kind = 'success') {
   toast(`${message} · 已同步至 Firebase`, kind);
+}
+
+async function copyBookmarkLink(id) {
+  const item = getBookmark(id);
+  if (!item) return;
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      await navigator.clipboard.writeText(item.url);
+      copied = true;
+    }
+  } catch { /* Fall back to the legacy copy method below. */ }
+  if (!copied) {
+    const field = document.createElement('textarea');
+    field.value = item.url;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.top = '0';
+    field.style.left = '-9999px';
+    document.body.append(field);
+    field.select();
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+    field.remove();
+  }
+  if (copied) {
+    toast('網頁連結已複製。');
+    return;
+  }
+  showModal(`${modalHeader('COPY LINK', '複製網頁連結', '請長按下方網址並選擇「複製」。')}<div class="form-field"><label for="copyLinkFallback">網頁網址</label><input id="copyLinkFallback" type="text" readonly value="${esc(item.url)}"></div>`, false);
+  const fallback = $('#copyLinkFallback');
+  fallback?.focus();
+  fallback?.select();
 }
 
 function setBusy(button, busy, busyText = '處理中…') {
@@ -195,6 +229,8 @@ function titleForView() {
 
 function setPageHeader() {
   const [title, description] = titleForView();
+  const eyebrow = state.query ? 'SEARCH RESULTS' : state.view === 'all' && state.folderId && getFolder(state.folderId) ? 'FOLDER' : ({ home: 'PERSONAL WEB LIBRARY', all: 'ALL PAGES', trash: 'RECYCLE BIN', memories: 'MEMORIES', faq: 'FAQ', settings: 'PREFERENCES' }[state.view] || 'PERSONAL WEB LIBRARY');
+  $('#pageEyebrow').textContent = eyebrow;
   $('#pageIntro').classList.toggle('compact-intro', ['trash', 'memories', 'faq', 'settings'].includes(state.view));
   $('#breadcrumbCurrent').textContent = title;
   if (state.query) {
@@ -236,12 +272,13 @@ function bookmarkCard(item, options = {}) {
   const draggable = options.favoriteControls ? `draggable="true" data-favorite-drag="${esc(item.id)}"` : '';
   const selectionAttrs = options.selectionMode ? `data-select-bookmark="${esc(item.id)}" tabindex="0" role="checkbox" aria-checked="${Boolean(options.selected)}" aria-label="選取 ${esc(item.title)}"` : `data-open="${esc(item.id)}" tabindex="0" role="link" aria-label="開啟 ${esc(item.title)}"`;
   const selectionMark = options.selectionMode ? `<span class="multi-select-mark ${options.selected ? 'selected' : ''}" aria-hidden="true">${options.selected ? '✓' : ''}</span>` : '';
+  const copyLinkButton = options.selectionMode || options.favoriteControls ? '' : `<button class="icon-button bookmark-copy-link" data-action="copy-link" data-id="${esc(item.id)}" aria-label="複製網頁連結" title="複製網頁連結"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button>`;
   const cardActions = options.selectionMode ? '' : `<div class="card-actions"><button class="icon-button ${item.isFavorite ? 'is-favorite' : ''}" data-action="favorite" data-id="${esc(item.id)}" aria-label="${item.isFavorite ? '移出常用' : '加入常用'}" title="${item.isFavorite ? '移出常用' : '加入常用'}">${item.isFavorite ? '★' : '☆'}</button><button class="icon-button" data-action="edit" data-id="${esc(item.id)}" aria-label="編輯收藏" title="編輯">✎</button><button class="icon-button danger-icon" data-action="trash" data-id="${esc(item.id)}" aria-label="移至回收桶" title="移至回收桶">×</button></div>`;
   const bookmarkDates = `<div class="bookmark-date-info"><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>${item.lastOpenedAt ? `最近開啟 ${esc(recentOpenedTime(item.lastOpenedAt))}` : '尚未開啟'}</span></div>`;
   return `<article class="bookmark-card ${options.favoriteControls ? 'favorite-sort-card' : ''} ${options.selectionMode ? `selectable-card ${options.selected ? 'is-selected' : ''}` : ''}" ${draggable} ${selectionAttrs}>
     <div class="bookmark-card-top">${selectionMark}<span class="site-mark ${siteMarkTone(item.url)}">${esc(letter || '網')}</span><div class="bookmark-site"><span class="bookmark-domain">${esc(host)}</span><span class="bookmark-folder">${esc(folder ? folderPath(folder.id, state.folders) : '未分類')}</span></div>${cardActions}</div>
     <h3>${esc(item.title)}</h3><p class="bookmark-note ${item.notes ? '' : 'bookmark-note-empty'}">${item.notes ? esc(item.notes) : '&nbsp;'}</p><div class="bookmark-tag-slot">${item.tags?.length ? `<div class="tag-list">${item.tags.map(tag => `<span class="tag-chip">${esc(tag)}</span>`).join('')}</div>` : ''}</div>
-    <div class="bookmark-card-footer">${bookmarkDates}${favoriteControls}<span class="open-count">已開啟 ${Number(item.openCount) || 0} 次　↗</span></div>
+    <div class="bookmark-card-footer">${bookmarkDates}${copyLinkButton}${favoriteControls}<span class="open-count">已開啟 ${Number(item.openCount) || 0} 次　↗</span></div>
   </article>`;
 }
 
@@ -517,7 +554,7 @@ function renderMemories() {
 
 function renderSettings() {
   const settingSelect = (label, hint, name, options) => `<label class="setting-row"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}${settingSelect('網頁卡片欄數','卡片模式下桌面版可選每列數量；清單固定一列，平板與手機自動排版。','bookmarkColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}${settingSelect('資料夾欄數','桌面版可選每列數量；平板與手機依螢幕自動排版。','folderColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
 
   const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
   const trashCount = state.bookmarks.length - activeCount;
@@ -1533,6 +1570,7 @@ async function performAction(action, id, button) {
     case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋網頁名稱、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
+    case 'copy-link': await copyBookmarkLink(id); break;
     case 'favorite': await toggleFavorite(id); break;
     case 'favorite-up': await reorderFavorite(id, -1); break;
     case 'favorite-down': await reorderFavorite(id, 1); break;
