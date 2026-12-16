@@ -88,6 +88,26 @@ function setBusy(button, busy, busyText = '處理中…') {
   }
 }
 
+const embeddedBrowser = /Line\//i.test(navigator.userAgent)
+  ? 'LINE'
+  : /FBAN|FBAV|Instagram|MicroMessenger|TikTok|Twitter|LinkedInApp|Pinterest|Snapchat|;\s*wv\)/i.test(navigator.userAgent)
+    ? '其他 App'
+    : '';
+
+function showAuthBrowserNotice(source = embeddedBrowser) {
+  const notice = $('#authBrowserNotice');
+  if (!notice) return;
+  const title = $('#authBrowserNoticeTitle');
+  const text = $('#authBrowserNoticeText');
+  if (title) title.textContent = '請改用 Safari 或 Chrome 登入';
+  if (text) text.textContent = source === 'LINE'
+    ? 'LINE 內建瀏覽器可能會阻擋 Google 登入。點右上角「⋯」，選「在瀏覽器開啟」後再登入。'
+    : '目前的 App 內建瀏覽器可能會阻擋 Google 登入。請從右上角選擇「在瀏覽器開啟」，再用 Safari 或 Chrome 登入。';
+  notice.classList.remove('hidden');
+}
+
+if (embeddedBrowser) showAuthBrowserNotice(embeddedBrowser);
+
 function activeBookmarks() { return state.bookmarks.filter(item => !item.deletedAt); }
 function trashedBookmarks() { return state.bookmarks.filter(item => item.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt); }
 function favoriteBookmarks() { return activeBookmarks().filter(item => item.isFavorite).sort((a, b) => (a.favoriteOrder ?? 999) - (b.favoriteOrder ?? 999)); }
@@ -1553,17 +1573,30 @@ async function performAction(action, id, button) {
 
 $('#googleSignIn').addEventListener('click', async event => {
   const button = event.currentTarget;
+  if (embeddedBrowser) {
+    showAuthBrowserNotice(embeddedBrowser);
+    toast('請先從右上角選擇「在瀏覽器開啟」，再使用 Google 登入。', 'error');
+    return;
+  }
   setBusy(button, true, '正在連線 Google…');
   try {
     await signInWithPopup(auth, googleProvider);
   } catch (error) {
+    const errorText = `${error.code || ''} ${error.message || ''}`;
+    const storageStateError = /missing initial state|sessionstorage|storage-partitioned|web-storage-unsupported|initial state/i.test(errorText);
+    const popupBlocked = error.code === 'auth/popup-blocked';
+    if (storageStateError || popupBlocked) showAuthBrowserNotice('其他 App');
     const message = error.code === 'auth/unauthorized-domain'
       ? '這個網站網域尚未加入 Firebase Authentication 的授權網域。'
       : error.code === 'auth/operation-not-allowed'
         ? 'Firebase 專案尚未啟用 Google 登入。'
         : error.code === 'auth/popup-closed-by-user'
           ? '你已關閉 Google 登入視窗。'
-          : error.message || 'Google 登入失敗，請稍後再試。';
+          : popupBlocked
+            ? '瀏覽器封鎖了 Google 登入視窗。請改用 Safari 或 Chrome，或從 App 選擇「在瀏覽器開啟」。'
+            : storageStateError
+              ? '目前的瀏覽器無法保留 Google 登入所需的暫存資料。請改用 Safari 或 Chrome，或從 App 選擇「在瀏覽器開啟」。'
+              : 'Google 登入暫時無法完成，請確認網路連線後再試；若你是從 LINE 開啟，請選「在瀏覽器開啟」。';
     toast(message, 'error');
   } finally {
     setBusy(button, false);
