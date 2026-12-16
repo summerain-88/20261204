@@ -233,7 +233,7 @@ function renderSidebarMoment(now = new Date()) {
     const title = item.title || item.url;
     moments.push(pick([
       `「${title}」好一陣子沒被打開，正在窗邊喝茶。`,
-      `「${title}」好久沒見到你，正抱著茶杯發呆呢。`
+      `「${title}」好久沒見到你，都默默追了好幾部劇。`
     ], 211));
   }
 
@@ -273,7 +273,7 @@ function renderSidebarMoment(now = new Date()) {
     const newcomer = pick(newcomers, 71).label;
     moments.push(pick([
       `今天的新住戶是${newcomer}，已經登記入住。`,
-      `歡迎${newcomer}今天搬進拾頁，快來找個喜歡的位置吧。`
+      `歡迎${newcomer}今天搬進拾頁，讓小窩又多了一份新風景。`
     ], 227));
   }
 
