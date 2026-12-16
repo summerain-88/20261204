@@ -222,9 +222,10 @@ function renderSidebarMoment(now = new Date()) {
     seed = Math.imul(seed, 16777619);
   }
   const pick = (items, salt = 0) => items[((seed ^ salt) >>> 0) % items.length];
+  const bookmarks = activeBookmarks();
   const moments = [];
   const staleCutoff = nowMs - Number(preferences.reminderDays) * DAY;
-  const staleBookmarks = activeBookmarks()
+  const staleBookmarks = bookmarks
     .filter(item => Number(item.lastOpenedAt || item.createdAt || nowMs) <= staleCutoff)
     .sort((a, b) => String(a.title || a.url).localeCompare(String(b.title || b.url), 'zh-Hant'));
   if (staleBookmarks.length) {
@@ -234,7 +235,7 @@ function renderSidebarMoment(now = new Date()) {
 
   const weekCutoff = nowMs - 7 * DAY;
   const openedByDay = new Map();
-  activeBookmarks().forEach(item => {
+  bookmarks.forEach(item => {
     const openedAt = Number(item.lastOpenedAt);
     if (!Number.isFinite(openedAt) || openedAt < weekCutoff || openedAt > nowMs) return;
     const dayKey = localDayKey(openedAt);
@@ -256,12 +257,17 @@ function renderSidebarMoment(now = new Date()) {
   }
 
   const newcomers = [
-    ...activeBookmarks().filter(item => localDayKey(item.createdAt) === todayKey).map(item => ({ label: `網頁「${item.title || item.url}」` })),
+    ...bookmarks.filter(item => localDayKey(item.createdAt) === todayKey).map(item => ({ label: `網頁「${item.title || item.url}」` })),
     ...state.folders.filter(folder => localDayKey(folder.createdAt) === todayKey).map(folder => ({ label: `資料夾「${folder.name}」` }))
   ].sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant'));
   if (newcomers.length) moments.push(`今天的新住戶是${pick(newcomers, 71).label}，已經登記入住。`);
 
-  const emptyFolders = state.folders.filter(folder => countFolderContents(folder.id) === 0).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  if (!bookmarks.length && state.folders.length) {
+    const folder = pick([...state.folders].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')), 109);
+    moments.push(`資料夾「${folder.name}」今天很安靜，等網頁來串門子。`);
+  }
+
+  const emptyFolders = bookmarks.length ? state.folders.filter(folder => countFolderContents(folder.id) === 0).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')) : [];
   if (emptyFolders.length) {
     const folder = pick(emptyFolders, 89);
     moments.push(`資料夾「${folder.name}」正在泡茶，等新網頁來串門子。`);
@@ -271,7 +277,7 @@ function renderSidebarMoment(now = new Date()) {
     target.textContent = pick(moments, 127);
     return;
   }
-  const bookmarks = activeBookmarks().sort((a, b) => String(a.title || a.url).localeCompare(String(b.title || b.url), 'zh-Hant'));
+  bookmarks.sort((a, b) => String(a.title || a.url).localeCompare(String(b.title || b.url), 'zh-Hant'));
   if (bookmarks.length) {
     const item = pick(bookmarks, 149);
     target.textContent = `「${item.title || item.url}」今天在小窩裡曬太陽，等你下次回來。`;
