@@ -707,7 +707,7 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
   let selectedFolderId = state.folders.some(folder => folder.id === item?.folderId) ? item.folderId : null;
   const form = `<form id="bookmarkForm" novalidate>
     <div class="form-field"><label for="bookmarkUrl">網頁網址 <span class="required-mark">必填</span></label><input id="bookmarkUrl" name="url" type="text" maxlength="2048" placeholder="https://example.com" value="${esc(item?.url || '')}" required autocomplete="url"><small class="field-hint">貼上網址即可；未輸入協定時會自動補上 https://。僅接受 HTTP 或 HTTPS。</small><p class="field-error hidden" id="urlError"></p><div class="duplicate-choice hidden" id="duplicateBookmarkChoice" role="status"></div></div>
-    <div class="form-field"><label for="bookmarkTitle">標題</label><input id="bookmarkTitle" name="title" type="text" maxlength="200" placeholder="留白時使用網址網域作為標題" value="${esc(item?.title || '')}"><small class="field-hint">最多 200 個字元。</small></div>
+    <div class="form-field"><label for="bookmarkTitle">網頁名稱</label><input id="bookmarkTitle" name="title" type="text" maxlength="200" placeholder="留白時使用網址網域作為名稱" value="${esc(item?.title || '')}"><small class="field-hint">最多 200 個字元。</small></div>
     <div class="form-row paired-fields"><div class="form-field"><div class="folder-location-label-row"><span class="field-label">資料夾</span><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleBookmarkFolderSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleBookmarkFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><button type="button" class="bookmark-folder-current" id="bookmarkFolderCurrent" aria-expanded="false"><span id="bookmarkFolderCurrentName">未分類</span><span aria-hidden="true">⌄</span></button><input type="hidden" id="folderId" name="folderId" value="${esc(selectedFolderId || '')}"><div class="bookmark-folder-picker-panel hidden" id="bookmarkFolderPickerPanel"><input id="bookmarkFolderSearch" type="search" aria-label="搜尋資料夾名稱或路徑" placeholder="輸入名稱或路徑…" autocomplete="off"><div class="bookmark-folder-options" id="bookmarkFolderOptions" role="listbox" aria-label="選擇資料夾"></div></div><div class="bookmark-folder-create-panel hidden" id="bookmarkFolderCreatePanel"><label for="bookmarkFolderNewName">新資料夾名稱</label><div><input id="bookmarkFolderNewName" maxlength="100" placeholder="例如：研究資料"><button type="button" class="small-button" id="createBookmarkFolderButton">建立</button></div></div><small class="field-hint">可到偏好設定管理資料夾。</small></div><div class="form-field"><label for="bookmarkTags">標籤</label><input id="bookmarkTags" name="tags" type="text" value="${esc((item?.tags || []).join(', '))}" placeholder="設計、待讀、參考"><small class="field-hint">逗號分隔，最多 20 個標籤。</small></div></div>
     <div class="form-field"><label for="bookmarkNotes">備註</label><textarea id="bookmarkNotes" name="notes" maxlength="5000" rows="2" placeholder="記下重點或之後想回來看的原因。">${esc(item?.notes || '')}</textarea><small class="field-hint">最多 5,000 個字元。</small></div>
     <label class="favorite-check"><input id="bookmarkFavorite" type="checkbox" ${item?.isFavorite ? 'checked' : ''}><span class="checkmark">★</span><span><strong>加入常用清單</strong><small>顯示在首頁，最多 10 筆。</small></span></label>
@@ -725,7 +725,7 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
   const pagePanel = withCreateTabs ? `<div id="unifiedBookmarkPanel" class="create-mode-panel" role="tabpanel" aria-labelledby="createPageTab">${form}</div>` : form;
   const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">新增</button></div></form></div>` : '';
   const modalTitle = editing ? '編輯收藏' : '新增網頁';
-  const modalDescription = editing ? '更新網址、名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。';
+  const modalDescription = editing ? '更新網址、網頁名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。';
   showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', modalTitle, modalDescription)}${creationTabs}${pagePanel}${folderPanel}`, false, true);
   const setCreateMode = mode => {
     const folderMode = mode === 'folder';
@@ -851,7 +851,7 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     }
     const title = $('#bookmarkTitle').value.trim() || parsed.hostname;
     const tags = [...new Set($('#bookmarkTags').value.split(/[,，、]/).map(tag => tag.trim()).filter(Boolean))];
-    if (title.length > 200) return toast('標題不可超過 200 個字元。', 'error');
+    if (title.length > 200) return toast('網頁名稱不可超過 200 個字元。', 'error');
     if (tags.length > 20 || tags.some(tag => tag.length > 50)) return toast('標籤最多 20 個，每個標籤不可超過 50 個字元。', 'error');
     const notes = $('#bookmarkNotes').value;
     if (notes.length > 5000) return toast('備註不可超過 5,000 個字元。', 'error');
@@ -859,14 +859,14 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     const duplicateTitle = state.bookmarks.find(candidate => candidate.id !== item?.id && candidate.normalizedUrl !== parsed.normalizedUrl && bookmarkTitleKey(candidate.title) === bookmarkTitleKey(title));
     const warnings = [];
     if (duplicateUrl) warnings.push({ key: `url:${parsed.normalizedUrl}`, item: duplicateUrl, kind: '網址' });
-    if (duplicateTitle) warnings.push({ key: `title:${bookmarkTitleKey(title)}:${parsed.normalizedUrl}`, item: duplicateTitle, kind: '標題' });
+    if (duplicateTitle) warnings.push({ key: `title:${bookmarkTitleKey(title)}:${parsed.normalizedUrl}`, item: duplicateTitle, kind: '網頁名稱' });
     const warning = warnings.find(candidate => !approvedDuplicateWarnings.has(candidate.key));
     if (warning) {
       const { item: duplicate, kind } = warning;
       const location = duplicate.deletedAt ? '回收桶' : duplicate.folderId ? `「${folderPath(duplicate.folderId, state.folders)}」` : '未分類';
       const message = kind === '網址'
         ? `相同網址已收藏於${location}：「${esc(duplicate.title)}」。`
-        : `相同標題已收藏於${location}：「${esc(duplicate.title)}」，但網址不同。`;
+        : `相同網頁名稱已收藏於${location}：「${esc(duplicate.title)}」，但網址不同。`;
       const panel = $('#duplicateBookmarkChoice');
       panel.innerHTML = `<p>${message}你可以查看原收藏，或仍要新增一筆。</p><div class="duplicate-choice-actions"><button type="button" class="small-button" id="viewDuplicateBookmark">查看原收藏</button><button type="button" class="small-button" id="keepDuplicateBookmark">仍要新增</button><button type="button" class="text-link" id="cancelDuplicateBookmark">取消</button></div>`;
       panel.classList.remove('hidden');
@@ -1068,7 +1068,7 @@ function openFolderExportDialog(id) {
   const descendants = folderDescendants(id, state.folders);
   const bookmarkCount = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
   const folderCount = descendants.size;
-  showModal(`${modalHeader('EXPORT FOLDER', '匯出資料夾', `「${folder.name}」及其子資料夾，共 ${folderCount} 個資料夾、${bookmarkCount} 個網頁。`)}<fieldset class="folder-export-content-options"><legend>選擇要放進匯出檔案的內容</legend><label class="folder-export-check"><input id="exportIncludeFolders" type="checkbox" checked><span><strong>資料夾名稱與層級</strong><small>取消後只列出網址，不顯示資料夾名稱。</small></span></label><label class="folder-export-check"><input id="exportIncludeTitles" type="checkbox" checked><span><strong>網頁標題</strong><small>取消後以網址作為連結文字。</small></span></label><label class="folder-export-check"><input id="exportIncludeTags" type="checkbox" checked><span><strong>標籤</strong><small>只適用於分享頁 HTML。</small></span></label><label class="folder-export-check"><input id="exportIncludeNotes" type="checkbox" checked><span><strong>備註</strong><small>只適用於分享頁 HTML。</small></span></label></fieldset><div class="folder-export-options"><button type="button" class="folder-export-option" data-action="folder-export-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▤</span><strong>分享頁 HTML</strong><small>用瀏覽器開啟，支援標題、標籤、備註與資料夾層級。</small><span class="folder-export-cta">下載分享頁　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-bookmarks" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▣</span><strong>瀏覽器書籤 HTML</strong><small>可匯入 Chrome、Edge、Firefox 或拾頁；不支援標籤與備註。</small><span class="folder-export-cta">下載書籤檔　↗</span></button></div><p class="folder-export-note">預設包含全部內容；取消勾選的資料不會放進檔案。選擇只匯出網址時，也不會在檔名或頁面標題留下資料夾名稱。</p>`, true);
+  showModal(`${modalHeader('EXPORT FOLDER', '匯出資料夾', `「${folder.name}」及其子資料夾，共 ${folderCount} 個資料夾、${bookmarkCount} 個網頁。`)}<fieldset class="folder-export-content-options"><legend>選擇要放進匯出檔案的內容</legend><label class="folder-export-check"><input id="exportIncludeFolders" type="checkbox" checked><span><strong>資料夾名稱與層級</strong><small>取消後只列出網址，不顯示資料夾名稱。</small></span></label><label class="folder-export-check"><input id="exportIncludeTitles" type="checkbox" checked><span><strong>網頁名稱</strong><small>取消後以網址作為連結文字。</small></span></label><label class="folder-export-check"><input id="exportIncludeTags" type="checkbox" checked><span><strong>標籤</strong><small>只適用於分享頁 HTML。</small></span></label><label class="folder-export-check"><input id="exportIncludeNotes" type="checkbox" checked><span><strong>備註</strong><small>只適用於分享頁 HTML。</small></span></label></fieldset><div class="folder-export-options"><button type="button" class="folder-export-option" data-action="folder-export-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▤</span><strong>分享頁 HTML</strong><small>用瀏覽器開啟，支援網頁名稱、標籤、備註與資料夾層級。</small><span class="folder-export-cta">下載分享頁　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-bookmarks" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▣</span><strong>瀏覽器書籤 HTML</strong><small>可匯入 Chrome、Edge、Firefox 或拾頁；不支援標籤與備註。</small><span class="folder-export-cta">下載書籤檔　↗</span></button></div><p class="folder-export-note">預設包含全部內容；取消勾選的資料不會放進檔案。選擇只匯出網址時，也不會在檔名或頁面標題留下資料夾名稱。</p>`, true);
 }
 
 function folderExportOptions() {
@@ -1530,7 +1530,7 @@ async function performAction(action, id, button) {
       break;
     }
     case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
-    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋標題、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
+    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋網頁名稱、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'favorite': await toggleFavorite(id); break;
