@@ -516,3 +516,4 @@
 :root[data-theme="dark"] .toast-undo:hover{background:#3a5544}
 
 :root[data-theme="dark"] .tag-setting-row small,:root[data-theme="dark"] .backup-summary small,:root[data-theme="dark"] .setting-note{color:var(--dark-muted)}
+:root[data-theme="dark"] .today-badge{background:var(--dark-panel-alt);border:1px solid color-mix(in srgb,var(--dark-muted) 18%,var(--dark-panel-alt));color:var(--dark-muted)}
