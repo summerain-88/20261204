@@ -11,12 +11,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=faq-search-reminder-choice-20261216">
+  <link rel="stylesheet" href="styles.css?v=auth-startup-state-20261216">
   <link rel="manifest" id="appManifest" href="./manifest-lavender.webmanifest">
   <link rel="apple-touch-icon" id="appleTouchIcon" sizes="180x180" href="./assets/brand/lavender-apple-180.png">
 </head>
 <body>
-  <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
+  <section class="auth-loading" id="authLoadingScreen" aria-label="正在載入拾頁">
+    <div class="auth-loading-content">
+      <div class="brand auth-loading-brand" aria-label="拾頁"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-word">拾頁<span>.</span></span></div>
+      <span class="auth-loading-spinner" aria-hidden="true"></span>
+      <p id="authLoadingMessage" role="status" aria-live="polite">正在確認登入狀態…</p>
+      <button type="button" class="secondary-button hidden" id="authLoadingRetry">重新載入</button>
+    </div>
+  </section>
+  <section class="auth-screen hidden" id="authScreen" aria-labelledby="authTitle">
     <div class="auth-card">
       <a class="brand auth-brand" href="#" aria-label="拾頁"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-word">拾頁<span>.</span></span></a>
       <div class="auth-art" aria-hidden="true"><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span><span class="paper paper-a"></span><span class="paper paper-b"></span><span class="spark">✳</span></div>
@@ -67,6 +75,6 @@
   <div class="mobile-add-menu hidden" id="mobileAddMenu" role="group" aria-label="快速新增"></div>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=faq-search-reminder-choice-20261216"></script>
+  <script type="module" src="app.js?v=auth-startup-state-20261216"></script>
 </body>
 </html>

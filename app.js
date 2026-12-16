@@ -1679,15 +1679,21 @@ $('#googleSignIn').addEventListener('click', async event => {
 });
 
 let authChangeVersion = 0;
+$('#authLoadingRetry').addEventListener('click', () => window.location.reload());
 onAuthStateChanged(auth, async user => {
   const version = ++authChangeVersion;
   try {
     if (!user) {
       await firebaseStore.setUser(null);
+      if (version !== authChangeVersion) return;
       state.user = null; state.folders = []; state.bookmarks = []; state.query = ''; resetSearchFilters(); state.folderId = null; state.view = 'home'; state.folderSortBy = 'custom';
-      $('#workspace').classList.add('hidden'); $('#mobileBottomNav').classList.add('hidden'); $('#authScreen').classList.remove('hidden'); $('#searchInput').value = '';
+      $('#workspace').classList.add('hidden'); $('#mobileBottomNav').classList.add('hidden'); $('#authLoadingScreen').classList.add('hidden'); $('#authScreen').classList.remove('hidden'); $('#searchInput').value = '';
       return;
     }
+    $('#authScreen').classList.add('hidden');
+    $('#authLoadingScreen').classList.remove('hidden');
+    $('#authLoadingRetry').classList.add('hidden');
+    $('#authLoadingMessage').textContent = '正在載入你的收藏…';
     const snapshot = await firebaseStore.setUser(user);
     if (version !== authChangeVersion || !snapshot) return;
     refresh(snapshot);
@@ -1696,13 +1702,17 @@ onAuthStateChanged(auth, async user => {
     $('#profileName').textContent = snapshot.user.displayName || 'Google 使用者';
     $('#profileEmail').textContent = snapshot.user.email || 'Google 帳號';
     $('#profileAvatar').textContent = (snapshot.user.displayName || snapshot.user.email || 'G').trim().charAt(0).toUpperCase();
-    $('#authScreen').classList.add('hidden');
+    $('#authLoadingScreen').classList.add('hidden'); $('#authScreen').classList.add('hidden');
     $('#workspace').classList.remove('hidden');
     $('#mobileBottomNav').classList.remove('hidden');
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
   } catch (error) {
-    if (version === authChangeVersion) toast(`無法載入 Firebase 雲端資料：${error.message}`, 'error');
+    if (version === authChangeVersion) {
+      $('#authLoadingMessage').textContent = '暫時無法載入資料，請重新整理後再試。';
+      $('#authLoadingRetry').classList.remove('hidden');
+      toast(`無法載入 Firebase 雲端資料：${error.message}`, 'error');
+    }
   }
 });
 
