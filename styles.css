@@ -173,6 +173,7 @@
 .folder-icon-option>span{font-size:calc(19px * var(--font-scale, 1));line-height:1.2}
 .folder-icon-svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .folder-icon-default{color:var(--accent-ink)}
+.folder-icon-default .folder-icon-svg{fill:var(--accent-ink);stroke:var(--accent-ink)}
 .folder-icon-preview.folder-icon-default{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--accent-soft)}
 .folder-icon-preview.folder-icon-default .folder-icon-svg{width:20px;height:20px}
 .folder-manager-icon.folder-icon-default .folder-icon-svg{width:15px;height:15px}
