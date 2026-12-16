@@ -5,7 +5,7 @@ import { firebaseStore } from './src/firebase-store.js?v=duplicate-url-folder-na
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null };
 const DAY = 86400000;
-const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90 };
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
@@ -540,16 +540,19 @@ function renderMemories() {
   const reminders = reminderItems();
   const today = new Date();
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const anniversaryYears = ['1', '3', '5', '10', 'all'].includes(String(preferences.anniversaryYears)) ? String(preferences.anniversaryYears) : '5';
   const anniversaries = activeBookmarks().filter(item => {
     const date = new Date(item.createdAt);
-    return item.createdAt < startOfToday && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
-  }).sort((a, b) => a.createdAt - b.createdAt);
+    const withinRange = anniversaryYears === 'all' || today.getFullYear() - date.getFullYear() <= Number(anniversaryYears);
+    return item.createdAt < startOfToday && withinRange && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+  }).sort((a, b) => b.createdAt - a.createdAt);
   const rows = items => items.length ? `<div class="memory-list">${items.map(item => {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
     const stamp = item.lastOpenedAt || item.createdAt;
     return `<button class="memory-row" data-open="${esc(item.id)}"><span class="recent-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="memory-date">${esc(shortDate(stamp))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<div class="memory-empty">目前沒有符合條件的網頁。之後符合條件的收藏會出現在這裡。</div>';
-  $('#contentArea').innerHTML = `<div class="memory-summary"><strong>${reminders.length} 個久未開啟</strong><span>只在此頁提醒，不會發送背景推播</span></div><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">GENTLE REMINDER</span><h2>最近很久沒見</h2><p>超過偏好設定的 ${Number(preferences.reminderDays)} 天未開啟 · 最多顯示 5 個</p></div><button class="secondary-button" data-view="settings">調整提醒</button></div>${rows(reminders)}</section><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">ON THIS DAY</span><h2>歷史上的今天</h2><p>回顧過去在今天收藏的網頁</p></div><span class="today-badge">${today.getMonth() + 1} 月 ${today.getDate()} 日</span></div>${anniversaries.length ? rows(anniversaries) : '<div class="memory-empty">今天還沒有往年同日收藏的網頁；有紀錄時會在這裡重現。</div>'}</section>`;
+  const anniversaryRangeOptions = [['1', '近 1 年'], ['3', '近 3 年'], ['5', '近 5 年'], ['10', '近 10 年'], ['all', '全部年份']];
+  $('#contentArea').innerHTML = `<div class="memory-summary"><strong>${reminders.length} 個久未開啟</strong><span>只在此頁提醒，不會發送背景推播</span></div><section class="memory-section"><div class="memory-heading"><div><span class="eyebrow">GENTLE REMINDER</span><h2>最近很久沒見</h2><p>超過偏好設定的 ${Number(preferences.reminderDays)} 天未開啟 · 最多顯示 5 個</p></div><button class="secondary-button" data-view="settings">調整提醒</button></div>${rows(reminders)}</section><section class="memory-section"><div class="memory-heading memory-history-heading"><div><span class="eyebrow">ON THIS DAY</span><h2>歷史上的今天</h2><p>回顧過去在今天收藏的網頁</p></div><div class="memory-history-tools"><span class="today-badge">${today.getMonth() + 1} 月 ${today.getDate()} 日</span><label class="memory-year-select"><span class="sr-only">回顧年份範圍</span><select data-pref="anniversaryYears" aria-label="歷史上的今天年份範圍">${anniversaryRangeOptions.map(([value, text]) => `<option value="${value}" ${anniversaryYears === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label></div></div>${anniversaries.length ? rows(anniversaries) : '<div class="memory-empty">所選年份範圍內沒有同日收藏，可以調整範圍查看更多紀錄。</div>'}</section>`;
 }
 
 function renderSettings() {
@@ -625,20 +628,21 @@ function renderFaq() {
     ]],
     ['所有網頁', [
       ['要怎麼新增子資料夾？', '先進入要放置子資料夾的資料夾，再按頁面上方的「新增子資料夾」。資料夾最多兩層。'],
-      ['搜尋會找哪些內容？', '可以搜尋網頁名稱、網址、標籤、備註與資料夾名稱。只符合資料夾名稱時會顯示資料夾；符合網頁內容的收藏也會顯示。可選擇依網頁名稱、網址、資料夾、子資料夾、標籤或備註搜尋。'],
+      ['搜尋會找哪些內容？', '輸入關鍵字後，可選擇比對網頁名稱、網址、資料夾、子資料夾、標籤或備註。'],
       ['如何移動多個網頁或資料夾？', '按「多選整理」，勾選項目後選擇「移動網頁」或「移動資料夾」。資料夾需在相同層級選取。'],
       ['可以怎麼排序網頁和資料夾？', '資料夾與網頁各自有排序選單。資料夾可依自訂順序、名稱或建立時間排序；網頁可依標籤、名稱、收藏時間或最近開啟排序。'],
-      ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。']
+      ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。'],
+      ['如何匯出資料夾？', '在資料夾右側按「⋮」並選「匯出資料夾」，可下載分享頁 HTML 或瀏覽器書籤 HTML，並選擇要包含的資料夾層級、網頁名稱、標籤與備註。標籤和備註只支援分享頁 HTML。']
     ]],
     ['回收桶', [
       ['移到回收桶的網頁可以還原嗎？', `可以。網頁會在回收桶保留 ${TRASH_DAYS} 天；期限內可還原，也可選擇永久刪除。超過期限後會自動清除。`]
     ]],
     ['回憶網頁', [
-      ['「最近很久沒見」會顯示哪些網頁？', '依偏好設定的天數，列出最近未從拾頁開啟的網頁，最多五筆。從未在拾頁開啟的網頁會依收藏時間計算。'],
-      ['「歷史上的今天」是怎麼挑選的？', '顯示過去在今天這個日期收藏的網頁；當天新收藏的網頁不會列入。']
+      ['「最近很久沒見」會顯示哪些網頁？', '依偏好設定的天數，列出最久未從拾頁開啟的網頁，最多五筆；不是隨機挑選。從未在拾頁開啟的網頁會依收藏時間計算。'],
+      ['「歷史上的今天」是怎麼挑選的？', '顯示過去在今天這個日期收藏的網頁；當天新收藏的網頁不會列入。可選近 1、3、5、10 年或全部年份，預設顯示近 5 年。']
     ]],
     ['偏好設定', [
-      ['字體大小與卡片編排要在哪裡調整？', '到「偏好設定」的「外觀與編排」，可為首頁常用與所有網頁各自選擇卡片或清單；寬闊或緊密排列適用於兩種編排，也可設定字體大小。'],
+      ['字體大小與卡片編排要在哪裡調整？', '到「偏好設定」的「外觀與編排」，可為首頁常用與所有網頁各自選擇卡片或清單，並調整項目留白、字體大小和桌面版每列欄數。平板與手機會依螢幕自動排版。'],
       ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
       ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。'],
@@ -649,7 +653,31 @@ function renderFaq() {
   const renderFaqSection = (title, questions) => `<details class="faq-section"><summary class="faq-section-toggle">${title}</summary><div class="faq-list">${renderQuestions(questions)}</div></details>`;
   const shared = renderFaqSection('共用說明', sharedQuestions);
   const sections = groups.map(([title, questions]) => renderFaqSection(title, questions)).join('');
-  $('#contentArea').innerHTML = `${shared}${sections}`;
+  const totalQuestions = sharedQuestions.length + groups.reduce((total, [, questions]) => total + questions.length, 0);
+  $('#contentArea').innerHTML = `<div class="faq-search-area"><div class="faq-search-box" role="search"><span aria-hidden="true">⌕</span><input id="faqSearchInput" type="search" placeholder="搜尋常見問題或答案…" aria-label="搜尋常見問題"><button class="faq-search-clear hidden" id="faqSearchClear" type="button" aria-label="清除搜尋">×</button></div><p class="faq-search-status" id="faqSearchStatus" aria-live="polite">共 ${totalQuestions} 個常見問題；輸入關鍵字即可搜尋。</p><p class="faq-search-empty hidden" id="faqSearchEmpty">沒有找到符合的問題，試試其他關鍵字。</p></div><div class="faq-content">${shared}${sections}</div>`;
+  const input = $('#faqSearchInput');
+  const applyFaqSearch = () => {
+    const query = input.value.trim().toLocaleLowerCase('zh-Hant');
+    let matchCount = 0;
+    document.querySelectorAll('.faq-section').forEach(section => {
+      const questions = [...section.querySelectorAll('.faq-item')];
+      let sectionMatches = 0;
+      questions.forEach(question => {
+        const matches = !query || question.textContent.toLocaleLowerCase('zh-Hant').includes(query);
+        question.classList.toggle('hidden', !matches);
+        question.open = Boolean(query && matches);
+        if (query && matches) sectionMatches++;
+      });
+      section.classList.toggle('hidden', Boolean(query && !sectionMatches));
+      section.open = Boolean(query && sectionMatches);
+      matchCount += sectionMatches;
+    });
+    $('#faqSearchStatus').textContent = query ? `找到 ${matchCount} 個相關問題` : `共 ${totalQuestions} 個常見問題；輸入關鍵字即可搜尋。`;
+    $('#faqSearchEmpty').classList.toggle('hidden', !query || matchCount > 0);
+    $('#faqSearchClear').classList.toggle('hidden', !query);
+  };
+  input.addEventListener('input', applyFaqSearch);
+  $('#faqSearchClear').addEventListener('click', () => { input.value = ''; applyFaqSearch(); input.focus(); });
 }
 
 function render() {
