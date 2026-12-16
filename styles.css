@@ -440,3 +440,14 @@
 @media(max-width:650px){.duplicate-choice-actions{gap:5px}.duplicate-choice-actions .small-button{padding:0 7px}}
 .sidebar-brand-icon{width:33px;height:33px;flex:none;display:block;object-fit:contain}
 .auth-browser-notice{display:grid;gap:5px;margin:-11px 0 16px;padding:12px 14px;border:1px solid #e8d8bc;border-radius:10px;background:#fcf7ed;color:#6c5a3e;font-size:calc(12px * var(--font-scale, 1));line-height:1.55}.auth-browser-notice strong{font-size:calc(12px * var(--font-scale, 1));color:#59482f}.auth-browser-notice span{color:#796b55}
+
+/* Align navigation iconography and compact phone layouts. */
+:root[data-theme="dark"] .sidebar-caption,:root[data-theme="dark"] .sidebar .brand-word,:root[data-theme="dark"] .sidebar .brand-word span{color:#fff}
+.settings-card-header .section-stamp.warm-stamp{background:var(--accent-soft);color:var(--accent-ink)}
+.nav-icon svg,.settings-gear svg{width:19px;height:19px;display:block;margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.settings-gear svg{width:19px;height:19px}
+.mobile-nav-icon{width:23px;height:23px;display:grid;place-items:center}
+.mobile-nav-icon svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:850px){.trash-row{display:grid;grid-template-columns:31px minmax(0,1fr);align-items:center;gap:7px 9px;padding:10px 11px}.trash-row>.small-mark{grid-column:1;grid-row:1}.trash-copy{grid-column:2;grid-row:1;min-width:0}.trash-dates{grid-column:1/-1;grid-row:2;min-width:0;margin:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}.trash-dates>span,.trash-dates>small{min-width:0;overflow-wrap:anywhere}.trash-actions{grid-column:1/-1;grid-row:3;justify-content:flex-end}.trash-actions .small-button{min-height:31px;padding:0 9px}}
+@media(max-width:650px){.drive-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.drive-folder-main{min-height:64px;padding:8px 4px 8px 7px;gap:6px}.drive-folder{min-height:64px}.drive-folder-icon{width:25px;height:25px}.folder-card-menu-toggle{width:22px;height:30px}.drive-folder-copy strong{font-size:calc(9px * var(--font-scale, 1))}.drive-folder-copy small{font-size:calc(7px * var(--font-scale, 1))}}
