@@ -468,3 +468,4 @@
   :root[data-folder-columns="4"] .drive-folder-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   :root[data-folder-columns="5"] .drive-folder-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+@media(max-width:1100px){.desktop-column-setting{display:none}}
