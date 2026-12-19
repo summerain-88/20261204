@@ -142,10 +142,24 @@ function scrollSiteTourTargetIntoView() {
       ? modal.getBoundingClientRect()
       : { left: mainRect.left + 14, right: mainRect.left + 404, top: window.innerHeight - 264, bottom: window.innerHeight - 14 };
     const overlapsTourCardHorizontally = targetRect.right > modalRect.left && targetRect.left < modalRect.right;
-    let desiredTop = Math.max(targetRect.top, topbarBottom + 8);
-    const cardClearanceTop = modalRect.top - targetRect.height - 12;
-    if (overlapsTourCardHorizontally && targetRect.bottom > modalRect.top - 12 && targetRect.top < modalRect.bottom + 12) {
-      desiredTop = Math.max(topbarBottom + 8, cardClearanceTop);
+    const viewportTop = topbarBottom + 8;
+    const viewportBottom = window.innerHeight - 8;
+    const maxTop = Math.max(viewportTop, viewportBottom - targetRect.height);
+    let desiredTop = Math.min(Math.max(targetRect.top, viewportTop), maxTop);
+    if (overlapsTourCardHorizontally && desiredTop + targetRect.height > modalRect.top - 12 && desiredTop < modalRect.bottom + 12) {
+      const aboveCardTop = modalRect.top - targetRect.height - 12;
+      const belowCardTop = modalRect.bottom + 12;
+      if (aboveCardTop >= viewportTop && aboveCardTop <= maxTop) {
+        desiredTop = aboveCardTop;
+      } else if (belowCardTop >= viewportTop && belowCardTop <= maxTop) {
+        desiredTop = belowCardTop;
+      } else {
+        const clearances = [viewportTop, maxTop].map(candidate => ({
+          top: candidate,
+          overlap: Math.max(0, Math.min(candidate + targetRect.height, modalRect.bottom + 12) - Math.max(candidate, modalRect.top - 12))
+        }));
+        desiredTop = clearances.sort((a, b) => a.overlap - b.overlap || Math.abs(targetRect.top - a.top) - Math.abs(targetRect.top - b.top))[0].top;
+      }
     }
     const scrollDelta = targetRect.top - desiredTop;
     if (Math.abs(scrollDelta) > 1) window.scrollBy({ top: scrollDelta, behavior: 'instant' });
