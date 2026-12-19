@@ -30,7 +30,7 @@ const folderCoverSourceBlobs = new Map();
 const folderCoverSourceIsOriginal = new Map();
 const folderCoverCropSourceBlobs = new Map();
 const folderCoverCropRects = new Map();
-const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', seasonalAtmosphere: 'auto', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
+const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
 let weatherSearchResults = [];
 let pendingWeatherCity = null;
@@ -378,7 +378,7 @@ function loadPreferences() {
     const saved = JSON.parse(localStorage.getItem(`shiye-preferences-v1-${state.user?.uid || 'demo-user-01'}`) || '{}');
     preferences = { ...DEFAULT_PREFERENCES, ...saved };
     if (preferences.palette === 'sage') preferences.palette = 'lavender';
-    if (!['auto', 'off'].includes(preferences.seasonalAtmosphere)) preferences.seasonalAtmosphere = 'auto';
+    delete preferences.seasonalAtmosphere;
   } catch { preferences = { ...DEFAULT_PREFERENCES }; }
   applyPreferences();
 }
@@ -406,9 +406,6 @@ function compareFolderOrder(a, b) {
 function applyPreferences() {
   document.documentElement.dataset.theme = preferences.theme;
   document.documentElement.dataset.palette = preferences.palette;
-  const month = new Date().getMonth() + 1;
-  const season = month <= 2 || month === 12 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn';
-  document.documentElement.dataset.season = preferences.seasonalAtmosphere === 'off' ? 'off' : season;
   document.documentElement.dataset.density = preferences.density;
   document.documentElement.dataset.displayMode = preferences.displayMode;
   document.documentElement.dataset.bookmarkColumns = ['2', '3', '4', '5'].includes(String(preferences.bookmarkColumns)) ? String(preferences.bookmarkColumns) : 'auto';
@@ -1775,7 +1772,7 @@ function renderMemories() {
 
 function renderSettings() {
   const settingSelect = (label, hint, name, options) => `<label class="setting-row${['bookmarkColumns', 'folderColumns'].includes(name) ? ' desktop-column-setting' : ''}"><span><strong>${label}</strong><small>${hint}</small></span><select data-pref="${name}">${options.map(([value, text]) => `<option value="${value}" ${preferences[name] === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
-  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('季節背景','依照裝置日期顯示淡雅的四季裝飾，可隨時關閉。','seasonalAtmosphere',[['auto','自動切換'],['off','關閉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}${settingSelect('網頁卡片欄數','卡片模式下桌面版可選每列數量；清單固定一列，平板與手機自動排版。','bookmarkColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}${settingSelect('資料夾欄數','桌面版可選每列數量；平板與手機依螢幕自動排版。','folderColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}${settingSelect('網頁挑選方式','選擇依最久未開啟排序，或隨機挑選符合條件的網頁。','reminderMode',[['oldest','最久未開啟'],['random','隨機挑選']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
+  $('#contentArea').innerHTML = `<div class="settings-grid"><section class="settings-card appearance-settings-card"><header class="settings-card-header"><span class="section-stamp violet">✿</span><span><h2>外觀與編排</h2><p>把頁面調整成看起來舒服的樣子。</p></span></header>${settingSelect('色彩模式','控制介面明暗。','theme',[['light','淺色模式'],['dark','深色模式']])}${settingSelect('網頁配色','選擇整體主色，包含側欄、按鈕和醒目文字。','palette',[['lavender','薰衣草紫'],['ocean','海灣藍'],['rose','玫瑰紅'],['amber','暖杏橙'],['forest','森林綠'],['slate','石板灰'],['coral','珊瑚粉']])}${settingSelect('字體大小','依照閱讀習慣調整整個介面的文字。','fontSize',[['small','較小'],['normal','標準'],['large','較大']])}${settingSelect('首頁常用編排','只調整首頁的常用收藏顯示方式。','homeDisplayMode',[['card','卡片'],['list','清單']])}${settingSelect('所有網頁編排','只調整所有網頁中的收藏顯示方式。','displayMode',[['card','卡片'],['list','清單']])}${settingSelect('項目排列','寬闊留白較多；緊密更省空間，卡片與清單皆適用。','density',[['comfortable','寬闊'],['compact','緊密']])}${settingSelect('網頁卡片欄數','卡片模式下桌面版可選每列數量；清單固定一列，平板與手機自動排版。','bookmarkColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}${settingSelect('資料夾欄數','桌面版可選每列數量；平板與手機依螢幕自動排版。','folderColumns',[['auto','自動'],['2','2 欄'],['3','3 欄'],['4','4 欄'],['5','5 欄']])}</section><div class="settings-side-stack"><section class="settings-card"><header class="settings-card-header"><span class="section-stamp warm-stamp">↻</span><span><h2>回憶提醒</h2><p>讓收進來的網頁不會慢慢積灰塵。</p></span></header>${settingSelect('久未開啟門檻','超過此時間未開啟，會列入回憶頁（最多 5 個）。','reminderDays',[[30,'30 天'],[60,'60 天'],[90,'90 天'],[180,'180 天']])}${settingSelect('網頁挑選方式','選擇依最久未開啟排序，或隨機挑選符合條件的網頁。','reminderMode',[['oldest','最久未開啟'],['random','隨機挑選']])}<div class="setting-note">開啟時間只會在你透過拾頁點開網頁時記錄；不會讀取瀏覽器其他分頁，也不會發送背景推播。</div></section><section class="settings-card folder-settings-card"><header class="settings-card-header"><span class="section-stamp violet">▰</span><span><h2>資料夾管理</h2><p>搜尋資料夾名稱或路徑；從「編輯」可改名、換圖示或刪除。排序可在所有網頁調整。</p></span></header><div class="folder-settings-summary"><strong>${state.folders.length} 個資料夾</strong><small>新增的資料夾會放在最上層。</small><button class="secondary-button" data-action="manage-folders">整理資料夾　↗</button></div></section></div></div>`;
 
   const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
   const trashCount = state.bookmarks.length - activeCount;
@@ -3145,7 +3142,7 @@ function openFolderTransferImport(initialFile = null) {
         const allowed = {
           theme: ['light', 'dark'], palette: ['lavender', 'ocean', 'rose', 'amber', 'forest', 'slate', 'coral'], density: ['comfortable', 'compact'],
           homeDisplayMode: ['card', 'list'], displayMode: ['card', 'list'], bookmarkColumns: ['auto', '2', '3', '4', '5'], folderColumns: ['auto', '2', '3', '4', '5'],
-          fontSize: ['small', 'normal', 'large'], seasonalAtmosphere: ['auto', 'off'], reminderDays: [30, 60, 90, 180], reminderMode: ['oldest', 'random'], anniversaryYears: ['1', '3', '5', '10', 'all'],
+          fontSize: ['small', 'normal', 'large'], reminderDays: [30, 60, 90, 180], reminderMode: ['oldest', 'random'], anniversaryYears: ['1', '3', '5', '10', 'all'],
         };
         preferences = { ...DEFAULT_PREFERENCES };
         for (const [key, values] of Object.entries(allowed)) if (values.includes(importedPrefs[key])) preferences[key] = importedPrefs[key];
