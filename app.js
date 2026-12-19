@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=local-folder-covers-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=folder-cover-crop-20261219';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
@@ -10,7 +10,7 @@ const LOCAL_FOLDER_COVER_DB = 'shiye-local-folder-icons';
 const LOCAL_FOLDER_COVER_STORE = 'icons';
 const LOCAL_FOLDER_COVER_LIMIT = 5 * 1024 * 1024;
 let localFolderCoverDbPromise = null;
-let pendingFolderCoverBlob = null;
+let pendingFolderCoverCrop = null;
 let pendingFolderCoverPreviewUrl = null;
 let pendingFolderCoverRemoval = false;
 const folderCoverBlobs = new Map();
@@ -579,58 +579,85 @@ async function removeLocalFolderCover(folderId) {
   folderCoverBlobs.delete(folderId);
 }
 function clearPendingFolderCover() {
-  pendingFolderCoverBlob = null;
+  pendingFolderCoverCrop = null;
   pendingFolderCoverRemoval = false;
   if (pendingFolderCoverPreviewUrl) URL.revokeObjectURL(pendingFolderCoverPreviewUrl);
   pendingFolderCoverPreviewUrl = null;
 }
+function folderCoverFrameRatio() {
+  const width = $('#pageIntro')?.clientWidth || window.innerWidth - 300;
+  const height = window.matchMedia('(max-width: 650px)').matches ? 88 : 132;
+  return Math.max(1, width / height);
+}
+function folderCoverCropSize(crop) {
+  const frameWidth = crop.ratio;
+  const frameHeight = 1;
+  const scale = Math.max(frameWidth / crop.width, frameHeight / crop.height) * crop.zoom;
+  return { frameWidth, frameHeight, scale, width: crop.width * scale, height: crop.height * scale };
+}
+function clampFolderCoverCrop(crop) {
+  const size = folderCoverCropSize(crop);
+  crop.offsetX = Math.max(size.frameWidth - size.width, Math.min(0, crop.offsetX));
+  crop.offsetY = Math.max(size.frameHeight - size.height, Math.min(0, crop.offsetY));
+  return size;
+}
+function positionFolderCoverCropPreview(form) {
+  const crop = pendingFolderCoverCrop;
+  const preview = form.querySelector('#folderCoverEditorPreview');
+  const image = preview.querySelector('img');
+  if (!crop || !image) return;
+  const size = clampFolderCoverCrop(crop);
+  image.style.width = `${size.width / size.frameWidth * 100}%`;
+  image.style.height = `${size.height / size.frameHeight * 100}%`;
+  image.style.left = `${crop.offsetX / size.frameWidth * 100}%`;
+  image.style.top = `${crop.offsetY / size.frameHeight * 100}%`;
+}
 async function prepareFolderCoverImage(file) {
   if (!file || file.size > LOCAL_FOLDER_COVER_LIMIT) throw new Error('封面圖片需小於 5 MB。');
   if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'].includes(file.type)) throw new Error('請選擇 PNG、JPG、WebP、GIF 或 AVIF 圖片。');
-  let source;
-  let imageUrl = null;
-  if ('createImageBitmap' in window) {
-    try { source = await createImageBitmap(file); } catch { source = null; }
-  }
-  if (!source) {
-    imageUrl = URL.createObjectURL(file);
-    try {
-      source = await new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = () => reject(new Error('無法讀取這張圖片。'));
-        image.src = imageUrl;
-      });
-    } catch (error) {
-      URL.revokeObjectURL(imageUrl);
-      throw error;
-    }
-  }
+  const url = URL.createObjectURL(file);
   try {
-    const width = source.width || source.naturalWidth;
-    const height = source.height || source.naturalHeight;
-    if (!width || !height) throw new Error('這張圖片沒有有效的尺寸。');
-    const scale = Math.min(1200 / width, 800 / height, 1);
-    const drawWidth = Math.max(1, Math.round(width * scale));
-    const drawHeight = Math.max(1, Math.round(height * scale));
-    const canvas = document.createElement('canvas');
-    canvas.width = drawWidth;
-    canvas.height = drawHeight;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('目前瀏覽器無法處理圖片。');
-    context.drawImage(source, 0, 0, drawWidth, drawHeight);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
-    if (!blob) throw new Error('無法處理這張封面圖片，請改選其他檔案。');
-    return blob;
-  } finally {
-    if ('close' in source) source.close();
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    const image = await new Promise((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('無法讀取這張圖片。'));
+      element.src = url;
+    });
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error('這張圖片沒有有效的尺寸。');
+    return { image, url };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
   }
 }
-function folderCoverSaveSelection(existingFolderId = null) {
+async function renderFolderCoverCrop(crop) {
+  const size = folderCoverCropSize(crop);
+  const sourceWidth = size.frameWidth / size.scale;
+  const sourceHeight = size.frameHeight / size.scale;
+  const sourceX = Math.max(0, Math.min(crop.width - sourceWidth, -crop.offsetX / size.scale));
+  const sourceY = Math.max(0, Math.min(crop.height - sourceHeight, -crop.offsetY / size.scale));
+  const outputWidth = Math.max(1, Math.min(1200, Math.round(sourceWidth)));
+  const outputHeight = Math.max(1, Math.round(outputWidth / crop.ratio));
+  const canvas = document.createElement('canvas');
+  canvas.width = outputWidth;
+  canvas.height = outputHeight;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('目前瀏覽器無法處理圖片。');
+  context.drawImage(crop.image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, outputWidth, outputHeight);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.84));
+  if (!blob) throw new Error('無法處理這張封面圖片，請改選其他檔案。');
+  return blob;
+}
+async function folderCoverSaveSelection(existingFolderId = null) {
   const existingBlob = existingFolderId ? folderCoverBlobs.get(existingFolderId) : null;
-  const blob = pendingFolderCoverBlob || (!pendingFolderCoverRemoval ? existingBlob : null);
+  const blob = pendingFolderCoverCrop
+    ? await renderFolderCoverCrop(pendingFolderCoverCrop)
+    : (!pendingFolderCoverRemoval ? existingBlob : null);
   return { blob, remove: pendingFolderCoverRemoval || Boolean(existingBlob && !blob) };
+}
+async function tryFolderCoverSaveSelection(existingFolderId = null) {
+  try { return await folderCoverSaveSelection(existingFolderId); }
+  catch (error) { toast(error.message || '封面圖片處理失敗，請重試。', 'error'); return null; }
 }
 async function applyLocalFolderCover(folderId, selection) {
   if (!selection.blob) return true;
@@ -687,12 +714,22 @@ function folderCoverPicker(folderId = null) {
   clearPendingFolderCover();
   const existingImage = folderId ? folderCoverUrls.get(folderId) : null;
   const preview = existingImage ? `<img src="${esc(existingImage)}" alt="">` : '<span>封面預覽</span>';
-  return `<fieldset class="form-field folder-cover-field"><legend>資料夾封面</legend><div class="folder-cover-editor-preview" id="folderCoverEditorPreview" aria-hidden="true">${preview}</div><div class="folder-cover-upload-row"><label class="small-button folder-cover-upload-button" for="folderCoverUpload">上傳圖片<input id="folderCoverUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label><button type="button" class="small-button" id="removeFolderCover">移除封面</button><small id="folderCoverUploadStatus" aria-live="polite">${existingImage ? '使用此瀏覽器儲存的封面。' : '只儲存在目前瀏覽器，不會同步到其他裝置。'}</small></div><small class="field-hint">支援 PNG、JPG、WebP、GIF、AVIF；圖片上限 5 MB，會壓縮並縮小。</small></fieldset>`;
+  return `<fieldset class="form-field folder-cover-field"><legend>資料夾封面</legend><div class="folder-cover-editor-preview" id="folderCoverEditorPreview" aria-hidden="true">${preview}</div><div class="folder-cover-crop-tools hidden" id="folderCoverCropTools"><label for="folderCoverZoom">縮放</label><input id="folderCoverZoom" type="range" min="1" max="3" step="0.05" value="1" aria-label="調整封面圖片縮放"><small>拖曳圖片可調整位置</small><button type="button" class="small-button" id="resetFolderCoverCrop">重設取景</button></div><div class="folder-cover-upload-row"><label class="small-button folder-cover-upload-button" for="folderCoverUpload">上傳圖片<input id="folderCoverUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label><button type="button" class="small-button" id="removeFolderCover">移除封面</button><small id="folderCoverUploadStatus" aria-live="polite">${existingImage ? '使用此瀏覽器儲存的封面。' : '只儲存在目前瀏覽器，不會同步到其他裝置。'}</small></div><small class="field-hint">拖曳圖片調整裁切範圍；預覽會套用與資料夾橫幅相同的比例和淡化效果。支援 PNG、JPG、WebP、GIF、AVIF，圖片上限 5 MB。</small></fieldset>`;
 }
-function updateFolderCoverPreview(form, imageUrl) {
+function updateFolderCoverPreview(form, imageUrl = null) {
   const preview = form.querySelector('#folderCoverEditorPreview');
   preview.replaceChildren();
-  if (imageUrl) {
+  preview.style.aspectRatio = String(folderCoverFrameRatio());
+  preview.classList.toggle('is-cropping', Boolean(pendingFolderCoverCrop));
+  if (pendingFolderCoverCrop) {
+    const crop = pendingFolderCoverCrop;
+    const image = document.createElement('img');
+    image.src = imageUrl || pendingFolderCoverPreviewUrl;
+    image.alt = '';
+    image.draggable = false;
+    preview.append(image);
+    positionFolderCoverCropPreview(form);
+  } else if (imageUrl) {
     const image = document.createElement('img');
     image.src = imageUrl;
     image.alt = '';
@@ -706,6 +743,57 @@ function updateFolderCoverPreview(form, imageUrl) {
 function bindFolderCoverPicker(form, existingFolderId = null) {
   const input = form.querySelector('#folderCoverUpload');
   const status = form.querySelector('#folderCoverUploadStatus');
+  const preview = form.querySelector('#folderCoverEditorPreview');
+  const cropTools = form.querySelector('#folderCoverCropTools');
+  const zoomInput = form.querySelector('#folderCoverZoom');
+  preview.style.aspectRatio = String(folderCoverFrameRatio());
+  if (pendingFolderCoverCrop) cropTools.classList.remove('hidden');
+  let dragStart = null;
+  preview.addEventListener('pointerdown', event => {
+    if (!pendingFolderCoverCrop) return;
+    event.preventDefault();
+    const crop = pendingFolderCoverCrop;
+    dragStart = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, offsetX: crop.offsetX, offsetY: crop.offsetY };
+    preview.setPointerCapture(event.pointerId);
+  });
+  preview.addEventListener('pointermove', event => {
+    if (!dragStart || dragStart.pointerId !== event.pointerId || !pendingFolderCoverCrop) return;
+    const rect = preview.getBoundingClientRect();
+    const crop = pendingFolderCoverCrop;
+    const size = folderCoverCropSize(crop);
+    crop.offsetX = dragStart.offsetX + (event.clientX - dragStart.x) / rect.width * size.frameWidth;
+    crop.offsetY = dragStart.offsetY + (event.clientY - dragStart.y) / rect.height * size.frameHeight;
+    clampFolderCoverCrop(crop);
+    positionFolderCoverCropPreview(form);
+  });
+  const finishDrag = event => {
+    if (dragStart?.pointerId === event.pointerId) dragStart = null;
+  };
+  preview.addEventListener('pointerup', finishDrag);
+  preview.addEventListener('pointercancel', finishDrag);
+  zoomInput.addEventListener('input', () => {
+    if (!pendingFolderCoverCrop) return;
+    const crop = pendingFolderCoverCrop;
+    const oldSize = folderCoverCropSize(crop);
+    const centerX = (oldSize.frameWidth / 2 - crop.offsetX) / oldSize.width;
+    const centerY = (oldSize.frameHeight / 2 - crop.offsetY) / oldSize.height;
+    crop.zoom = Number(zoomInput.value);
+    const newSize = folderCoverCropSize(crop);
+    crop.offsetX = newSize.frameWidth / 2 - centerX * newSize.width;
+    crop.offsetY = newSize.frameHeight / 2 - centerY * newSize.height;
+    clampFolderCoverCrop(crop);
+    positionFolderCoverCropPreview(form);
+  });
+  form.querySelector('#resetFolderCoverCrop').addEventListener('click', () => {
+    if (!pendingFolderCoverCrop) return;
+    const crop = pendingFolderCoverCrop;
+    crop.zoom = 1;
+    const size = folderCoverCropSize(crop);
+    crop.offsetX = (size.frameWidth - size.width) / 2;
+    crop.offsetY = (size.frameHeight - size.height) / 2;
+    zoomInput.value = '1';
+    positionFolderCoverCropPreview(form);
+  });
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
     if (!file) return;
@@ -714,12 +802,18 @@ function bindFolderCoverPicker(form, existingFolderId = null) {
     submitButtons.forEach(button => { button.disabled = true; });
     status.textContent = '正在處理封面圖片…';
     try {
-      const blob = await prepareFolderCoverImage(file);
+      const prepared = await prepareFolderCoverImage(file);
       clearPendingFolderCover();
-      pendingFolderCoverBlob = blob;
-      pendingFolderCoverPreviewUrl = URL.createObjectURL(blob);
-      updateFolderCoverPreview(form, pendingFolderCoverPreviewUrl);
-      status.textContent = '封面已載入，儲存資料夾後會保存在此瀏覽器。';
+      pendingFolderCoverPreviewUrl = prepared.url;
+      const ratio = folderCoverFrameRatio();
+      pendingFolderCoverCrop = { image: prepared.image, width: prepared.image.naturalWidth, height: prepared.image.naturalHeight, ratio, zoom: 1, offsetX: 0, offsetY: 0 };
+      const size = folderCoverCropSize(pendingFolderCoverCrop);
+      pendingFolderCoverCrop.offsetX = (size.frameWidth - size.width) / 2;
+      pendingFolderCoverCrop.offsetY = (size.frameHeight - size.height) / 2;
+      zoomInput.value = '1';
+      cropTools.classList.remove('hidden');
+      updateFolderCoverPreview(form);
+      status.textContent = '拖曳圖片調整位置，也可使用縮放；儲存後會保存在此瀏覽器。';
     } catch (error) {
       status.textContent = error.message || '封面圖片處理失敗，請改選其他圖片。';
       toast(error.message || '圖片處理失敗，請改選其他圖片。', 'error');
@@ -732,6 +826,7 @@ function bindFolderCoverPicker(form, existingFolderId = null) {
   form.querySelector('#removeFolderCover').addEventListener('click', () => {
     clearPendingFolderCover();
     pendingFolderCoverRemoval = Boolean(existingFolderId && folderCoverBlobs.has(existingFolderId));
+    cropTools.classList.add('hidden');
     updateFolderCoverPreview(form, null);
     status.textContent = pendingFolderCoverRemoval ? '儲存後會移除此資料夾封面。' : '尚未設定封面圖片。';
   });
@@ -1572,7 +1667,8 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
       if (!name) return toast('請輸入資料夾名稱。', 'error');
       const finalName = resolveFolderName(name, parentId);
       if (finalName === null) return;
-      const coverSelection = folderCoverSaveSelection();
+      const coverSelection = await tryFolderCoverSaveSelection();
+      if (!coverSelection) return;
       const iconId = $('#unifiedCreateFolderForm').elements.iconId.value;
       setBusy(button, true, '建立中…');
       try {
@@ -1750,7 +1846,8 @@ function openFolderManager(parentId = null) {
     if (!name) return toast('請輸入資料夾名稱。', 'error');
     const finalName = resolveFolderName(name, parentId);
     if (finalName === null) return;
-    const coverSelection = folderCoverSaveSelection();
+    const coverSelection = await tryFolderCoverSaveSelection();
+    if (!coverSelection) return;
     const iconId = $('#newFolderForm').elements.iconId.value;
     try { const savedFolderId = await firebaseStore.saveFolder({ name: finalName, parentId, iconId }); await reload(); await finishFolderSave(savedFolderId, coverSelection, parentId ? '子資料夾已建立' : '資料夾已建立'); openFolderManager(parentId); }
     catch (error) { toast(error.message, 'error'); }
@@ -1798,7 +1895,8 @@ function openFolderEditDialog(id) {
     const parentId = $('#editFolderParent').value || null;
     const finalName = resolveFolderName(name, parentId, id);
     if (finalName === null) return;
-    const coverSelection = folderCoverSaveSelection(id);
+    const coverSelection = await tryFolderCoverSaveSelection(id);
+    if (!coverSelection) return;
     const iconId = $('#editFolderForm').elements.iconId.value;
     setBusy(button, true, '儲存中…');
     try {
@@ -1827,7 +1925,8 @@ function openCreateFolderDialog(parentId = null) {
     if (!name) return toast('請輸入資料夾名稱。', 'error');
     const finalName = resolveFolderName(name, parentId);
     if (finalName === null) return;
-    const coverSelection = folderCoverSaveSelection();
+    const coverSelection = await tryFolderCoverSaveSelection();
+    if (!coverSelection) return;
     const iconId = $('#createFolderForm').elements.iconId.value;
     setBusy(button, true, '建立中…');
     try {
