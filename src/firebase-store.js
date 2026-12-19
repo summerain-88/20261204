@@ -1,6 +1,6 @@
 import { collection, doc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { db } from './firebase.js?v=folder-tags-favorites-20261214';
-import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon, getFolderIconId, folderDescendants } from './core.js?v=folder-icon-order-20261214';
+import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon, getFolderIconId, folderDescendants, normalizeUrlInput } from './core.js?v=folder-icon-order-20261214';
 
 const DAY = 86400000;
 
@@ -400,5 +400,78 @@ export const firebaseStore = {
     }
     await persist();
     return { added, skipped, failed };
+  },
+  async importFolderTransfer({ targetFolderId = null, folders = [], bookmarks = [] }) {
+    if (targetFolderId && !data.folders.some(folder => folder.id === targetFolderId)) throw new Error('找不到匯入位置，請重新整理後再試。');
+    const nextFolders = clone(data.folders);
+    const nextBookmarks = clone(data.bookmarks);
+    const folderIds = new Map();
+    const folderDepthById = new Map(nextFolders.map(folder => [folder.id, folderDepth(folder.id)]));
+    const seenFolderKeys = new Set();
+    const now = Date.now();
+    let foldersAdded = 0;
+
+    for (const record of folders) {
+      const key = String(record?.key || '');
+      const name = String(record?.name || '').trim();
+      if (!key || seenFolderKeys.has(key) || !name || name.length > 100) throw new Error('搬移檔中的資料夾資料無效。');
+      seenFolderKeys.add(key);
+      const sourceParentKey = record.parentKey ? String(record.parentKey) : '';
+      if (sourceParentKey && !folderIds.has(sourceParentKey)) throw new Error('搬移檔中的資料夾層級不完整。');
+      const parentId = sourceParentKey ? folderIds.get(sourceParentKey) : targetFolderId;
+      if (parentId && !nextFolders.some(folder => folder.id === parentId)) throw new Error('搬移檔中的資料夾位置無效。');
+      const parentDepth = parentId ? folderDepthById.get(parentId) || 0 : 0;
+      if (parentDepth + 1 > MAX_FOLDERS) throw new Error(`匯入後會超過 ${MAX_FOLDERS} 層資料夾限制，請改選較上層的位置或減少匯入層級。`);
+      let folder = nextFolders.find(item => item.parentId === (parentId || null) && item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+      if (!folder) {
+        const iconId = getFolderIcon(record.iconId || DEFAULT_FOLDER_ICON).id;
+        const siblings = nextFolders.filter(item => item.parentId === (parentId || null));
+        folder = { id: `${makeId('folder')}--icon-${iconId}`, name, parentId: parentId || null, sortOrder: siblings.length, createdAt: now, updatedAt: now };
+        nextFolders.push(folder);
+        folderDepthById.set(folder.id, parentDepth + 1);
+        foldersAdded += 1;
+      }
+      folderIds.set(key, folder.id);
+    }
+
+    const knownUrls = new Set(nextBookmarks.map(item => item.normalizedUrl).filter(Boolean));
+    let added = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (const record of bookmarks) {
+      const parsed = normalizeUrlInput(record?.url);
+      if (!parsed) { failed += 1; continue; }
+      if (knownUrls.has(parsed.normalizedUrl)) { skipped += 1; continue; }
+      const sourceFolderKey = record.folderKey ? String(record.folderKey) : '';
+      if (sourceFolderKey && !folderIds.has(sourceFolderKey)) { failed += 1; continue; }
+      const tags = [...new Set((Array.isArray(record.tags) ? record.tags : []).map(tag => String(tag || '').trim()).filter(Boolean))].slice(0, 20).map(tag => tag.slice(0, 50));
+      const folderId = sourceFolderKey ? folderIds.get(sourceFolderKey) : (targetFolderId || null);
+      nextBookmarks.unshift({
+        id: makeId('bookmark'),
+        url: parsed.url,
+        normalizedUrl: parsed.normalizedUrl,
+        title: String(record.title || parsed.hostname).trim().slice(0, 200) || parsed.hostname,
+        folderId,
+        tags,
+        notes: String(record.notes || '').slice(0, 5000),
+        isFavorite: false,
+        favoriteOrder: null,
+        source: 'folder-transfer-import',
+        createdAt: now,
+        updatedAt: now,
+        lastOpenedAt: null,
+        openCount: 0,
+        deletedAt: null,
+        deleteExpiresAt: null,
+      });
+      knownUrls.add(parsed.normalizedUrl);
+      added += 1;
+    }
+
+    if (foldersAdded || added) {
+      data = { folders: nextFolders, bookmarks: nextBookmarks };
+      await persist();
+    }
+    return { added, skipped, failed, foldersAdded };
   },
 };
