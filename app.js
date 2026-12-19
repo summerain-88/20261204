@@ -14,19 +14,19 @@ let siteTourHighlightTimer = null;
 let siteTourReturnState = null;
 const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
 const SITE_TOUR_STEPS = [
-  { icon: '⌂', view: 'home', title: '首頁快速導覽', highlights: [
+  { icon: 'home', view: 'home', title: '首頁快速導覽', highlights: [
     { target: '.favorites-title-copy', label: '常用收藏', point: '常用收藏可調整順序，方便快速開啟。' },
     { target: '.recent-opened-section .section-heading', label: '最近開啟', point: '這裡列出最近從拾頁開啟的網頁。' },
     { target: '.home-lower-grid > .recent-section:not(.recent-opened-section) .section-heading', label: '最近收藏', point: '這裡可以快速找回最近加入的網頁。' },
     { target: '.quick-categories .section-heading', label: '快速前往分類', point: '這裡列出最近建立的五個資料夾。', requiresFolders: true }
   ] },
-  { icon: '＋', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
-  { icon: '▱', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏。', '資料夾可分層；標籤描述主題，不會建立子資料夾。'] },
-  { icon: '⌕', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
-  { icon: '↶', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['查看久未開啟的收藏。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
-  { icon: '⌑', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', points: ['刪除的網頁會保留 30 天。', '期限內可還原，也可立即永久刪除。'] },
-  { icon: '⚙︎', view: 'settings', target: '.appearance-settings-card .settings-card-header', title: '依照習慣調整拾頁', points: ['調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
-  { icon: '✳', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '從側欄或「使用小提醒」可再次開啟導覽。'] }
+  { icon: 'add', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
+  { icon: 'all', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏。', '資料夾可分層；標籤描述主題，不會建立子資料夾。'] },
+  { icon: 'search', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
+  { icon: 'memories', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['查看久未開啟的收藏。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
+  { icon: 'trash', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', points: ['刪除的網頁會保留 30 天。', '期限內可還原，也可立即永久刪除。'] },
+  { icon: 'settings', view: 'settings', target: '.appearance-settings-card .settings-card-header', title: '依照習慣調整拾頁', points: ['調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
+  { icon: 'faq', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '從側欄或「使用小提醒」可再次開啟導覽。'] }
 ];
 let activeSiteTourSteps = SITE_TOUR_STEPS;
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
@@ -45,6 +45,22 @@ function siteTourHighlights(step = activeSiteTourSteps[siteTourStep]) {
   return (step.highlights || []).filter(highlight => !highlight.requiresFolders || state.folders.length > 0);
 }
 
+function siteTourIconMarkup(step) {
+  const sourceSelectors = {
+    home: '#sidebar [data-view="home"] .nav-icon',
+    add: '#toolbar .plus',
+    all: '#sidebar [data-view="all"] .nav-icon',
+    search: '.search-icon',
+    memories: '#sidebar [data-view="memories"] .nav-icon',
+    trash: '#sidebar [data-view="trash"] .nav-icon',
+    settings: '#sidebar [data-view="settings"] .nav-icon',
+    faq: '#sidebar [data-view="faq"] .nav-icon'
+  };
+  const source = document.querySelector(sourceSelectors[step.icon]);
+  const svg = source?.querySelector('svg');
+  return svg ? svg.outerHTML : `<span>${esc(source?.textContent.trim() || '')}</span>`;
+}
+
 function renderSiteTourStep() {
   const step = activeSiteTourSteps[siteTourStep];
   const highlights = siteTourHighlights(step);
@@ -54,7 +70,7 @@ function renderSiteTourStep() {
   return `<div class="site-tour-topline"><span class="modal-kicker">FIRST VISIT GUIDE</span><button class="close-modal" data-action="tour-close" aria-label="關閉網站導覽">×</button></div>
     <div class="site-tour-progress" aria-label="第 ${siteTourStep + 1} 步，共 ${activeSiteTourSteps.length} 步"><span style="width:${((siteTourStep + 1) / activeSiteTourSteps.length) * 100}%"></span></div>
     <div class="site-tour-count">網站導覽　${String(siteTourStep + 1).padStart(2, '0')} / ${String(activeSiteTourSteps.length).padStart(2, '0')}</div>
-    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${step.icon}</div><h2 id="modalTitle">${step.title}</h2>${highlights.length ? `<div class="site-tour-highlight-caption" id="siteTourHighlightCaption">正在框選：${highlights[0].label}</div>` : ''}<ul>${points.map(point => `<li>${point}</li>`).join('')}</ul></div>
+    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${siteTourIconMarkup(step)}</div><h2 id="modalTitle">${step.title}</h2>${highlights.length ? `<div class="site-tour-highlight-caption" id="siteTourHighlightCaption">正在框選：${highlights[0].label}</div>` : ''}<ul>${points.map(point => `<li>${point}</li>`).join('')}</ul></div>
     <div class="site-tour-actions"><button class="secondary-button" data-action="tour-previous" ${isFirst ? 'disabled' : ''}>上一步</button><button class="text-link site-tour-skip" data-action="tour-close">略過導覽</button><button class="primary-button" data-action="tour-next" data-initial-focus>${isLast ? '完成導覽' : '下一步'}</button></div>`;
 }
 
