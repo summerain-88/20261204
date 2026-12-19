@@ -177,6 +177,16 @@
 .folder-icon-preview.folder-icon-default{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--accent-soft)}
 .folder-icon-preview.folder-icon-default .folder-icon-svg{width:20px;height:20px}
 .folder-manager-icon.folder-icon-default .folder-icon-svg{width:15px;height:15px}
+.folder-icon-custom>img{width:100%;height:100%;display:block;border-radius:inherit;object-fit:cover}
+.folder-icon-preview.folder-icon-custom-preview,.folder-icon-upload-preview{display:grid;place-items:center;overflow:hidden;border-radius:8px;background:var(--accent-soft);color:var(--accent-ink)}
+.folder-icon-preview.folder-icon-custom-preview{width:30px;height:30px}
+.folder-icon-custom-preview>img,.folder-icon-upload-preview>img{width:100%;height:100%;display:block;object-fit:cover}
+.folder-icon-upload-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px}
+.folder-icon-upload-preview{width:30px;height:30px;flex:none}
+.folder-icon-upload-button{position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer}
+.folder-icon-upload-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.folder-icon-upload-button:focus-within{outline:3px solid rgba(196,142,92,.38);outline-offset:2px}
+#folderIconUploadStatus{flex:1;min-width:120px;color:#78857f;font-size:calc(10px * var(--font-scale, 1))}
 .folder-icon-option small{color:#78857f;font-size:calc(9px * var(--font-scale, 1));line-height:1.2}
 .new-folder-form .folder-icon-field{grid-column:1/-1}
 .new-folder-form .primary-button{grid-column:2;grid-row:1}
@@ -248,6 +258,10 @@
 :root[data-theme="dark"] .folder-manager-path,:root[data-theme="dark"] .tag-group summary,:root[data-theme="dark"] .folder-settings-summary strong{color:var(--dark-text)}
 :root[data-theme="dark"] .folder-manager-path small,:root[data-theme="dark"] .folder-settings-summary small{color:var(--dark-muted)}
 :root[data-theme="dark"] .close-modal{background:var(--dark-panel-alt);color:var(--dark-text)}
+:root[data-theme="dark"] .folder-icon-option{background:var(--dark-panel-alt);border-color:#49564c;color:var(--dark-text)}
+:root[data-theme="dark"] .folder-icon-field legend,:root[data-theme="dark"] .folder-icon-option small{color:var(--dark-muted)}
+:root[data-theme="dark"] .folder-icon-upload-row .small-button{background:var(--dark-panel-alt);border-color:#49564c;color:var(--dark-text)}
+:root[data-theme="dark"] #folderIconUploadStatus{color:var(--dark-muted)}
 :root[data-theme="dark"] .modal{background:var(--dark-panel);border-color:#46564b;color:var(--dark-text)}
 :root[data-theme="dark"] .modal-header h2,:root[data-theme="dark"] .form-field label,:root[data-theme="dark"] .field-label,:root[data-theme="dark"] .favorite-check strong,:root[data-theme="dark"] .folder-manager-path{color:var(--dark-text)}
 :root[data-theme="dark"] .modal-header p,:root[data-theme="dark"] .modal-kicker,:root[data-theme="dark"] .field-hint,:root[data-theme="dark"] .favorite-check small{color:var(--dark-muted)}

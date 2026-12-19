@@ -245,6 +245,7 @@ export const firebaseStore = {
     if ((nextParentId ? folderDepth(nextParentId) : 0) + 1 + maxRelativeDepth > MAX_FOLDERS) throw new Error(`資料夾最多只能有 ${MAX_FOLDERS} 層；這個位置會超過限制。`);
     const sibling = data.folders.find(item => item.parentId === nextParentId && item.id !== id && item.name.toLocaleLowerCase() === normalizedName.toLocaleLowerCase());
     if (sibling) throw new Error('同一層已有同名資料夾。');
+    let savedFolderId = folder?.id || null;
     const targetIconId = folder ? getFolderIcon(iconId || getFolderIconId(folder)).id : null;
     const nextId = folder && targetIconId !== getFolderIconId(folder) ? `${folder.id.replace(/--icon-[a-z]+$/, '')}--icon-${targetIconId}` : folder?.id;
     if (nextId && nextId !== folder.id && data.folders.some(item => item.id === nextId)) throw new Error('這個資料夾圖示更新失敗，請重新整理後再試。');
@@ -262,15 +263,17 @@ export const firebaseStore = {
         for (const child of data.folders) if (child.parentId === id) { child.parentId = nextId; child.updatedAt = now; }
         for (const bookmark of data.bookmarks) if (bookmark.folderId === id) { bookmark.folderId = nextId; bookmark.updatedAt = now; }
         folder.id = nextId;
+        savedFolderId = nextId;
       }
       folder.name = normalizedName;
       folder.updatedAt = now;
     } else {
       const siblings = data.folders.filter(folder => folder.parentId === nextParentId);
-      const folderId = `${makeId('folder')}--icon-${getFolderIcon(iconId || DEFAULT_FOLDER_ICON).id}`;
-      data.folders.push({ id: folderId, name: normalizedName, parentId: nextParentId, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
+      savedFolderId = `${makeId('folder')}--icon-${getFolderIcon(iconId || DEFAULT_FOLDER_ICON).id}`;
+      data.folders.push({ id: savedFolderId, name: normalizedName, parentId: nextParentId, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
     }
     await persist();
+    return savedFolderId;
   },
   async reorderFolders(orderedIds) {
     const folders = orderedIds.map(id => data.folders.find(folder => folder.id === id));
