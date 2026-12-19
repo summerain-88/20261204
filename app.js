@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-cover-original-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=folder-edit-return-20261219';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
@@ -1912,7 +1912,7 @@ function openFolderManager(parentId = null) {
     catch (error) { toast(error.message, 'error'); }
   });
   $('#modal').querySelectorAll('[data-folder-edit-id]').forEach(button => {
-    button.addEventListener('click', () => openFolderEditDialog(button.dataset.folderEditId));
+    button.addEventListener('click', () => openFolderEditDialog(button.dataset.folderEditId, { returnToManager: true, managerParentId: parentId }));
   });
   const folderRows = [...$('#modal').querySelectorAll('[data-folder-manager-row]')];
   $('#folderManagerSearch').addEventListener('input', event => {
@@ -1929,7 +1929,7 @@ function openFolderManager(parentId = null) {
   });
 }
 
-function openFolderEditDialog(id) {
+function openFolderEditDialog(id, returnContext = {}) {
   const folder = getFolder(id);
   if (!folder) return toast('找不到這個資料夾，請重新整理後再試。', 'error');
   const destinations = folderParentDestinations(folder);
@@ -1962,7 +1962,8 @@ function openFolderEditDialog(id) {
       const savedFolderId = await firebaseStore.saveFolder({ id, name: finalName, parentId, iconId });
       await reload();
       await finishFolderSave(savedFolderId, coverSelection, '資料夾已更新', id);
-      openFolderManager();
+      if (returnContext.returnToManager) openFolderManager(returnContext.managerParentId || null);
+      else closeModal();
     } catch (error) {
       setBusy(button, false);
       toast(error.message || '更新資料夾失敗。', 'error');
