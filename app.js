@@ -126,15 +126,30 @@ function scrollSiteTourTargetIntoView() {
   const targetRect = target.getBoundingClientRect();
   const topbarBottom = $('.topbar').getBoundingClientRect().bottom;
   const mobile = window.matchMedia('(max-width: 650px)').matches;
-  const cardHeight = $('#modal').classList.contains('site-tour-modal') ? $('#modal').getBoundingClientRect().height : 250;
-  const bottomLimit = mobile ? $('#mobileBottomNav').getBoundingClientRect().top - 10 : window.innerHeight - cardHeight - 26;
-  if (targetRect.top >= topbarBottom + 8 && targetRect.bottom <= bottomLimit) {
-    if (wasModalLocked) document.body.classList.add('modal-open');
-    return;
+  if (mobile) {
+    const bottomLimit = $('#mobileBottomNav').getBoundingClientRect().top - 10;
+    if (targetRect.top >= topbarBottom + 8 && targetRect.bottom <= bottomLimit) {
+      if (wasModalLocked) document.body.classList.add('modal-open');
+      return;
+    }
+    const safeSpace = Math.max(80, bottomLimit - topbarBottom - targetRect.height - 18);
+    const desiredTop = topbarBottom + 10 + Math.max(0, Math.min(safeSpace / 2, window.innerHeight * 0.3));
+    window.scrollBy({ top: targetRect.top - desiredTop, behavior: 'instant' });
+  } else {
+    const modal = $('#modal');
+    const mainRect = $('.main-content').getBoundingClientRect();
+    const modalRect = modal.classList.contains('site-tour-modal')
+      ? modal.getBoundingClientRect()
+      : { left: mainRect.left + 14, right: mainRect.left + 404, top: window.innerHeight - 264, bottom: window.innerHeight - 14 };
+    const overlapsTourCardHorizontally = targetRect.right > modalRect.left && targetRect.left < modalRect.right;
+    let desiredTop = Math.max(targetRect.top, topbarBottom + 8);
+    const cardClearanceTop = modalRect.top - targetRect.height - 12;
+    if (overlapsTourCardHorizontally && targetRect.bottom > modalRect.top - 12 && targetRect.top < modalRect.bottom + 12) {
+      desiredTop = Math.max(topbarBottom + 8, cardClearanceTop);
+    }
+    const scrollDelta = targetRect.top - desiredTop;
+    if (Math.abs(scrollDelta) > 1) window.scrollBy({ top: scrollDelta, behavior: 'instant' });
   }
-  const safeSpace = Math.max(80, bottomLimit - topbarBottom - targetRect.height - 18);
-  const desiredTop = topbarBottom + 10 + Math.max(0, Math.min(safeSpace / 2, window.innerHeight * 0.3));
-  window.scrollBy({ top: targetRect.top - desiredTop, behavior: 'instant' });
   if (wasModalLocked) document.body.classList.add('modal-open');
 }
 
@@ -222,23 +237,8 @@ function positionSiteTour() {
   const mobile = window.matchMedia('(max-width: 650px)').matches;
   if (!mobile) {
     const mainRect = $('.main-content').getBoundingClientRect();
-    const preferred = { left: clampLeft(mainRect.left + 14), top: clampTop(viewportHeight - panelRect.height - margin) };
-    const candidates = [
-      preferred,
-      { left: clampLeft(viewportWidth - panelRect.width - margin), top: preferred.top },
-      { left: preferred.left, top: margin },
-      { left: clampLeft(viewportWidth - panelRect.width - margin), top: margin },
-      { left: clampLeft(frame.left), top: clampTop(frame.top - panelRect.height - 16) },
-      { left: clampLeft(frame.left), top: clampTop(frame.bottom + 16) },
-    ];
-    const placement = candidates.map((candidate, index) => {
-      const overlapWidth = Math.max(0, Math.min(candidate.left + panelRect.width, frame.right) - Math.max(candidate.left, frame.left));
-      const overlapHeight = Math.max(0, Math.min(candidate.top + panelRect.height, frame.bottom) - Math.max(candidate.top, frame.top));
-      const distance = Math.abs(candidate.left - preferred.left) + Math.abs(candidate.top - preferred.top);
-      return { ...candidate, score: overlapWidth * overlapHeight * 1000 + distance + index / 1000 };
-    }).sort((a, b) => a.score - b.score)[0];
-    modal.style.left = `${placement.left}px`;
-    modal.style.top = `${placement.top}px`;
+    modal.style.left = `${clampLeft(mainRect.left + 14)}px`;
+    modal.style.top = `${clampTop(viewportHeight - panelRect.height - margin)}px`;
     return;
   }
   const gap = 16;
@@ -297,6 +297,8 @@ function showSiteTour() {
   $('#modal').classList.add('site-tour-modal');
   startSiteTourHighlightAnimation();
   positionSiteTour();
+  scrollSiteTourTargetIntoView();
+  positionSiteTour();
   $('#modal').querySelector('[data-action="tour-next"]')?.focus();
 }
 
@@ -309,6 +311,8 @@ function updateSiteTour() {
   modal.style.left = '';
   modal.style.top = '';
   startSiteTourHighlightAnimation();
+  positionSiteTour();
+  scrollSiteTourTargetIntoView();
   positionSiteTour();
   modal.querySelector('[data-action="tour-next"]')?.focus();
 }
@@ -3405,6 +3409,7 @@ $('#modalBackdrop').addEventListener('click', event => {
 });
 window.addEventListener('resize', () => {
   if (!$('#modalBackdrop').classList.contains('hidden') && $('#modal').classList.contains('site-tour-modal')) {
+    positionSiteTour();
     scrollSiteTourTargetIntoView();
     positionSiteTour();
   }
