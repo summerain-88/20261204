@@ -1,19 +1,20 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=local-folder-icons-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=local-folder-covers-20261219';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
 const DAY = 86400000;
 const APP_HISTORY_KEY = 'shiyeAppNavigation';
-const LOCAL_FOLDER_ICON_DB = 'shiye-local-folder-icons';
-const LOCAL_FOLDER_ICON_STORE = 'icons';
-const LOCAL_FOLDER_ICON_LIMIT = 5 * 1024 * 1024;
-let localFolderIconDbPromise = null;
-let pendingFolderIconBlob = null;
-let pendingFolderIconPreviewUrl = null;
-const folderIconBlobs = new Map();
-const folderIconUrls = new Map();
+const LOCAL_FOLDER_COVER_DB = 'shiye-local-folder-icons';
+const LOCAL_FOLDER_COVER_STORE = 'icons';
+const LOCAL_FOLDER_COVER_LIMIT = 5 * 1024 * 1024;
+let localFolderCoverDbPromise = null;
+let pendingFolderCoverBlob = null;
+let pendingFolderCoverPreviewUrl = null;
+let pendingFolderCoverRemoval = false;
+const folderCoverBlobs = new Map();
+const folderCoverUrls = new Map();
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
 let siteTourStep = 0;
@@ -499,20 +500,16 @@ function folderIconEmoji(folder) { return getFolderIcon(getFolderIconId(folder))
 const DEFAULT_FOLDER_SVG = '<svg class="folder-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2.5 2.5h6A2.5 2.5 0 0 1 21 10v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5z"/></svg>';
 function folderIconMarkup(iconId) { return iconId === DEFAULT_FOLDER_ICON ? DEFAULT_FOLDER_SVG : getFolderIcon(iconId).emoji; }
 function folderIconClass(iconId) { return iconId === DEFAULT_FOLDER_ICON ? ' folder-icon-default' : ''; }
-function folderIconClassForFolder(folder) { return `${folderIconClass(getFolderIconId(folder))}${folderIconUrls.has(folder.id) ? ' folder-icon-custom' : ''}`; }
-function folderIconForFolder(folder) {
-  const imageUrl = folderIconUrls.get(folder.id);
-  return imageUrl ? `<img src="${esc(imageUrl)}" alt="">` : folderIconMarkup(getFolderIconId(folder));
-}
-function openLocalFolderIconDb() {
+function folderIconForFolder(folder) { return folderIconMarkup(getFolderIconId(folder)); }
+function openLocalFolderCoverDb() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('這個瀏覽器不支援本機圖片儲存。'));
-  if (!localFolderIconDbPromise) localFolderIconDbPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(LOCAL_FOLDER_ICON_DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(LOCAL_FOLDER_ICON_STORE, { keyPath: 'key' });
+  if (!localFolderCoverDbPromise) localFolderCoverDbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(LOCAL_FOLDER_COVER_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(LOCAL_FOLDER_COVER_STORE, { keyPath: 'key' });
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('無法開啟本機圖片儲存空間。'));
   });
-  return localFolderIconDbPromise;
+  return localFolderCoverDbPromise;
 }
 function indexedDbRequest(request) {
   return new Promise((resolve, reject) => {
@@ -527,26 +524,26 @@ function indexedDbTransactionDone(transaction) {
     transaction.onabort = () => reject(transaction.error || new Error('本機圖片儲存已取消。'));
   });
 }
-async function loadLocalFolderIcons(uid) {
+async function loadLocalFolderCovers(uid) {
   try {
-    const db = await openLocalFolderIconDb();
-    const readTransaction = db.transaction(LOCAL_FOLDER_ICON_STORE, 'readonly');
-    const rows = await indexedDbRequest(readTransaction.objectStore(LOCAL_FOLDER_ICON_STORE).getAll());
+    const db = await openLocalFolderCoverDb();
+    const readTransaction = db.transaction(LOCAL_FOLDER_COVER_STORE, 'readonly');
+    const rows = await indexedDbRequest(readTransaction.objectStore(LOCAL_FOLDER_COVER_STORE).getAll());
     const validFolderIds = new Set(state.folders.map(folder => folder.id));
     const userRows = rows.filter(row => row.uid === uid);
     const staleKeys = userRows.filter(row => !validFolderIds.has(row.folderId)).map(row => row.key);
-    for (const url of folderIconUrls.values()) URL.revokeObjectURL(url);
-    folderIconUrls.clear();
-    folderIconBlobs.clear();
+    for (const url of folderCoverUrls.values()) URL.revokeObjectURL(url);
+    folderCoverUrls.clear();
+    folderCoverBlobs.clear();
     for (const row of userRows) {
       if (!validFolderIds.has(row.folderId) || !(row.blob instanceof Blob)) continue;
-      folderIconBlobs.set(row.folderId, row.blob);
-      folderIconUrls.set(row.folderId, URL.createObjectURL(row.blob));
+      folderCoverBlobs.set(row.folderId, row.blob);
+      folderCoverUrls.set(row.folderId, URL.createObjectURL(row.blob));
     }
     if (staleKeys.length) {
-      const cleanup = db.transaction(LOCAL_FOLDER_ICON_STORE, 'readwrite');
+      const cleanup = db.transaction(LOCAL_FOLDER_COVER_STORE, 'readwrite');
       const done = indexedDbTransactionDone(cleanup);
-      const store = cleanup.objectStore(LOCAL_FOLDER_ICON_STORE);
+      const store = cleanup.objectStore(LOCAL_FOLDER_COVER_STORE);
       staleKeys.forEach(key => store.delete(key));
       await done;
     }
@@ -554,40 +551,41 @@ async function loadLocalFolderIcons(uid) {
     // Local folder images are optional; keep the cloud-backed folder list usable.
   }
 }
-async function saveLocalFolderIcon(folderId, blob) {
+async function saveLocalFolderCover(folderId, blob) {
   const uid = state.user?.uid;
   if (!uid || !folderId || !blob) throw new Error('無法辨識目前帳號或資料夾。');
-  const db = await openLocalFolderIconDb();
+  const db = await openLocalFolderCoverDb();
   const key = `${uid}:${folderId}`;
-  const transaction = db.transaction(LOCAL_FOLDER_ICON_STORE, 'readwrite');
+  const transaction = db.transaction(LOCAL_FOLDER_COVER_STORE, 'readwrite');
   const done = indexedDbTransactionDone(transaction);
-  transaction.objectStore(LOCAL_FOLDER_ICON_STORE).put({ key, uid, folderId, blob });
+  transaction.objectStore(LOCAL_FOLDER_COVER_STORE).put({ key, uid, folderId, blob });
   await done;
-  const previousUrl = folderIconUrls.get(folderId);
+  const previousUrl = folderCoverUrls.get(folderId);
   if (previousUrl) URL.revokeObjectURL(previousUrl);
-  folderIconBlobs.set(folderId, blob);
-  folderIconUrls.set(folderId, URL.createObjectURL(blob));
+  folderCoverBlobs.set(folderId, blob);
+  folderCoverUrls.set(folderId, URL.createObjectURL(blob));
 }
-async function removeLocalFolderIcon(folderId) {
+async function removeLocalFolderCover(folderId) {
   const uid = state.user?.uid;
   if (!uid || !folderId) return;
-  const db = await openLocalFolderIconDb();
-  const transaction = db.transaction(LOCAL_FOLDER_ICON_STORE, 'readwrite');
+  const db = await openLocalFolderCoverDb();
+  const transaction = db.transaction(LOCAL_FOLDER_COVER_STORE, 'readwrite');
   const done = indexedDbTransactionDone(transaction);
-  transaction.objectStore(LOCAL_FOLDER_ICON_STORE).delete(`${uid}:${folderId}`);
+  transaction.objectStore(LOCAL_FOLDER_COVER_STORE).delete(`${uid}:${folderId}`);
   await done;
-  const previousUrl = folderIconUrls.get(folderId);
+  const previousUrl = folderCoverUrls.get(folderId);
   if (previousUrl) URL.revokeObjectURL(previousUrl);
-  folderIconUrls.delete(folderId);
-  folderIconBlobs.delete(folderId);
+  folderCoverUrls.delete(folderId);
+  folderCoverBlobs.delete(folderId);
 }
-function clearPendingFolderIcon() {
-  pendingFolderIconBlob = null;
-  if (pendingFolderIconPreviewUrl) URL.revokeObjectURL(pendingFolderIconPreviewUrl);
-  pendingFolderIconPreviewUrl = null;
+function clearPendingFolderCover() {
+  pendingFolderCoverBlob = null;
+  pendingFolderCoverRemoval = false;
+  if (pendingFolderCoverPreviewUrl) URL.revokeObjectURL(pendingFolderCoverPreviewUrl);
+  pendingFolderCoverPreviewUrl = null;
 }
-async function prepareFolderIconImage(file) {
-  if (!file || file.size > LOCAL_FOLDER_ICON_LIMIT) throw new Error('圖片需小於 5 MB。');
+async function prepareFolderCoverImage(file) {
+  if (!file || file.size > LOCAL_FOLDER_COVER_LIMIT) throw new Error('封面圖片需小於 5 MB。');
   if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'].includes(file.type)) throw new Error('請選擇 PNG、JPG、WebP、GIF 或 AVIF 圖片。');
   let source;
   let imageUrl = null;
@@ -612,33 +610,32 @@ async function prepareFolderIconImage(file) {
     const width = source.width || source.naturalWidth;
     const height = source.height || source.naturalHeight;
     if (!width || !height) throw new Error('這張圖片沒有有效的尺寸。');
-    const scale = Math.min(256 / width, 256 / height);
+    const scale = Math.min(1200 / width, 800 / height, 1);
     const drawWidth = Math.max(1, Math.round(width * scale));
     const drawHeight = Math.max(1, Math.round(height * scale));
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
+    canvas.width = drawWidth;
+    canvas.height = drawHeight;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('目前瀏覽器無法處理圖片。');
-    context.drawImage(source, (256 - drawWidth) / 2, (256 - drawHeight) / 2, drawWidth, drawHeight);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.84));
-    if (!blob) throw new Error('無法縮小這張圖片，請改選其他檔案。');
+    context.drawImage(source, 0, 0, drawWidth, drawHeight);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!blob) throw new Error('無法處理這張封面圖片，請改選其他檔案。');
     return blob;
   } finally {
     if ('close' in source) source.close();
     if (imageUrl) URL.revokeObjectURL(imageUrl);
   }
 }
-function folderIconSaveSelection(form, existingFolderId = null) {
-  const choice = form.elements.iconId.value;
-  const blob = pendingFolderIconBlob || (existingFolderId ? folderIconBlobs.get(existingFolderId) : null);
-  if (choice === 'custom' && !blob) throw new Error('請先上傳資料夾圖片，或改選內建圖示。');
-  return { iconId: choice === 'custom' ? DEFAULT_FOLDER_ICON : choice, useCustom: choice === 'custom', blob };
+function folderCoverSaveSelection(existingFolderId = null) {
+  const existingBlob = existingFolderId ? folderCoverBlobs.get(existingFolderId) : null;
+  const blob = pendingFolderCoverBlob || (!pendingFolderCoverRemoval ? existingBlob : null);
+  return { blob, remove: pendingFolderCoverRemoval || Boolean(existingBlob && !blob) };
 }
-async function applyLocalFolderIcon(folderId, selection) {
-  if (!selection.useCustom) return true;
+async function applyLocalFolderCover(folderId, selection) {
+  if (!selection.blob) return true;
   try {
-    await saveLocalFolderIcon(folderId, selection.blob);
+    await saveLocalFolderCover(folderId, selection.blob);
     render();
     return true;
   } catch {
@@ -647,13 +644,16 @@ async function applyLocalFolderIcon(folderId, selection) {
 }
 async function finishFolderSave(folderId, selection, message, previousFolderId = null) {
   let imageSaved = true;
-  if (selection.useCustom) imageSaved = await applyLocalFolderIcon(folderId, selection);
-  else if (previousFolderId) {
-    try { await removeLocalFolderIcon(previousFolderId); }
-    catch { imageSaved = false; }
+  if (selection.blob) imageSaved = await applyLocalFolderCover(folderId, selection);
+  else if (selection.remove && previousFolderId) {
+    try {
+      await removeLocalFolderCover(previousFolderId);
+      if (folderId !== previousFolderId) await removeLocalFolderCover(folderId);
+      render();
+    } catch { imageSaved = false; }
   }
   if (imageSaved) toastSynced(message);
-  else toast(`${message}，但自訂圖片未能在此瀏覽器更新，請重新整理後再試。`, 'error');
+  else toast(`${message}，但封面圖片未能在此瀏覽器更新，請重新整理後再試。`, 'error');
 }
 function folderNameKey(name) { return String(name || '').normalize('NFKC').trim().toLocaleLowerCase('zh-Hant'); }
 function bookmarkTitleKey(title) { return String(title || '').normalize('NFKC').trim().toLocaleLowerCase('zh-Hant'); }
@@ -680,49 +680,48 @@ function siteMarkTone(url) {
   }
   return `site-tone-${(hash >>> 0) % 4}`;
 }
-function folderIconPicker(selectedId = DEFAULT_FOLDER_ICON, folderId = null) {
-  clearPendingFolderIcon();
-  const existingImage = folderId ? folderIconUrls.get(folderId) : null;
-  const customPreview = existingImage ? `<img src="${esc(existingImage)}" alt="">` : '<span aria-hidden="true">▧</span>';
-  return `<fieldset class="form-field folder-icon-field"><legend>選擇圖示</legend><div class="folder-icon-picker" role="radiogroup" aria-label="資料夾圖示">${FOLDER_ICONS.map(icon => `<label class="folder-icon-option" title="${esc(icon.label)}"><input type="radio" name="iconId" value="${esc(icon.id)}" ${icon.id === selectedId ? 'checked' : ''}><span class="folder-icon-preview${folderIconClass(icon.id)}" aria-hidden="true">${folderIconMarkup(icon.id)}</span><small>${esc(icon.label)}</small></label>`).join('')}<label class="folder-icon-option" title="只保存在目前瀏覽器"><input type="radio" name="iconId" value="custom" ${selectedId === 'custom' ? 'checked' : ''}><span class="folder-icon-preview folder-icon-custom-preview" data-custom-icon-preview aria-hidden="true">${customPreview}</span><small>自訂圖片</small></label></div><div class="folder-icon-upload-row"><label class="small-button folder-icon-upload-button" for="folderIconUpload">上傳圖片<input id="folderIconUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label><button type="button" class="small-button" id="clearFolderIconUpload">改用內建圖示</button><small id="folderIconUploadStatus" aria-live="polite">${existingImage ? '目前使用此瀏覽器儲存的圖片。' : '圖片只存在目前瀏覽器，不會同步至其他裝置。'}</small><span class="folder-icon-upload-preview" data-custom-icon-preview aria-hidden="true">${customPreview}</span></div><small class="field-hint">支援 PNG、JPG、WebP、GIF、AVIF；圖片上限 5 MB，會縮至 256 × 256 儲存。</small></fieldset>`;
+function folderIconPicker(selectedId = DEFAULT_FOLDER_ICON) {
+  return `<fieldset class="form-field folder-icon-field"><legend>選擇圖示</legend><div class="folder-icon-picker" role="radiogroup" aria-label="資料夾圖示">${FOLDER_ICONS.map(icon => `<label class="folder-icon-option" title="${esc(icon.label)}"><input type="radio" name="iconId" value="${esc(icon.id)}" ${icon.id === selectedId ? 'checked' : ''}><span class="folder-icon-preview${folderIconClass(icon.id)}" aria-hidden="true">${folderIconMarkup(icon.id)}</span><small>${esc(icon.label)}</small></label>`).join('')}</div></fieldset>`;
 }
-function updateCustomFolderIconPreview(form, imageUrl) {
-  form.querySelectorAll('[data-custom-icon-preview]').forEach(preview => {
-    preview.replaceChildren();
-    if (imageUrl) {
-      const image = document.createElement('img');
-      image.src = imageUrl;
-      image.alt = '';
-      preview.append(image);
-    } else {
-      const placeholder = document.createElement('span');
-      placeholder.setAttribute('aria-hidden', 'true');
-      placeholder.textContent = '▧';
-      preview.append(placeholder);
-    }
-  });
+function folderCoverPicker(folderId = null) {
+  clearPendingFolderCover();
+  const existingImage = folderId ? folderCoverUrls.get(folderId) : null;
+  const preview = existingImage ? `<img src="${esc(existingImage)}" alt="">` : '<span>封面預覽</span>';
+  return `<fieldset class="form-field folder-cover-field"><legend>資料夾封面</legend><div class="folder-cover-editor-preview" id="folderCoverEditorPreview" aria-hidden="true">${preview}</div><div class="folder-cover-upload-row"><label class="small-button folder-cover-upload-button" for="folderCoverUpload">上傳圖片<input id="folderCoverUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label><button type="button" class="small-button" id="removeFolderCover">移除封面</button><small id="folderCoverUploadStatus" aria-live="polite">${existingImage ? '使用此瀏覽器儲存的封面。' : '只儲存在目前瀏覽器，不會同步到其他裝置。'}</small></div><small class="field-hint">支援 PNG、JPG、WebP、GIF、AVIF；圖片上限 5 MB，會壓縮並縮小。</small></fieldset>`;
 }
-function bindFolderIconPicker(form, existingFolderId = null) {
-  form.dataset.existingCustomIcon = String(Boolean(existingFolderId && folderIconBlobs.has(existingFolderId)));
-  const input = form.querySelector('#folderIconUpload');
-  const status = form.querySelector('#folderIconUploadStatus');
+function updateFolderCoverPreview(form, imageUrl) {
+  const preview = form.querySelector('#folderCoverEditorPreview');
+  preview.replaceChildren();
+  if (imageUrl) {
+    const image = document.createElement('img');
+    image.src = imageUrl;
+    image.alt = '';
+    preview.append(image);
+  } else {
+    const placeholder = document.createElement('span');
+    placeholder.textContent = '封面預覽';
+    preview.append(placeholder);
+  }
+}
+function bindFolderCoverPicker(form, existingFolderId = null) {
+  const input = form.querySelector('#folderCoverUpload');
+  const status = form.querySelector('#folderCoverUploadStatus');
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
     if (!file) return;
     input.disabled = true;
     const submitButtons = [...form.querySelectorAll('[type="submit"]')];
     submitButtons.forEach(button => { button.disabled = true; });
-    status.textContent = '正在處理圖片…';
+    status.textContent = '正在處理封面圖片…';
     try {
-      const blob = await prepareFolderIconImage(file);
-      clearPendingFolderIcon();
-      pendingFolderIconBlob = blob;
-      pendingFolderIconPreviewUrl = URL.createObjectURL(blob);
-      form.querySelector('input[name="iconId"][value="custom"]').checked = true;
-      updateCustomFolderIconPreview(form, pendingFolderIconPreviewUrl);
-      status.textContent = '圖片已載入，儲存資料夾後會保存在此瀏覽器。';
+      const blob = await prepareFolderCoverImage(file);
+      clearPendingFolderCover();
+      pendingFolderCoverBlob = blob;
+      pendingFolderCoverPreviewUrl = URL.createObjectURL(blob);
+      updateFolderCoverPreview(form, pendingFolderCoverPreviewUrl);
+      status.textContent = '封面已載入，儲存資料夾後會保存在此瀏覽器。';
     } catch (error) {
-      status.textContent = error.message || '圖片處理失敗，請改選其他圖片。';
+      status.textContent = error.message || '封面圖片處理失敗，請改選其他圖片。';
       toast(error.message || '圖片處理失敗，請改選其他圖片。', 'error');
     } finally {
       input.disabled = false;
@@ -730,20 +729,12 @@ function bindFolderIconPicker(form, existingFolderId = null) {
       input.value = '';
     }
   });
-  form.querySelector('#clearFolderIconUpload').addEventListener('click', () => {
-    clearPendingFolderIcon();
-    form.querySelector('input[name="iconId"][value="folder"]').checked = true;
-    updateCustomFolderIconPreview(form, null);
-    status.textContent = '已選擇內建圖示；儲存後會移除目前的自訂圖片。';
+  form.querySelector('#removeFolderCover').addEventListener('click', () => {
+    clearPendingFolderCover();
+    pendingFolderCoverRemoval = Boolean(existingFolderId && folderCoverBlobs.has(existingFolderId));
+    updateFolderCoverPreview(form, null);
+    status.textContent = pendingFolderCoverRemoval ? '儲存後會移除此資料夾封面。' : '尚未設定封面圖片。';
   });
-  form.querySelectorAll('input[name="iconId"]').forEach(radio => radio.addEventListener('change', () => {
-    if (radio.checked && radio.value !== 'custom') status.textContent = pendingFolderIconBlob || form.dataset.existingCustomIcon === 'true' ? '目前已選內建圖示；儲存後自訂圖片會移除。' : '圖片只存在目前瀏覽器，不會同步至其他裝置。';
-    else if (radio.checked && radio.value === 'custom') {
-      const previewUrl = pendingFolderIconPreviewUrl || (existingFolderId ? folderIconUrls.get(existingFolderId) : null);
-      if (previewUrl) updateCustomFolderIconPreview(form, previewUrl);
-      status.textContent = pendingFolderIconBlob || form.dataset.existingCustomIcon === 'true' ? '將使用此瀏覽器儲存的自訂圖片。' : '請先上傳圖片，或改選內建圖示。';
-    }
-  }));
 }
 function countInFolder(folderId) { return activeBookmarks().filter(item => item.folderId === folderId).length; }
 function countFolderContents(folderId) {
@@ -751,7 +742,7 @@ function countFolderContents(folderId) {
   return activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
 }
 function refresh(snapshot) { state.user = snapshot.user; state.folders = snapshot.folders; state.bookmarks = snapshot.bookmarks; }
-async function reload() { refresh(await firebaseStore.load()); await loadLocalFolderIcons(state.user?.uid); render(); }
+async function reload() { refresh(await firebaseStore.load()); await loadLocalFolderCovers(state.user?.uid); render(); }
 function clearSelection(exitMode = false) {
   state.selectedBookmarkIds.clear();
   state.selectedFolderIds.clear();
@@ -929,6 +920,13 @@ function setPageHeader() {
     $('#pageTitle').textContent = title;
     $('#pageDescription').textContent = description;
   }
+  const folder = state.view === 'all' && !state.query ? getFolder(state.folderId) : null;
+  const coverUrl = folder ? folderCoverUrls.get(folder.id) : null;
+  const coverSection = $('#folderCover');
+  const coverImage = $('#folderCoverImage');
+  coverSection.classList.toggle('hidden', !coverUrl);
+  if (coverUrl) coverImage.src = coverUrl;
+  else coverImage.removeAttribute('src');
   $('#welcomeBanner').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query));
   $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories', 'faq'].includes(state.view));
   $('#folderBack').classList.toggle('hidden', !state.folderId || state.view !== 'all' || Boolean(state.query));
@@ -1057,7 +1055,7 @@ function renderHome() {
   const folderItems = topFolders().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || compareFolderOrder(a, b)).slice(0, 5).map(folder => {
     const descendants = folderDescendants(folder.id, state.folders);
     const count = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
-    return `<button class="quick-folder" data-folder="${esc(folder.id)}"><span class="quick-folder-icon${folderIconClassForFolder(folder)}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>打開收藏的網頁</small></span><small>${count} 個網頁</small></button>`;
+    return `<button class="quick-folder" data-folder="${esc(folder.id)}"><span class="quick-folder-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>打開收藏的網頁</small></span><small>${count} 個網頁</small></button>`;
   }).join('');
   const categories = folderItems ? `<section class="quick-categories"><div class="section-heading"><div><h2>快速前往分類</h2><p>依分類繼續整理與瀏覽</p></div><button class="text-link dark-link" data-view="settings">管理分類　↗</button></div><div class="quick-folder-list">${folderItems}</div></section>` : '';
   $('#contentArea').innerHTML = `<div class="favorites-overline"><strong>${favorites.length} 個常用網頁</strong><span>${state.reorderingFavorites ? '拖曳卡片或使用箭頭按鈕調整順序' : '點擊卡片即可在新分頁開啟　↗'}</span></div><section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div class="favorites-title-copy"><h2>常用收藏</h2><small class="favorites-limit">最多可將 ${MAX_FAVORITES} 個網頁加入常用清單</small></div></div><span class="section-count">${favorites.length} / ${MAX_FAVORITES}</span><button class="secondary-button" data-action="toggle-reorder">${state.reorderingFavorites ? '完成排序' : '調整排序'}</button></div>${favoriteGrid}</section><div class="home-lower-grid ${categories ? "with-categories" : "without-categories"}"><section class="recent-section recent-opened-section"><div class="section-heading"><div><h2>最近開啟</h2><p>回到最近查看過的收藏</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentOpenedMarkup}</section><section class="recent-section"><div class="section-heading"><div><h2>最近收藏</h2><p>快速回到剛收進來的網頁</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>${categories}</div>`;
@@ -1146,7 +1144,7 @@ function renderBookmarks() {
     const selectionMark = state.selectionMode ? `<span class="multi-select-mark ${selected ? 'selected' : ''}" aria-hidden="true">${selected ? '✓' : ''}</span>` : '';
     const folderActions = state.selectionMode ? '' : `<div class="folder-card-actions"><button type="button" class="folder-card-menu-toggle" data-folder-menu-toggle aria-expanded="false" aria-label="資料夾「${esc(folder.name)}」的選項" title="資料夾選項">⋮</button><div class="folder-card-menu hidden"><button type="button" data-action="folder-edit" data-id="${esc(folder.id)}">✎ 編輯</button><button type="button" data-action="folder-export" data-id="${esc(folder.id)}">⇩ 匯出資料夾</button><button type="button" class="danger" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button></div></div>`;
 
-    return `<div class="drive-folder ${state.selectionMode && selected ? 'is-selected' : ''}" ${folderDragAttrs} ${!state.selectionMode && folderDragAttrs ? `data-folder-reorder-id="${esc(folder.id)}"` : ''}><button type="button" class="drive-folder-main" ${selectionAttrs}>${selectionMark}<span class="drive-folder-icon${folderIconClassForFolder(folder)}" aria-hidden="true">${folderIconForFolder(folder)}</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span></button>${folderActions}</div>`;
+    return `<div class="drive-folder ${state.selectionMode && selected ? 'is-selected' : ''}" ${folderDragAttrs} ${!state.selectionMode && folderDragAttrs ? `data-folder-reorder-id="${esc(folder.id)}"` : ''}><button type="button" class="drive-folder-main" ${selectionAttrs}>${selectionMark}<span class="drive-folder-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span></button>${folderActions}</div>`;
   }).join('')}</div></section>` : '';
   const grouped = `<div class="bookmarks-grid ${preferences.displayMode === 'list' ? 'list-view' : ''}">${items.map(item => bookmarkCard(item, { selectionMode: state.selectionMode, selected: state.selectedBookmarkIds.has(item.id) })).join('')}</div>`;
   const fileTitle = state.query ? '符合的網頁' : state.folderId ? '資料夾內的網頁' : folders.length ? '未分類網頁' : '網頁';
@@ -1466,7 +1464,7 @@ function closeModal() {
   const backdrop = $('#modalBackdrop');
   window.clearInterval(siteTourHighlightTimer);
   siteTourHighlightTimer = null;
-  clearPendingFolderIcon();
+  clearPendingFolderCover();
   backdrop.classList.add('hidden');
   backdrop.classList.remove('tour-active');
   backdrop.querySelectorAll('.site-tour-spotlight,.site-tour-dimmer').forEach(element => element.remove());
@@ -1545,11 +1543,11 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
     : '新資料夾會建立在最上層。';
   const creationTabs = withCreateTabs ? `<div class="create-mode-tabs" id="createModeTabs" role="tablist" aria-label="選擇新增類型"><button type="button" class="create-mode-tab active" id="createPageTab" role="tab" aria-selected="true" aria-controls="unifiedBookmarkPanel" data-create-mode="page">網頁</button><button type="button" class="create-mode-tab" id="createFolderTab" role="tab" aria-selected="false" aria-controls="unifiedFolderPanel" data-create-mode="folder">資料夾</button></div>` : '';
   const pagePanel = withCreateTabs ? `<div id="unifiedBookmarkPanel" class="create-mode-panel" role="tabpanel" aria-labelledby="createPageTab">${form}</div>` : form;
-  const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">新增</button></div></form></div>` : '';
+  const folderPanel = withCreateTabs ? `<div id="unifiedFolderPanel" class="create-mode-panel hidden" role="tabpanel" aria-labelledby="createFolderTab"><form id="unifiedCreateFolderForm"><div class="form-field"><label for="unifiedCreateFolderName">${folderTitle}名稱</label><input id="unifiedCreateFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}${folderCoverPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button" id="unifiedCreateFolderSubmit">新增</button></div></form></div>` : '';
   const modalTitle = editing ? '編輯收藏' : '新增網頁';
   const modalDescription = editing ? '更新網址、網頁名稱與整理資訊。' : '加入網址，再選擇資料夾、標籤與備註。';
   showModal(`${modalHeader(editing ? 'EDIT BOOKMARK' : 'SAVE A PAGE', modalTitle, modalDescription)}${creationTabs}${pagePanel}${folderPanel}`, false, true);
-  if (withCreateTabs) bindFolderIconPicker($('#unifiedCreateFolderForm'));
+  if (withCreateTabs) bindFolderCoverPicker($('#unifiedCreateFolderForm'));
   const setCreateMode = mode => {
     const folderMode = mode === 'folder';
     $('#unifiedBookmarkPanel').classList.toggle('hidden', folderMode);
@@ -1574,15 +1572,14 @@ function openBookmarkForm(id = '', withCreateTabs = false) {
       if (!name) return toast('請輸入資料夾名稱。', 'error');
       const finalName = resolveFolderName(name, parentId);
       if (finalName === null) return;
-      let iconSelection;
-      try { iconSelection = folderIconSaveSelection($('#unifiedCreateFolderForm')); }
-      catch (error) { return toast(error.message, 'error'); }
+      const coverSelection = folderCoverSaveSelection();
+      const iconId = $('#unifiedCreateFolderForm').elements.iconId.value;
       setBusy(button, true, '建立中…');
       try {
-        const savedFolderId = await firebaseStore.saveFolder({ name: finalName, parentId, iconId: iconSelection.iconId });
+        const savedFolderId = await firebaseStore.saveFolder({ name: finalName, parentId, iconId });
         await reload();
         closeModal();
-        await finishFolderSave(savedFolderId, iconSelection, parentId ? '子資料夾已建立' : '資料夾已建立');
+        await finishFolderSave(savedFolderId, coverSelection, parentId ? '子資料夾已建立' : '資料夾已建立');
       } catch (error) {
         setBusy(button, false);
         toast(error.message || '建立資料夾失敗。', 'error');
@@ -1742,21 +1739,20 @@ function openFolderManager(parentId = null) {
   const appendFolders = parentId => state.folders.filter(folder => folder.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder).forEach(folder => { rows.push(folder); appendFolders(folder.id); });
   appendFolders(null);
   const rowMarkup = rows.map(folder => {
-    return `<div class="folder-manager-row" data-folder-manager-row data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><span class="folder-manager-path"><span><span class="folder-manager-icon${folderIconClassForFolder(folder)}" aria-hidden="true">${folderIconForFolder(folder)}</span>${folder.parentId ? '↳ ' : ''}${esc(folder.name)}</span><small title="只計算直接放在此資料夾的收藏，不包含子資料夾內的網頁。">${esc(folderPath(folder.id, state.folders))} · 收藏 ${countInFolder(folder.id)} 筆</small></span><div class="folder-row-actions"><button class="small-button" type="button" data-folder-edit-id="${esc(folder.id)}">編輯</button></div></div>`;
+    return `<div class="folder-manager-row" data-folder-manager-row data-folder-search="${esc(`${folder.name} ${folderPath(folder.id, state.folders)}`)}"><span class="folder-manager-path"><span><span class="folder-manager-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span>${folder.parentId ? '↳ ' : ''}${esc(folder.name)}</span><small title="只計算直接放在此資料夾的收藏，不包含子資料夾內的網頁。">${esc(folderPath(folder.id, state.folders))} · 收藏 ${countInFolder(folder.id)} 筆</small></span><div class="folder-row-actions"><button class="small-button" type="button" data-folder-edit-id="${esc(folder.id)}">編輯</button></div></div>`;
   }).join('');
   const creationTitle = parentId ? `在「${parentName}」內新增子資料夾` : '新資料夾會建立在最上層。';
-  showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 可搜尋名稱或路徑；按「編輯」可改名、換圖示或刪除。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<button type="submit" class="primary-button">新增</button></form><label class="folder-manager-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="folderManagerSearch" type="search" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off" aria-label="搜尋資料夾名稱或路徑"><small id="folderManagerCount">共 ${rows.length} 個</small></label><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty" id="folderManagerEmpty">尚未建立資料夾。</p>'}<p class="quiet-empty hidden" id="folderManagerNoResults">找不到符合名稱或路徑的資料夾。</p></div>` , true);
-  bindFolderIconPicker($('#newFolderForm'));
+  showModal(`${modalHeader('ORGANIZE', '管理資料夾', `${creationTitle} 可搜尋名稱或路徑；按「編輯」可改名、換圖示、設定封面或刪除。`)}<form id="newFolderForm" class="new-folder-form"><div class="form-field"><label for="newFolderName">資料夾名稱</label><input id="newFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}${folderCoverPicker()}<button type="submit" class="primary-button">新增</button></form><label class="folder-manager-search"><span class="search-icon" aria-hidden="true">⌕</span><input id="folderManagerSearch" type="search" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off" aria-label="搜尋資料夾名稱或路徑"><small id="folderManagerCount">共 ${rows.length} 個</small></label><div class="folder-manager-list">${rowMarkup || '<p class="quiet-empty" id="folderManagerEmpty">尚未建立資料夾。</p>'}<p class="quiet-empty hidden" id="folderManagerNoResults">找不到符合名稱或路徑的資料夾。</p></div>` , true);
+  bindFolderCoverPicker($('#newFolderForm'));
   $('#newFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
     const name = $('#newFolderName').value.trim();
     if (!name) return toast('請輸入資料夾名稱。', 'error');
     const finalName = resolveFolderName(name, parentId);
     if (finalName === null) return;
-    let iconSelection;
-    try { iconSelection = folderIconSaveSelection($('#newFolderForm')); }
-    catch (error) { return toast(error.message, 'error'); }
-    try { const savedFolderId = await firebaseStore.saveFolder({ name: finalName, parentId, iconId: iconSelection.iconId }); await reload(); await finishFolderSave(savedFolderId, iconSelection, parentId ? '子資料夾已建立' : '資料夾已建立'); openFolderManager(parentId); }
+    const coverSelection = folderCoverSaveSelection();
+    const iconId = $('#newFolderForm').elements.iconId.value;
+    try { const savedFolderId = await firebaseStore.saveFolder({ name: finalName, parentId, iconId }); await reload(); await finishFolderSave(savedFolderId, coverSelection, parentId ? '子資料夾已建立' : '資料夾已建立'); openFolderManager(parentId); }
     catch (error) { toast(error.message, 'error'); }
   });
   $('#modal').querySelectorAll('[data-folder-edit-id]').forEach(button => {
@@ -1781,9 +1777,8 @@ function openFolderEditDialog(id) {
   const folder = getFolder(id);
   if (!folder) return toast('找不到這個資料夾，請重新整理後再試。', 'error');
   const destinations = folderParentDestinations(folder);
-  const selectedIcon = folderIconBlobs.has(id) ? 'custom' : getFolderIconId(folder);
-  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱、位置或圖示，也可以移轉內容或連同內容一起刪除。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div><div class="form-field"><div class="folder-location-label-row"><label for="editFolderParent">資料夾位置</label><button type="button" class="small-button" id="toggleFolderParentSearch" aria-expanded="false">⌕ 搜尋位置</button></div><input id="editFolderParentSearch" class="hidden" type="search" aria-label="搜尋資料夾位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="editFolderParent" name="parentId">${destinationOptions(destinations, folder.parentId)}</select><small class="field-hint">資料夾最多兩層；移動後，裡面的子資料夾會一起保留。</small></div>${folderIconPicker(selectedIcon, folder.id)}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button" id="saveFolderButton">儲存變更</button></div></form>`, true);
-  bindFolderIconPicker($('#editFolderForm'), folder.id);
+  showModal(`${modalHeader('EDIT FOLDER', '編輯資料夾', '可更新名稱、位置、圖示或封面，也可以移轉內容或連同內容一起刪除。')}<form id="editFolderForm"><div class="form-field"><label for="editFolderName">資料夾名稱</label><input id="editFolderName" name="name" maxlength="100" value="${esc(folder.name)}" required></div><div class="form-field"><div class="folder-location-label-row"><label for="editFolderParent">資料夾位置</label><button type="button" class="small-button" id="toggleFolderParentSearch" aria-expanded="false">⌕ 搜尋位置</button></div><input id="editFolderParentSearch" class="hidden" type="search" aria-label="搜尋資料夾位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="editFolderParent" name="parentId">${destinationOptions(destinations, folder.parentId)}</select><small class="field-hint">資料夾最多兩層；移動後，裡面的子資料夾會一起保留。</small></div>${folderIconPicker(getFolderIconId(folder))}${folderCoverPicker(folder.id)}<div class="modal-actions folder-edit-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="button" class="small-button destructive" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button><button type="submit" class="primary-button" id="saveFolderButton">儲存變更</button></div></form>`, true);
+  bindFolderCoverPicker($('#editFolderForm'), folder.id);
   bindDestinationSearch('editFolderParentSearch', 'editFolderParent', destinations, 'saveFolderButton');
   $('#toggleFolderParentSearch').addEventListener('click', event => {
     const search = $('#editFolderParentSearch');
@@ -1803,14 +1798,13 @@ function openFolderEditDialog(id) {
     const parentId = $('#editFolderParent').value || null;
     const finalName = resolveFolderName(name, parentId, id);
     if (finalName === null) return;
-    let iconSelection;
-    try { iconSelection = folderIconSaveSelection($('#editFolderForm'), id); }
-    catch (error) { return toast(error.message, 'error'); }
+    const coverSelection = folderCoverSaveSelection(id);
+    const iconId = $('#editFolderForm').elements.iconId.value;
     setBusy(button, true, '儲存中…');
     try {
-      const savedFolderId = await firebaseStore.saveFolder({ id, name: finalName, parentId, iconId: iconSelection.iconId });
+      const savedFolderId = await firebaseStore.saveFolder({ id, name: finalName, parentId, iconId });
       await reload();
-      await finishFolderSave(savedFolderId, iconSelection, '資料夾已更新', id);
+      await finishFolderSave(savedFolderId, coverSelection, '資料夾已更新', id);
       openFolderManager();
     } catch (error) {
       setBusy(button, false);
@@ -1824,8 +1818,8 @@ function openCreateFolderDialog(parentId = null) {
   const parentName = parentId ? getFolder(parentId).name : '';
   const title = parentId ? '新增子資料夾' : '新增資料夾';
   const description = parentId ? `這個子資料夾會建立在「${parentName}」裡，且只會出現在目前資料夾內。` : '新資料夾會建立在最上層。';
-  showModal(`${modalHeader('NEW FOLDER', title, description)}<form id="createFolderForm"><div class="form-field"><label for="createFolderName">資料夾名稱</label><input id="createFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">新增</button></div></form>`, true);
-  bindFolderIconPicker($('#createFolderForm'));
+  showModal(`${modalHeader('NEW FOLDER', title, description)}<form id="createFolderForm"><div class="form-field"><label for="createFolderName">資料夾名稱</label><input id="createFolderName" name="name" maxlength="100" placeholder="例如：研究資料" required></div>${folderIconPicker()}${folderCoverPicker()}<div class="modal-actions"><button type="button" class="secondary-button" data-action="close">取消</button><button type="submit" class="primary-button">新增</button></div></form>`, true);
+  bindFolderCoverPicker($('#createFolderForm'));
   $('#createFolderForm').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.submitter;
@@ -1833,15 +1827,14 @@ function openCreateFolderDialog(parentId = null) {
     if (!name) return toast('請輸入資料夾名稱。', 'error');
     const finalName = resolveFolderName(name, parentId);
     if (finalName === null) return;
-    let iconSelection;
-    try { iconSelection = folderIconSaveSelection($('#createFolderForm')); }
-    catch (error) { return toast(error.message, 'error'); }
+    const coverSelection = folderCoverSaveSelection();
+    const iconId = $('#createFolderForm').elements.iconId.value;
     setBusy(button, true, '建立中…');
     try {
-      const savedFolderId = await firebaseStore.saveFolder({ name: finalName, parentId, iconId: iconSelection.iconId });
+      const savedFolderId = await firebaseStore.saveFolder({ name: finalName, parentId, iconId });
       await reload();
       closeModal();
-      await finishFolderSave(savedFolderId, iconSelection, parentId ? '子資料夾已建立' : '資料夾已建立');
+      await finishFolderSave(savedFolderId, coverSelection, parentId ? '子資料夾已建立' : '資料夾已建立');
     } catch (error) {
       setBusy(button, false);
       toast(error.message || '建立資料夾失敗。', 'error');
@@ -2530,7 +2523,7 @@ onAuthStateChanged(auth, async user => {
     const snapshot = await firebaseStore.setUser(user);
     if (version !== authChangeVersion || !snapshot) return;
     refresh(snapshot);
-    await loadLocalFolderIcons(snapshot.user.uid);
+    await loadLocalFolderCovers(snapshot.user.uid);
     state.folderSortBy = loadFolderSort();
     loadPreferences();
     const initialScrollY = initializeAppNavigation();
