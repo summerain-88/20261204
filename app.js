@@ -398,8 +398,9 @@ function applyPreferences() {
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8a8.5 8.5 0 1 0 11.4 11.4Z"/></svg>';
   }
   const palette = Object.prototype.hasOwnProperty.call(PALETTE_THEME_COLORS, preferences.palette) ? preferences.palette : 'lavender';
-  const brandIcon = $('#sidebarBrandIcon');
-  if (brandIcon) brandIcon.src = `./assets/brand/${palette}-full.png`;
+  document.querySelectorAll('.sidebar-brand-icon').forEach(brandIcon => {
+    brandIcon.src = `./assets/brand/${palette}-full.png`;
+  });
   const manifest = $('#appManifest');
   if (manifest) manifest.href = `./manifest-${palette}.webmanifest`;
   const appleTouchIcon = $('#appleTouchIcon');
@@ -3305,9 +3306,15 @@ onAuthStateChanged(auth, async user => {
     state.folderSortBy = loadFolderSort();
     loadPreferences();
     const initialScrollY = initializeAppNavigation();
-    $('#profileName').textContent = snapshot.user.displayName || 'Google 使用者';
-    $('#profileEmail').textContent = snapshot.user.email || 'Google 帳號';
-    $('#profileAvatar').textContent = (snapshot.user.displayName || snapshot.user.email || 'G').trim().charAt(0).toUpperCase();
+    const profileName = snapshot.user.displayName || 'Google 使用者';
+    const profileEmail = snapshot.user.email || 'Google 帳號';
+    const profileInitial = (snapshot.user.displayName || snapshot.user.email || 'G').trim().charAt(0).toUpperCase();
+    $('#profileName').textContent = profileName;
+    $('#profileEmail').textContent = profileEmail;
+    $('#profileAvatar').textContent = profileInitial;
+    document.querySelector('.mobile-profile-copy strong').textContent = profileName;
+    document.querySelector('.mobile-profile-copy span').textContent = profileEmail;
+    document.querySelector('.mobile-profile-avatar').textContent = profileInitial;
     $('#authLoadingScreen').classList.add('hidden'); $('#authScreen').classList.add('hidden');
     $('#workspace').classList.remove('hidden');
     $('#mobileBottomNav').classList.remove('hidden');
