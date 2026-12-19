@@ -2501,7 +2501,7 @@ function confirmPermanentDelete(item) {
   showModal(`${modalHeader('PERMANENT DELETE', '立即永久刪除？', '這項操作無法復原。')}<p class="confirm-copy">「${esc(item.title)}」及其整理資訊將從你的 Firebase 收藏中永久移除。</p><div class="modal-actions"><button class="secondary-button" data-action="close">保留在回收桶</button><button class="primary-button destructive-button" data-action="confirm-permanent" data-id="${esc(item.id)}">永久刪除</button></div>`);
 }
 
-function openFolderTransferImport() {
+function openFolderTransferImport(initialFile = null) {
   const initialFolderId = state.folders.some(folder => folder.id === state.folderId) ? state.folderId : null;
   showModal(`${modalHeader('IMPORT SHIYE FILE', '匯入拾頁資料', '可匯入資料夾搬移檔或完整備份 HTML，預覽後勾選要帶入的資料夾與網頁。匯入採合併方式，相同網址會略過，不會覆寫現有收藏；封面不匯入。')}<label class="import-dropzone" for="folderTransferFile"><span class="upload-icon">⇄</span><strong>選擇拾頁搬移檔或完整備份</strong><small>支援資料夾匯出的 .json，或偏好設定下載的完整備份 .html</small><input id="folderTransferFile" type="file" accept=".json,.html,.htm,application/json,text/html"></label><div class="form-field import-target"><div class="folder-location-label-row"><label for="transferDestination">匯入位置</label><button type="button" class="small-button" id="toggleTransferDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button></div><input id="transferDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="transferDestination"></select><small class="field-hint" id="transferDestinationHint">所選資料夾會放在此位置下；同名資料夾會沿用。</small></div><div class="transfer-backup-options hidden" id="transferBackupOptions"><label><input id="transferIncludeTrash" type="checkbox" checked><span><strong>匯入回收桶項目</strong><small>保留刪除時間與剩餘期限。</small></span></label><label><input id="transferApplyPreferences" type="checkbox"><span><strong>套用備份中的外觀與排序偏好</strong><small>只儲存在這個瀏覽器，不會同步到 Firebase。</small></span></label></div><div class="transfer-import-summary hidden" id="transferImportSummary"></div><div class="transfer-selection-toolbar hidden" id="transferSelectionToolbar"><span>勾選要匯入的內容</span><button type="button" class="small-button" id="transferSelectAll">全選</button><button type="button" class="small-button" id="transferSelectNone">清除選取</button></div><div class="transfer-import-tree hidden" id="transferImportTree"></div><p class="field-error hidden" id="transferImportError"></p><div class="import-progress hidden" id="transferImportProgress"><div class="progress-label"><span id="transferProgressText">準備匯入…</span><span id="transferProgressCounts"></span></div><progress id="transferProgressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmFolderTransferImport" disabled>確認匯入</button></div>`, true);
 
@@ -2697,8 +2697,7 @@ function openFolderTransferImport() {
       refreshSelectionUi();
     }
   });
-  $('#folderTransferFile').addEventListener('change', async event => {
-    const file = event.target.files?.[0];
+  const processTransferFile = async file => {
     if (!file) return;
     const error = $('#transferImportError');
     transfer = null;
@@ -2833,7 +2832,9 @@ function openFolderTransferImport() {
       error.classList.remove('hidden');
       $('#confirmFolderTransferImport').disabled = true;
     }
-  });
+  };
+  $('#folderTransferFile').addEventListener('change', event => { processTransferFile(event.target.files?.[0]); });
+  if (initialFile) processTransferFile(initialFile);
   $('#confirmFolderTransferImport').addEventListener('click', async event => {
     const button = event.currentTarget;
     if (button.dataset.finished === 'true') { closeModal(); switchView('all', selectedDestinationId); return; }
@@ -2882,7 +2883,7 @@ function openFolderTransferImport() {
 
 function openImport() {
   const initialDestinationId = state.folders.some(folder => folder.id === state.folderId) ? state.folderId : null;
-  showModal(`${modalHeader('BOOKMARK IMPORT', '匯入瀏覽器書籤', '書籤檔會在瀏覽器解析；確認後，資料夾與網頁會同步至 Firebase。可選擇現有位置，或建立新資料夾。')}<label class="import-dropzone" for="bookmarkFile"><span class="upload-icon">↥</span><strong>選擇書籤 HTML 檔案</strong><small>支援 Chrome、Edge、Firefox 匯出的 .html 檔</small><input id="bookmarkFile" type="file" accept=".html,.htm,text/html"></label><div class="import-transfer-callout"><span>要匯入拾頁搬移檔或完整備份？</span><button type="button" class="small-button" data-action="import-folder-transfer">選擇拾頁資料　↗</button></div><div class="form-field import-target"><div class="folder-location-label-row"><label for="importDestination">匯入位置</label><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleImportDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleImportFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><input id="importDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="importDestination"></select><small class="field-hint" id="importDestinationHint">書籤檔內的資料夾會在選定位置下重建，同名資料夾會沿用；未分類網頁會直接放入此處。</small><div class="bookmark-folder-create-panel hidden" id="importFolderCreatePanel"><label for="importFolderNewName">新資料夾名稱</label><div><input id="importFolderNewName" maxlength="100" placeholder="例如：瀏覽器書籤"><small>確認匯入時建立在目前匯入位置內，並將網頁放入新資料夾。</small></div></div></div><div id="importPreview" class="import-preview"><p class="quiet-empty">選擇檔案後會顯示解析數量、來源資料夾路徑與重複項目。</p></div><div id="importProgress" class="import-progress hidden"><div class="progress-label"><span id="progressText">準備匯入…</span><span id="progressPercent">0%</span></div><progress id="progressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmImport" disabled>確認匯入</button></div>`, true);
+  showModal(`${modalHeader('BOOKMARK IMPORT', '匯入書籤或完整備份', '選擇瀏覽器書籤會照原流程匯入；若選拾頁完整備份，會自動開啟可勾選內容的還原預覽。')}<label class="import-dropzone" for="bookmarkFile"><span class="upload-icon">↥</span><strong>選擇書籤 HTML 或完整備份</strong><small>完整備份會自動開啟還原預覽；瀏覽器書籤照原流程匯入。</small><input id="bookmarkFile" type="file" accept=".html,.htm,text/html"></label><div class="import-transfer-callout"><span>要匯入拾頁搬移檔或完整備份？</span><button type="button" class="small-button" data-action="import-folder-transfer">選擇拾頁資料　↗</button></div><div class="form-field import-target"><div class="folder-location-label-row"><label for="importDestination">匯入位置</label><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleImportDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleImportFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><input id="importDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="importDestination"></select><small class="field-hint" id="importDestinationHint">書籤檔內的資料夾會在選定位置下重建，同名資料夾會沿用；未分類網頁會直接放入此處。</small><div class="bookmark-folder-create-panel hidden" id="importFolderCreatePanel"><label for="importFolderNewName">新資料夾名稱</label><div><input id="importFolderNewName" maxlength="100" placeholder="例如：瀏覽器書籤"><small>確認匯入時建立在目前匯入位置內，並將網頁放入新資料夾。</small></div></div></div><div id="importPreview" class="import-preview"><p class="quiet-empty">選擇檔案後會顯示解析數量、來源資料夾路徑與重複項目。</p></div><div id="importProgress" class="import-progress hidden"><div class="progress-label"><span id="progressText">準備匯入…</span><span id="progressPercent">0%</span></div><progress id="progressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmImport" disabled>確認匯入</button></div>`, true);
   let parsed = null;
   let candidates = [];
   let selectedDestinationId = initialDestinationId;
@@ -2944,7 +2945,13 @@ function openImport() {
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) { $('#importPreview').innerHTML = '<p class="field-error">檔案超過 20 MB，請選擇較小的書籤檔案。</p>'; $('#confirmImport').disabled = true; return; }
     try {
-      const result = parseBookmarkHtml(await file.text());
+      const fileText = await file.text();
+      if (fileText.includes('id="shiye-backup-data"')) {
+        closeModal();
+        openFolderTransferImport(file);
+        return;
+      }
+      const result = parseBookmarkHtml(fileText);
       parsed = result;
       const known = new Set(state.bookmarks.map(item => item.normalizedUrl));
       const seen = new Set();
