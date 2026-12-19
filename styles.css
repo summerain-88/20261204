@@ -438,7 +438,6 @@
 :root[data-theme="dark"] .folder-export-content-options{border-color:#46564b;background:var(--dark-panel)}:root[data-theme="dark"] .folder-export-content-options legend,:root[data-theme="dark"] .folder-export-check strong{color:var(--dark-text)}:root[data-theme="dark"] .folder-export-check small{color:var(--dark-muted)}:root[data-theme="dark"] .folder-export-check:hover{background:#26372e}
 @media(max-width:650px){.folder-export-content-options{grid-template-columns:minmax(0,1fr);gap:3px;padding:10px}.folder-export-options{grid-template-columns:minmax(0,1fr);gap:8px}.folder-export-option{min-height:0;padding:12px}.folder-export-cta{margin-top:0}}
 @media(min-width:651px) and (max-width:900px){.folder-export-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.import-transfer-callout{margin:10px 0 4px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e2e9e2;border-radius:9px;background:#f8faf7;color:#68786d;font-size:calc(10px * var(--font-scale, 1))}
 .transfer-import-summary{margin:12px 0 8px;padding:10px 12px;display:grid;gap:3px;border:1px solid #e0e8e0;border-radius:9px;background:#f7faf6;color:#4f6656;font-size:calc(10px * var(--font-scale, 1))}
 .transfer-import-summary small{color:#7d8b80;line-height:1.5}
 .transfer-backup-options{display:grid;gap:7px;margin:10px 0;padding:10px 12px;border:1px solid #e3e9e3;border-radius:9px;background:#fbfcfa}
@@ -465,11 +464,11 @@
 .transfer-bookmark-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#506657;font-size:calc(9px * var(--font-scale, 1));font-weight:600}
 .transfer-bookmark-item small{display:-webkit-box;overflow:hidden;color:#87948a;font-size:calc(8px * var(--font-scale, 1));line-height:1.4;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .transfer-import-progress{margin:10px 0}
-:root[data-theme="dark"] .import-transfer-callout,:root[data-theme="dark"] .transfer-import-summary,:root[data-theme="dark"] .transfer-import-tree,:root[data-theme="dark"] .transfer-backup-options{border-color:#46564b;background:var(--dark-panel);color:var(--dark-text)}
+:root[data-theme="dark"] .transfer-import-summary,:root[data-theme="dark"] .transfer-import-tree,:root[data-theme="dark"] .transfer-backup-options{border-color:#46564b;background:var(--dark-panel);color:var(--dark-text)}
 :root[data-theme="dark"] .transfer-selection-toolbar{color:var(--dark-muted)}
 :root[data-theme="dark"] .transfer-import-summary small,:root[data-theme="dark"] .transfer-backup-options small,:root[data-theme="dark"] .transfer-folder-check small,:root[data-theme="dark"] .transfer-bookmark-item small{color:var(--dark-muted)}
 :root[data-theme="dark"] .transfer-folder-node{border-color:#3f4d43}:root[data-theme="dark"] .transfer-folder-contents{border-color:#46564b}:root[data-theme="dark"] .transfer-folder-name,:root[data-theme="dark"] .transfer-bookmark-item strong{color:var(--dark-text)}:root[data-theme="dark"] .transfer-bookmark-item:hover{background:#26372e}
-@media(max-width:650px){.import-transfer-callout{align-items:flex-start;flex-direction:column}.transfer-import-tree{max-height:33vh}.transfer-folder-check{grid-template-columns:auto minmax(50px,1fr);width:calc(100% - 20px)}.transfer-folder-check small{grid-column:2;text-align:left}}
+@media(max-width:650px){.transfer-import-tree{max-height:33vh}.transfer-folder-check{grid-template-columns:auto minmax(50px,1fr);width:calc(100% - 20px)}.transfer-folder-check small{grid-column:2;text-align:left}}
 .bookmark-folder-create-panel>div{flex-wrap:wrap}.bookmark-folder-create-panel>div>small{flex-basis:100%;color:#89958d;font-size:calc(9px * var(--font-scale, 1));line-height:1.45}
 .daily-sidebar-card{margin:18px 1px 15px;padding:12px;border:1px solid rgba(220,235,225,.15);border-radius:11px;background:rgba(255,255,255,.055)}
 .daily-sidebar-heading{display:flex;align-items:center;gap:9px}
