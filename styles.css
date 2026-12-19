@@ -496,8 +496,7 @@
 .daily-weather-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .daily-weather-copy strong{font-size:calc(8px * var(--font-scale, 1));font-weight:600}
 .daily-weather-copy small{display:-webkit-box;overflow:hidden;color:#a9beb2;font-size:calc(7px * var(--font-scale, 1));line-height:1.25;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.daily-weather-attribution{display:block;margin:3px 0 0;text-align:right;color:#9fb5a7;font-size:calc(7px * var(--font-scale, 1));line-height:1.2}
-.daily-weather-attribution:hover{text-decoration:underline}
+.weather-source-link{color:var(--forest);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .weather-city-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:6px 0 9px}
 .weather-city-search input{min-width:0;height:40px;padding:0 11px;border:1px solid #dce5dd;border-radius:8px;background:#fff;color:#304239;font-size:calc(12px * var(--font-scale, 1))}
 .weather-city-search .secondary-button{min-height:40px;padding:0 14px}
@@ -518,6 +517,7 @@
 :root[data-theme="dark"] .weather-preset-picker select{border-color:#46564b;background:var(--dark-panel);color:var(--dark-text)}
 :root[data-theme="dark"] .weather-search-divider::before,:root[data-theme="dark"] .weather-search-divider::after{background:#46564b}
 :root[data-theme="dark"] .weather-location-note{color:var(--dark-muted)}
+:root[data-theme="dark"] .weather-source-link{color:var(--dark-text)}
 :root[data-theme="dark"] .weather-city-results{border-color:#46564b;background:var(--dark-panel-alt);color:var(--dark-muted)}
 :root[data-theme="dark"] .weather-city-option:hover{background:#33473a}
 :root[data-theme="dark"] .weather-city-option strong{color:var(--dark-text)}
