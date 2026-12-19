@@ -9,14 +9,17 @@ const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'com
 let preferences = { ...DEFAULT_PREFERENCES };
 let siteTourStep = 0;
 let siteTourOpenTimer = null;
+let siteTourReturnState = null;
 const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
 const SITE_TOUR_STEPS = [
-  { icon: '⌂', title: '從首頁快速開始', body: '首頁會整理你的常用收藏、最近收藏與快速分類。常用清單可以自行調整順序，常看的網頁就放在順手的位置。' },
-  { icon: '＋', title: '收藏網頁，也能建立資料夾', body: '點「新增網頁/資料夾」即可切換表單。新增網頁時可填網址、名稱、資料夾、標籤與備註；建立資料夾也能選擇圖示。' },
-  { icon: '▱', title: '用資料夾與標籤整理', body: '資料夾可以分層收納網頁；標籤則用來描述主題，不會自動建立子資料夾。進入「所有網頁」即可瀏覽和管理收藏。' },
-  { icon: '⌕', title: '搜尋和排序，快速找回收藏', body: '使用最上方搜尋欄查找網頁名稱、網址、資料夾、標籤或備註，也能打開篩選條件。資料夾與網頁列表都提供排序選項。' },
-  { icon: '↶', title: '回收桶與回憶頁', body: '移除的網頁會先放進回收桶，期限內可以還原。回憶網頁會整理久未開啟的收藏，也能回顧歷史上的今天。' },
-  { icon: '⚙', title: '依照習慣調整拾頁', body: '偏好設定可調整主題、字體大小、首頁與所有網頁的排列、回憶提醒、資料夾管理，並下載收藏備份。常見問題也能搜尋。' }
+  { icon: '⌂', view: 'home', target: '.favorites-title-copy', title: '從首頁開始', body: '首頁會整理常用收藏、最近開啟、最近收藏與快速分類。常用清單可自行排序，常看的網頁就放在順手的位置。' },
+  { icon: '＋', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', body: '點「新增網頁/資料夾」切換表單。新增網頁時可填網址、名稱、資料夾、標籤和備註；也能直接建立資料夾。' },
+  { icon: '▱', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', body: '從「所有網頁」瀏覽資料夾和收藏。資料夾可分層收納；標籤用來描述主題，不會自動建立子資料夾。' },
+  { icon: '⌕', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', body: '用最上方搜尋欄查找名稱、網址、資料夾、標籤或備註，也能設定篩選。資料夾與網頁列表都可以選擇排序方式。' },
+  { icon: '↶', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', body: '回憶網頁整理久未開啟的收藏，也會帶你回顧歷史上的今天；提醒只會顯示在這個頁面。' },
+  { icon: '⌑', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', body: '移除的網頁會先保留在回收桶 30 天，期限內可以還原，也可以選擇立即永久刪除。' },
+  { icon: '⚙︎', view: 'settings', target: '.appearance-settings-card .settings-card-header', title: '依照習慣調整拾頁', body: '偏好設定可調整主題、字體大小、首頁與所有網頁的排列、回憶提醒、資料夾管理和資料備份。' },
+  { icon: '✳', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', body: '常見問題依功能分類，也能搜尋關鍵字。想重看導覽時，可從側欄或「使用小提醒」再次開啟。' }
 ];
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
@@ -41,25 +44,134 @@ function renderSiteTourStep() {
     <div class="site-tour-actions"><button class="secondary-button" data-action="tour-previous" ${isFirst ? 'disabled' : ''}>上一步</button><button class="text-link site-tour-skip" data-action="tour-close">略過導覽</button><button class="primary-button" data-action="tour-next" data-initial-focus>${isLast ? '完成導覽' : '下一步'}</button></div>`;
 }
 
+function setSiteTourPage() {
+  const step = SITE_TOUR_STEPS[siteTourStep];
+  state.view = step.view;
+  state.folderId = null;
+  state.query = '';
+  state.selectionMode = false;
+  state.reorderingFavorites = false;
+  resetSearchFilters();
+  $('#searchInput').value = '';
+  $('#sidebar').classList.remove('open');
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function siteTourTarget(step = SITE_TOUR_STEPS[siteTourStep]) {
+  const selector = window.matchMedia('(max-width: 650px)').matches && step.mobileTarget ? step.mobileTarget : step.target;
+  return document.querySelector(selector) || document.querySelector('#pageTitle');
+}
+
+function positionSiteTour() {
+  const backdrop = $('#modalBackdrop');
+  const modal = $('#modal');
+  const target = siteTourTarget();
+  let spotlight = $('#siteTourSpotlight');
+  if (!spotlight) {
+    spotlight = document.createElement('div');
+    spotlight.id = 'siteTourSpotlight';
+    spotlight.className = 'site-tour-spotlight';
+    spotlight.setAttribute('aria-hidden', 'true');
+    backdrop.insertBefore(spotlight, modal);
+  }
+  backdrop.classList.add('tour-active');
+  const targetRect = target.getBoundingClientRect();
+  const padding = 8;
+  Object.assign(spotlight.style, {
+    left: `${Math.max(4, targetRect.left - padding)}px`,
+    top: `${Math.max(4, targetRect.top - padding)}px`,
+    width: `${Math.max(32, targetRect.width + padding * 2)}px`,
+    height: `${Math.max(32, targetRect.height + padding * 2)}px`
+  });
+  const panelRect = modal.getBoundingClientRect();
+  const margin = 14;
+  let left;
+  let top;
+  if (window.matchMedia('(max-width: 650px)').matches) {
+    left = margin;
+    const below = window.innerHeight - targetRect.bottom;
+    top = below >= panelRect.height + 22
+      ? targetRect.bottom + 12
+      : Math.max(margin, targetRect.top - panelRect.height - 12);
+    top = Math.max(margin, Math.min(top, window.innerHeight - panelRect.height - margin));
+  } else if (targetRect.width > window.innerWidth * 0.58) {
+    left = window.innerWidth - panelRect.width - margin;
+    const below = window.innerHeight - targetRect.bottom;
+    top = below >= panelRect.height + margin
+      ? targetRect.bottom + margin
+      : targetRect.top - panelRect.height - margin;
+    top = Math.max(margin, Math.min(top, window.innerHeight - panelRect.height - margin));
+  } else {
+    left = targetRect.left < window.innerWidth / 2
+      ? targetRect.right + 18
+      : targetRect.left - panelRect.width - 18;
+    left = Math.max(margin, Math.min(left, window.innerWidth - panelRect.width - margin));
+    top = Math.max(margin, Math.min(targetRect.top - 8, window.innerHeight - panelRect.height - margin));
+  }
+  modal.style.left = `${left}px`;
+  modal.style.top = `${top}px`;
+}
+
+function restoreSiteTourPage() {
+  if (!siteTourReturnState) return null;
+  state.view = siteTourReturnState.view;
+  state.folderId = siteTourReturnState.folderId;
+  state.query = siteTourReturnState.query;
+  state.searchFields = { ...siteTourReturnState.searchFields };
+  state.selectionMode = siteTourReturnState.selectionMode;
+  state.selectedBookmarkIds = new Set(siteTourReturnState.selectedBookmarkIds);
+  state.selectedFolderIds = new Set(siteTourReturnState.selectedFolderIds);
+  state.reorderingFavorites = siteTourReturnState.reorderingFavorites;
+  const scrollY = siteTourReturnState.scrollY;
+  $('#searchInput').value = state.query;
+  siteTourReturnState = null;
+  render();
+  return scrollY;
+}
+
 function showSiteTour() {
+  siteTourReturnState = {
+    view: state.view,
+    folderId: state.folderId,
+    query: state.query,
+    searchFields: { ...state.searchFields },
+    selectionMode: state.selectionMode,
+    selectedBookmarkIds: new Set(state.selectedBookmarkIds),
+    selectedFolderIds: new Set(state.selectedFolderIds),
+    reorderingFavorites: state.reorderingFavorites,
+    scrollY: window.scrollY
+  };
   siteTourStep = 0;
   markSiteTourSeen();
-  $('#sidebar').classList.remove('open');
+  if (!$('#modalBackdrop').classList.contains('hidden') && !$('#modal').classList.contains('site-tour-modal')) closeModal();
+  setSiteTourPage();
+  if (window.matchMedia('(max-width: 650px)').matches) {
+    const targetRect = siteTourTarget().getBoundingClientRect();
+    if (targetRect.top > 220) window.scrollBy({ top: targetRect.top - 160, behavior: 'instant' });
+  }
   showModal(renderSiteTourStep());
   $('#modal').classList.add('site-tour-modal');
+  positionSiteTour();
   $('#modal').querySelector('[data-action="tour-next"]')?.focus();
 }
 
 function updateSiteTour() {
+  setSiteTourPage();
   const modal = $('#modal');
   modal.innerHTML = renderSiteTourStep();
   modal.classList.add('site-tour-modal');
+  modal.style.left = '';
+  modal.style.top = '';
+  positionSiteTour();
   modal.querySelector('[data-action="tour-next"]')?.focus();
 }
 
 function closeSiteTour() {
   markSiteTourSeen();
+  const scrollY = restoreSiteTourPage();
   closeModal();
+  if (scrollY !== null) window.scrollTo({ top: scrollY, behavior: 'instant' });
 }
 
 function loadPreferences() {
@@ -950,8 +1062,14 @@ function showModal(markup, wide = false, compactCreate = false) {
 }
 
 function closeModal() {
-  $('#modalBackdrop').classList.add('hidden');
-  $('#modal').innerHTML = '';
+  const backdrop = $('#modalBackdrop');
+  backdrop.classList.add('hidden');
+  backdrop.classList.remove('tour-active');
+  $('#siteTourSpotlight')?.remove();
+  const modal = $('#modal');
+  modal.innerHTML = '';
+  modal.style.left = '';
+  modal.style.top = '';
   document.body.classList.remove('modal-open');
 }
 
@@ -2074,7 +2192,10 @@ document.addEventListener('keydown', event => {
   }
   const card = event.target.closest?.('[data-open]');
   if (card && (event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) { event.preventDefault(); void openBookmark(card.dataset.open); }
-  if (event.key === 'Escape' && !$('#modalBackdrop').classList.contains('hidden')) closeModal();
+  if (event.key === 'Escape' && !$('#modalBackdrop').classList.contains('hidden')) {
+    if ($('#modal').classList.contains('site-tour-modal')) closeSiteTour();
+    else closeModal();
+  }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !$('#workspace').classList.contains('hidden')) { event.preventDefault(); $('#searchInput').focus(); }
 });
 
@@ -2097,7 +2218,14 @@ document.addEventListener('change', event => {
 });
 $('#clearSearch').addEventListener('click', () => performAction('clear-search'));
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
-$('#modalBackdrop').addEventListener('click', event => { if (event.target === $('#modalBackdrop')) closeModal(); });
+$('#modalBackdrop').addEventListener('click', event => {
+  if (event.target !== $('#modalBackdrop')) return;
+  if ($('#modal').classList.contains('site-tour-modal')) closeSiteTour();
+  else closeModal();
+});
+window.addEventListener('resize', () => {
+  if (!$('#modalBackdrop').classList.contains('hidden') && $('#modal').classList.contains('site-tour-modal')) positionSiteTour();
+});
 window.addEventListener('offline', () => $('#offlineBanner').classList.remove('hidden'));
 window.addEventListener('online', () => $('#offlineBanner').classList.add('hidden'));
 if (!navigator.onLine) $('#offlineBanner').classList.remove('hidden');
