@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-cover-edit-crop-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=folder-cover-original-20261219';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
@@ -16,6 +16,8 @@ let pendingFolderCoverRemoval = false;
 let folderCoverEditorVersion = 0;
 const folderCoverBlobs = new Map();
 const folderCoverUrls = new Map();
+const folderCoverSourceBlobs = new Map();
+const folderCoverSourceIsOriginal = new Map();
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
 let siteTourStep = 0;
@@ -536,10 +538,14 @@ async function loadLocalFolderCovers(uid) {
     for (const url of folderCoverUrls.values()) URL.revokeObjectURL(url);
     folderCoverUrls.clear();
     folderCoverBlobs.clear();
+    folderCoverSourceBlobs.clear();
+    folderCoverSourceIsOriginal.clear();
     for (const row of userRows) {
       if (!validFolderIds.has(row.folderId) || !(row.blob instanceof Blob)) continue;
       folderCoverBlobs.set(row.folderId, row.blob);
       folderCoverUrls.set(row.folderId, URL.createObjectURL(row.blob));
+      if (row.sourceBlob instanceof Blob) folderCoverSourceBlobs.set(row.folderId, row.sourceBlob);
+      if (row.sourceIsOriginal === true) folderCoverSourceIsOriginal.set(row.folderId, true);
     }
     if (staleKeys.length) {
       const cleanup = db.transaction(LOCAL_FOLDER_COVER_STORE, 'readwrite');
@@ -552,19 +558,23 @@ async function loadLocalFolderCovers(uid) {
     // Local folder images are optional; keep the cloud-backed folder list usable.
   }
 }
-async function saveLocalFolderCover(folderId, blob) {
+async function saveLocalFolderCover(folderId, blob, sourceBlob = null, sourceIsOriginal = false) {
   const uid = state.user?.uid;
   if (!uid || !folderId || !blob) throw new Error('無法辨識目前帳號或資料夾。');
   const db = await openLocalFolderCoverDb();
   const key = `${uid}:${folderId}`;
   const transaction = db.transaction(LOCAL_FOLDER_COVER_STORE, 'readwrite');
   const done = indexedDbTransactionDone(transaction);
-  transaction.objectStore(LOCAL_FOLDER_COVER_STORE).put({ key, uid, folderId, blob });
+  transaction.objectStore(LOCAL_FOLDER_COVER_STORE).put({ key, uid, folderId, blob, ...(sourceBlob instanceof Blob ? { sourceBlob, sourceIsOriginal: Boolean(sourceIsOriginal) } : {}) });
   await done;
   const previousUrl = folderCoverUrls.get(folderId);
   if (previousUrl) URL.revokeObjectURL(previousUrl);
   folderCoverBlobs.set(folderId, blob);
   folderCoverUrls.set(folderId, URL.createObjectURL(blob));
+  if (sourceBlob instanceof Blob) folderCoverSourceBlobs.set(folderId, sourceBlob);
+  else folderCoverSourceBlobs.delete(folderId);
+  if (sourceBlob instanceof Blob && sourceIsOriginal) folderCoverSourceIsOriginal.set(folderId, true);
+  else folderCoverSourceIsOriginal.delete(folderId);
 }
 async function removeLocalFolderCover(folderId) {
   const uid = state.user?.uid;
@@ -578,6 +588,8 @@ async function removeLocalFolderCover(folderId) {
   if (previousUrl) URL.revokeObjectURL(previousUrl);
   folderCoverUrls.delete(folderId);
   folderCoverBlobs.delete(folderId);
+  folderCoverSourceBlobs.delete(folderId);
+  folderCoverSourceIsOriginal.delete(folderId);
 }
 function clearPendingFolderCover() {
   folderCoverEditorVersion += 1;
@@ -658,7 +670,13 @@ async function folderCoverSaveSelection(existingFolderId = null) {
   const blob = pendingFolderCoverCrop?.dirty
     ? await renderFolderCoverCrop(pendingFolderCoverCrop)
     : (!pendingFolderCoverRemoval ? (existingBlob || null) : null);
-  return { blob, remove: pendingFolderCoverRemoval || Boolean(existingBlob && !blob) };
+  const sourceBlob = pendingFolderCoverRemoval
+    ? null
+    : (pendingFolderCoverCrop?.sourceBlob || (existingFolderId ? folderCoverSourceBlobs.get(existingFolderId) : null));
+  const sourceIsOriginal = pendingFolderCoverRemoval
+    ? false
+    : (pendingFolderCoverCrop?.sourceIsOriginal || (existingFolderId ? folderCoverSourceIsOriginal.get(existingFolderId) === true : false));
+  return { blob, sourceBlob, sourceIsOriginal, remove: pendingFolderCoverRemoval || Boolean(existingBlob && !blob) };
 }
 async function tryFolderCoverSaveSelection(existingFolderId = null) {
   try { return await folderCoverSaveSelection(existingFolderId); }
@@ -667,7 +685,7 @@ async function tryFolderCoverSaveSelection(existingFolderId = null) {
 async function applyLocalFolderCover(folderId, selection) {
   if (!selection.blob) return true;
   try {
-    await saveLocalFolderCover(folderId, selection.blob);
+    await saveLocalFolderCover(folderId, selection.blob, selection.sourceBlob, selection.sourceIsOriginal);
     render();
     return true;
   } catch {
@@ -719,7 +737,7 @@ function folderCoverPicker(folderId = null) {
   clearPendingFolderCover();
   const existingImage = folderId ? folderCoverUrls.get(folderId) : null;
   const preview = existingImage ? `<img src="${esc(existingImage)}" alt="">` : '<span>封面預覽</span>';
-  return `<fieldset class="form-field folder-cover-field"><legend>資料夾封面</legend><div class="folder-cover-editor-preview" id="folderCoverEditorPreview" aria-hidden="true">${preview}</div><div class="folder-cover-crop-tools hidden" id="folderCoverCropTools"><label for="folderCoverZoom">縮放</label><input id="folderCoverZoom" type="range" min="1" max="3" step="0.05" value="1" aria-label="調整封面圖片縮放"><small>拖曳圖片可調整位置</small><button type="button" class="small-button" id="resetFolderCoverCrop">重設取景</button></div><div class="folder-cover-upload-row"><label class="small-button folder-cover-upload-button" for="folderCoverUpload">上傳圖片<input id="folderCoverUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label><button type="button" class="small-button" id="removeFolderCover">移除封面</button><small id="folderCoverUploadStatus" aria-live="polite">${existingImage ? '使用此瀏覽器儲存的封面。' : '只儲存在目前瀏覽器，不會同步到其他裝置。'}</small></div><small class="field-hint">拖曳圖片調整裁切範圍；預覽會套用與資料夾橫幅相同的比例和淡化效果。支援 PNG、JPG、WebP、GIF、AVIF，圖片上限 5 MB。</small></fieldset>`;
+  return `<fieldset class="form-field folder-cover-field"><legend>資料夾封面</legend><div class="folder-cover-editor-preview" id="folderCoverEditorPreview" aria-hidden="true">${preview}</div><div class="folder-cover-crop-tools hidden" id="folderCoverCropTools"><label for="folderCoverZoom">縮放</label><input id="folderCoverZoom" type="range" min="1" max="3" step="0.05" value="1" aria-label="調整封面圖片縮放"><small>拖曳圖片可調整位置</small><button type="button" class="small-button" id="resetFolderCoverCrop">重設取景</button></div><div class="folder-cover-upload-row"><label class="small-button folder-cover-upload-button" for="folderCoverUpload">上傳圖片<input id="folderCoverUpload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label><button type="button" class="small-button" id="removeFolderCover">移除封面</button><small id="folderCoverUploadStatus" aria-live="polite">${existingImage ? '使用此瀏覽器儲存的封面。' : '原圖與封面都只存在目前瀏覽器。'}</small></div><small class="field-hint">拖曳圖片調整裁切範圍；預覽會套用與資料夾橫幅相同的比例和淡化效果。上傳上限 5 MB；原圖會保留，另存裁切後的封面。</small></fieldset>`;
 }
 function updateFolderCoverPreview(form, imageUrl = null) {
   const preview = form.querySelector('#folderCoverEditorPreview');
@@ -745,11 +763,11 @@ function updateFolderCoverPreview(form, imageUrl = null) {
     preview.append(placeholder);
   }
 }
-async function loadExistingFolderCoverIntoCropper(form, blob, status) {
+async function loadExistingFolderCoverIntoCropper(form, blob, sourceBlob, sourceIsOriginal, status) {
   const version = ++folderCoverEditorVersion;
-  status.textContent = '正在載入目前封面…';
+  status.textContent = sourceIsOriginal ? '正在載入已保留的原圖…' : '正在載入目前封面…';
   try {
-    const prepared = await decodeFolderCoverImage(blob);
+    const prepared = await decodeFolderCoverImage(sourceBlob || blob);
     if (version !== folderCoverEditorVersion || !form.isConnected) {
       URL.revokeObjectURL(prepared.url);
       return;
@@ -757,14 +775,16 @@ async function loadExistingFolderCoverIntoCropper(form, blob, status) {
     clearPendingFolderCover();
     pendingFolderCoverPreviewUrl = prepared.url;
     const ratio = folderCoverFrameRatio();
-    pendingFolderCoverCrop = { image: prepared.image, width: prepared.image.naturalWidth, height: prepared.image.naturalHeight, ratio, zoom: 1, offsetX: 0, offsetY: 0, dirty: false };
+    pendingFolderCoverCrop = { image: prepared.image, width: prepared.image.naturalWidth, height: prepared.image.naturalHeight, ratio, zoom: 1, offsetX: 0, offsetY: 0, dirty: false, sourceBlob: sourceBlob || blob, sourceIsOriginal: Boolean(sourceIsOriginal) };
     const size = folderCoverCropSize(pendingFolderCoverCrop);
     pendingFolderCoverCrop.offsetX = (size.frameWidth - size.width) / 2;
     pendingFolderCoverCrop.offsetY = (size.frameHeight - size.height) / 2;
     form.querySelector('#folderCoverZoom').value = '1';
     form.querySelector('#folderCoverCropTools').classList.remove('hidden');
     updateFolderCoverPreview(form);
-    status.textContent = '可拖曳調整目前封面；未調整時會沿用已儲存的圖片。';
+    status.textContent = sourceIsOriginal
+      ? '已保留原始圖片，可重新裁切；原圖只存在目前瀏覽器。'
+      : '這張封面沒有原始圖檔；可調整目前畫面，先前裁掉的部分無法恢復。';
   } catch (error) {
     if (version === folderCoverEditorVersion && form.isConnected) status.textContent = error.message || '無法載入目前封面。';
   }
@@ -843,14 +863,14 @@ function bindFolderCoverPicker(form, existingFolderId = null) {
       clearPendingFolderCover();
       pendingFolderCoverPreviewUrl = prepared.url;
       const ratio = folderCoverFrameRatio();
-      pendingFolderCoverCrop = { image: prepared.image, width: prepared.image.naturalWidth, height: prepared.image.naturalHeight, ratio, zoom: 1, offsetX: 0, offsetY: 0, dirty: true };
+      pendingFolderCoverCrop = { image: prepared.image, width: prepared.image.naturalWidth, height: prepared.image.naturalHeight, ratio, zoom: 1, offsetX: 0, offsetY: 0, dirty: true, sourceBlob: file, sourceIsOriginal: true };
       const size = folderCoverCropSize(pendingFolderCoverCrop);
       pendingFolderCoverCrop.offsetX = (size.frameWidth - size.width) / 2;
       pendingFolderCoverCrop.offsetY = (size.frameHeight - size.height) / 2;
       zoomInput.value = '1';
       cropTools.classList.remove('hidden');
       updateFolderCoverPreview(form);
-      status.textContent = '拖曳圖片調整位置，也可使用縮放；儲存後會保存在此瀏覽器。';
+      status.textContent = '拖曳圖片調整位置，也可使用縮放；原圖與封面都會只保存在此瀏覽器。';
     } catch (error) {
       status.textContent = error.message || '封面圖片處理失敗，請改選其他圖片。';
       toast(error.message || '圖片處理失敗，請改選其他圖片。', 'error');
@@ -868,7 +888,7 @@ function bindFolderCoverPicker(form, existingFolderId = null) {
     status.textContent = pendingFolderCoverRemoval ? '儲存後會移除此資料夾封面。' : '尚未設定封面圖片。';
   });
   const existingBlob = existingFolderId ? folderCoverBlobs.get(existingFolderId) : null;
-  if (existingBlob) void loadExistingFolderCoverIntoCropper(form, existingBlob, status);
+  if (existingBlob) void loadExistingFolderCoverIntoCropper(form, existingBlob, folderCoverSourceBlobs.get(existingFolderId), folderCoverSourceIsOriginal.get(existingFolderId) === true, status);
 }
 function countInFolder(folderId) { return activeBookmarks().filter(item => item.folderId === folderId).length; }
 function countFolderContents(folderId) {
