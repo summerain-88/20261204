@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-cover-view-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=folder-cover-archive-20261219';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
@@ -1498,13 +1498,47 @@ function renderSettings() {
 
   const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
   const trashCount = state.bookmarks.length - activeCount;
-  const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>下載可閱讀的完整備份檔，並保存目前資料副本。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序，以及目前瀏覽器的外觀偏好。</small></div><div class="setting-note">檔案在瀏覽器中產生，不會上傳至雲端。內容包含收藏網址與備註，請妥善保管。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（HTML）</button></div></section>';
+  const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>下載可閱讀的完整備份檔，並保存目前資料副本。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序、外觀偏好，以及目前瀏覽器的封面圖片與可用原圖。</small></div><div class="setting-note">若原圖仍保存在此瀏覽器，會一併嵌入備份；圖片較多時檔案會較大。備份只在瀏覽器中產生，不會上傳至雲端。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（HTML）</button></div></section>';
   $('.settings-side-stack').insertAdjacentHTML('beforeend', backupCard);
 }
 
-function downloadAccountBackup() {
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('讀取封面圖片失敗。'));
+    reader.readAsDataURL(blob);
+  });
+}
+async function collectFolderCoverBackupRecords(folderIds = state.folders.map(folder => folder.id)) {
+  const records = [];
+  for (const folderId of folderIds) {
+    const coverBlob = folderCoverBlobs.get(folderId);
+    if (!coverBlob) continue;
+    const sourceBlob = folderCoverSourceBlobs.get(folderId) || null;
+    const cropSourceBlob = folderCoverCropSourceBlobs.get(folderId) || null;
+    records.push({
+      folderId,
+      coverDataUrl: await blobToDataUrl(coverBlob),
+      sourceDataUrl: sourceBlob ? await blobToDataUrl(sourceBlob) : null,
+      sourceIsOriginal: folderCoverSourceIsOriginal.get(folderId) === true,
+      cropSourceDataUrl: cropSourceBlob ? await blobToDataUrl(cropSourceBlob) : null,
+      cropRect: folderCoverCropRects.get(folderId) || null
+    });
+  }
+  return records;
+}
+async function downloadAccountBackup() {
   const now = new Date();
   const date = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  let folderCovers;
+  try {
+    toast('正在準備完整備份…');
+    folderCovers = await collectFolderCoverBackupRecords();
+  } catch (error) {
+    toast(error.message || '封面圖片無法加入備份，請稍後再試。', 'error');
+    return;
+  }
   const backup = {
     format: 'shiye-account-backup',
     version: 1,
@@ -1512,6 +1546,7 @@ function downloadAccountBackup() {
     data: {
       folders: state.folders.map(folder => ({ ...folder })),
       bookmarks: state.bookmarks.map(bookmark => ({ ...bookmark })),
+      folderCovers,
     },
     browserPreferences: {
       preferences: { ...preferences },
@@ -1519,6 +1554,7 @@ function downloadAccountBackup() {
       bookmarkSortBy: state.sortBy,
     },
   };
+  const folderCoverUrlsForBackup = new Map(folderCovers.map(cover => [cover.folderId, cover.coverDataUrl]));
   const active = state.bookmarks.filter(item => !item.deletedAt);
   const trashed = state.bookmarks.filter(item => item.deletedAt);
   const renderEntry = item => {
@@ -1534,7 +1570,9 @@ function downloadAccountBackup() {
     .sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant'))
     .map(folder => {
       const items = active.filter(item => item.folderId === folder.id);
-      return '<section class="folder"><h2>' + esc(folderPath(folder.id, state.folders)) + '</h2>' + (items.length ? items.map(renderEntry).join('') : '<p class="empty">這個資料夾目前沒有網頁。</p>') + '</section>';
+      const coverUrl = folderCoverUrlsForBackup.get(folder.id);
+      const coverImage = coverUrl ? '<img src="' + esc(coverUrl) + '" alt="資料夾封面" style="width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-bottom:12px">' : '';
+      return '<section class="folder">' + coverImage + '<h2>' + esc(folderPath(folder.id, state.folders)) + '</h2>' + (items.length ? items.map(renderEntry).join('') : '<p class="empty">這個資料夾目前沒有網頁。</p>') + '</section>';
     }).join('');
   const unfiled = active.filter(item => !state.folders.some(folder => folder.id === item.folderId));
   const unfiledSection = unfiled.length ? '<section class="folder"><h2>未分類</h2>' + unfiled.map(renderEntry).join('') + '</section>' : '';
@@ -1569,7 +1607,7 @@ function renderFaq() {
       ['如何移動多個網頁或資料夾？', '按「多選整理」，勾選項目後選擇「移動網頁」或「移動資料夾」。資料夾需在相同層級選取。'],
       ['可以怎麼排序網頁和資料夾？', '資料夾與網頁各自有排序選單。資料夾可依自訂順序、名稱或建立時間排序；網頁可依標籤、名稱、收藏時間或最近開啟排序。'],
       ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。'],
-      ['如何匯出資料夾？', '在資料夾右側按「⋮」並選「匯出資料夾」，可下載分享頁 HTML 或瀏覽器書籤 HTML，並選擇要包含的資料夾層級、網頁名稱、標籤與備註。標籤和備註只支援分享頁 HTML。']
+      ['如何匯出資料夾？', '在資料夾右側按「⋮」並選「匯出資料夾」，可下載分享頁 HTML 或瀏覽器書籤 HTML，並選擇要包含的資料夾層級、網頁名稱、標籤、備註與封面圖片。封面圖片、標籤和備註只支援分享頁 HTML。']
     ]],
     ['回收桶', [
       ['移到回收桶的網頁可以還原嗎？', `可以。網頁會在回收桶保留 ${TRASH_DAYS} 天；期限內可還原，也可選擇永久刪除。超過期限後會自動清除。`]
@@ -1583,7 +1621,7 @@ function renderFaq() {
       ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
       ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。'],
-      ['如何下載收藏備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。檔案可在瀏覽器離線檢視，並包含未顯示的完整備份資料，請自行妥善保存。']
+      ['如何下載收藏備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。檔案可在瀏覽器離線檢視，並包含未顯示的完整備份資料與目前瀏覽器的封面原圖，圖片較多時檔案會較大，請自行妥善保存。']
     ]]
   ];
   const renderQuestions = questions => questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('');
@@ -2114,16 +2152,18 @@ function folderShareBookmark(item, options) {
   return `<li>${link}${tags}${notes}</li>`;
 }
 
-function folderShareSection(folder, options) {
+function folderShareSection(folder, options, coverDataUrls = new Map(), isRoot = false) {
   const bookmarks = sortedFolderBookmarks(folder.id);
   const bookmarkList = bookmarks.length ? `<ul>${bookmarks.map(item => folderShareBookmark(item, options)).join('')}</ul>` : '<p class="empty">這個資料夾沒有直接收藏的網頁。</p>';
-  const children = childFolders(folder.id).map(child => folderShareSection(child, options)).join('');
-  const heading = options.includeFolderStructure ? `<h2>${esc(folderIconEmoji(folder))} ${esc(folder.name)}</h2>` : '';
-  return `<section class="folder">${heading}${bookmarkList}${children}</section>`;
+  const children = childFolders(folder.id).map(child => folderShareSection(child, options, coverDataUrls)).join('');
+  const heading = options.includeFolderStructure && !isRoot ? `<h2>${esc(folderIconEmoji(folder))} ${esc(folder.name)}</h2>` : '';
+  const coverDataUrl = options.includeCovers && options.includeFolderStructure ? coverDataUrls.get(folder.id) : null;
+  const cover = coverDataUrl ? `<img class="folder-cover-image" src="${esc(coverDataUrl)}" alt="${esc(folder.name)} 資料夾封面">` : '';
+  return `<section class="folder">${cover}${heading}${bookmarkList}${children}</section>`;
 }
 
-function folderShareContent(folder, options) {
-  if (options.includeFolderStructure) return folderShareSection(folder, options);
+function folderShareContent(folder, options, coverDataUrls = new Map()) {
+  if (options.includeFolderStructure) return folderShareSection(folder, options, coverDataUrls, true);
   const includedIds = folderDescendants(folder.id, state.folders);
   const bookmarks = activeBookmarks().filter(item => item.folderId && includedIds.has(item.folderId)).sort((a, b) => (a.title || a.url).localeCompare(b.title || b.url, 'zh-Hant'));
   return bookmarks.length ? `<section class="folder"><ul>${bookmarks.map(item => folderShareBookmark(item, options)).join('')}</ul></section>` : '<section class="folder"><p class="empty">這個資料夾沒有網頁。</p></section>';
@@ -2157,7 +2197,8 @@ function openFolderExportDialog(id) {
   const descendants = folderDescendants(id, state.folders);
   const bookmarkCount = activeBookmarks().filter(item => item.folderId && descendants.has(item.folderId)).length;
   const folderCount = descendants.size;
-  showModal(`${modalHeader('EXPORT FOLDER', '匯出資料夾', `「${folder.name}」及其子資料夾，共 ${folderCount} 個資料夾、${bookmarkCount} 個網頁。`)}<fieldset class="folder-export-content-options"><legend>選擇要放進匯出檔案的內容</legend><label class="folder-export-check"><input id="exportIncludeFolders" type="checkbox" checked><span><strong>資料夾名稱與層級</strong><small>取消後只列出網址，不顯示資料夾名稱。</small></span></label><label class="folder-export-check"><input id="exportIncludeTitles" type="checkbox" checked><span><strong>網頁名稱</strong><small>取消後以網址作為連結文字。</small></span></label><label class="folder-export-check"><input id="exportIncludeTags" type="checkbox" checked><span><strong>標籤</strong><small>只適用於分享頁 HTML。</small></span></label><label class="folder-export-check"><input id="exportIncludeNotes" type="checkbox" checked><span><strong>備註</strong><small>只適用於分享頁 HTML。</small></span></label></fieldset><div class="folder-export-options"><button type="button" class="folder-export-option" data-action="folder-export-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▤</span><strong>分享頁 HTML</strong><small>用瀏覽器開啟，支援網頁名稱、標籤、備註與資料夾層級。</small><span class="folder-export-cta">下載分享頁　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-bookmarks" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▣</span><strong>瀏覽器書籤 HTML</strong><small>可匯入 Chrome、Edge、Firefox 或拾頁；不支援標籤與備註。</small><span class="folder-export-cta">下載書籤檔　↗</span></button></div><p class="folder-export-note">預設包含全部內容；取消勾選的資料不會放進檔案。選擇只匯出網址時，也不會在檔名或頁面標題留下資料夾名稱。</p>`, true);
+  const coverCount = [...descendants].filter(folderId => folderCoverBlobs.has(folderId)).length;
+  showModal(`${modalHeader('EXPORT FOLDER', '匯出資料夾', `「${folder.name}」及其子資料夾，共 ${folderCount} 個資料夾、${bookmarkCount} 個網頁。`)}<fieldset class="folder-export-content-options"><legend>選擇要放進匯出檔案的內容</legend><label class="folder-export-check"><input id="exportIncludeFolders" type="checkbox" checked><span><strong>資料夾名稱與層級</strong><small>取消後只列出網址，不顯示資料夾名稱。</small></span></label><label class="folder-export-check"><input id="exportIncludeTitles" type="checkbox" checked><span><strong>網頁名稱</strong><small>取消後以網址作為連結文字。</small></span></label><label class="folder-export-check"><input id="exportIncludeTags" type="checkbox" checked><span><strong>標籤</strong><small>只適用於分享頁 HTML。</small></span></label><label class="folder-export-check"><input id="exportIncludeNotes" type="checkbox" checked><span><strong>備註</strong><small>只適用於分享頁 HTML。</small></span></label><label class="folder-export-check"><input id="exportIncludeCovers" type="checkbox" checked><span><strong>資料夾封面圖片</strong><small>只適用分享頁 HTML；會嵌入 ${coverCount} 張封面，不包含原圖。</small></span></label></fieldset><div class="folder-export-options"><button type="button" class="folder-export-option" data-action="folder-export-share" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▤</span><strong>分享頁 HTML</strong><small>用瀏覽器開啟，支援網頁名稱、標籤、備註、封面與資料夾層級。</small><span class="folder-export-cta">下載分享頁　↗</span></button><button type="button" class="folder-export-option" data-action="folder-export-bookmarks" data-id="${esc(id)}"><span class="folder-export-icon" aria-hidden="true">▣</span><strong>瀏覽器書籤 HTML</strong><small>可匯入 Chrome、Edge、Firefox 或拾頁；不支援標籤、備註與封面。</small><span class="folder-export-cta">下載書籤檔　↗</span></button></div><p class="folder-export-note">預設包含全部內容；取消勾選的資料不會放進檔案。只列出網址時，也不會在檔名或頁面標題留下資料夾名稱。</p>`, true);
 }
 
 function folderExportOptions() {
@@ -2166,16 +2207,18 @@ function folderExportOptions() {
     includeTitles: $('#exportIncludeTitles')?.checked ?? true,
     includeTags: $('#exportIncludeTags')?.checked ?? true,
     includeNotes: $('#exportIncludeNotes')?.checked ?? true,
+    includeCovers: $('#exportIncludeCovers')?.checked ?? true,
   };
 }
 
-function downloadFolderExport(id, format, options = { includeFolderStructure: true, includeTitles: true, includeTags: true, includeNotes: true }) {
+async function downloadFolderExport(id, format, options = { includeFolderStructure: true, includeTitles: true, includeTags: true, includeNotes: true, includeCovers: true }) {
   const folder = getFolder(id);
   if (!folder) return toast('找不到要匯出的資料夾。', 'error');
   const exportName = options.includeFolderStructure ? folder.name : '網頁連結';
   const safeName = (exportName || '資料夾').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/\s+/g, ' ').replace(/[. ]+$/g, '').slice(0, 80) || '資料夾';
   let markup;
   let suffix;
+  const coverDataUrls = new Map();
   if (format === 'share') {
     suffix = '分享頁';
     const descendants = folderDescendants(id, state.folders);
@@ -2183,7 +2226,17 @@ function downloadFolderExport(id, format, options = { includeFolderStructure: tr
     const title = options.includeFolderStructure ? folder.name : '網頁連結';
     const heading = options.includeFolderStructure ? `${esc(folderIconEmoji(folder))} ${esc(folder.name)}` : '網頁連結';
     const description = options.includeFolderStructure ? `包含 ${descendants.size} 個資料夾與 ${bookmarkCount} 個網頁` : `共 ${bookmarkCount} 個網址`;
-    markup = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}｜拾頁資料夾分享</title><style>*{box-sizing:border-box}body{margin:0;padding:28px 16px;background:#f5f7f3;color:#263a30;font:16px/1.65 system-ui,-apple-system,"Noto Sans TC",sans-serif}main{width:min(100%,880px);margin:auto}.page-header{margin-bottom:20px;padding:24px;border:1px solid #e2e9e1;border-radius:16px;background:#fff}.page-header p{margin:0;color:#789083;font-size:13px}.page-header h1{margin:5px 0;font-size:28px}.folder{margin:14px 0;padding:18px;border:1px solid #e2e9e1;border-radius:12px;background:#fff}.folder .folder{margin:12px 0 0 14px;background:#fbfcfa}.folder h2{margin:0 0 10px;font-size:19px}.folder ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}.folder li{padding:10px 12px;border-radius:8px;background:#f7f9f6}.folder a{color:#285c47;font-weight:600;text-decoration:none;overflow-wrap:anywhere}.folder a:hover{text-decoration:underline}.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.tags span{padding:1px 8px;border-radius:20px;background:#e9f0e9;color:#58705d;font-size:12px}.folder li p{margin:5px 0 0;color:#738078;font-size:14px;white-space:pre-wrap}.empty{margin:0;color:#89958d;font-size:14px}.footer{margin:20px 0;color:#8b978f;text-align:center;font-size:12px}@media(max-width:520px){body{padding:16px 10px}.page-header,.folder{padding:14px}.folder .folder{margin-left:5px}.page-header h1{font-size:23px}}</style></head><body><main><header class="page-header"><p>由拾頁匯出的資料夾</p><h1>${heading}</h1><p>${description}</p></header>${folderShareContent(folder, options)}<p class="footer">以拾頁匯出 · 網頁連結由原網站提供</p></main></body></html>`;
+    if (options.includeCovers && options.includeFolderStructure) {
+      try {
+        for (const folderId of descendants) {
+          const coverBlob = folderCoverBlobs.get(folderId);
+          if (coverBlob) coverDataUrls.set(folderId, await blobToDataUrl(coverBlob));
+        }
+      } catch (error) {
+        return toast(error.message || '封面圖片無法加入分享頁。', 'error');
+      }
+    }
+    markup = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}｜拾頁資料夾分享</title><style>*{box-sizing:border-box}body{margin:0;padding:28px 16px;background:#f5f7f3;color:#263a30;font:16px/1.65 system-ui,-apple-system,"Noto Sans TC",sans-serif}main{width:min(100%,880px);margin:auto}.page-header{margin-bottom:20px;padding:24px;border:1px solid #e2e9e1;border-radius:16px;background:#fff}.page-header p{margin:0;color:#789083;font-size:13px}.page-header h1{margin:5px 0;font-size:28px}.folder{margin:14px 0;padding:18px;border:1px solid #e2e9e1;border-radius:12px;background:#fff}.folder .folder{margin:12px 0 0 14px;background:#fbfcfa}.folder h2{margin:0 0 10px;font-size:19px}.folder-cover-image{display:block;width:100%;max-height:180px;margin:0 0 12px;border-radius:9px;object-fit:cover}.folder ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}.folder li{padding:10px 12px;border-radius:8px;background:#f7f9f6}.folder a{color:#285c47;font-weight:600;text-decoration:none;overflow-wrap:anywhere}.folder a:hover{text-decoration:underline}.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.tags span{padding:1px 8px;border-radius:20px;background:#e9f0e9;color:#58705d;font-size:12px}.folder li p{margin:5px 0 0;color:#738078;font-size:14px;white-space:pre-wrap}.empty{margin:0;color:#89958d;font-size:14px}.footer{margin:20px 0;color:#8b978f;text-align:center;font-size:12px}@media(max-width:520px){body{padding:16px 10px}.page-header,.folder{padding:14px}.folder .folder{margin-left:5px}.page-header h1{font-size:23px}}</style></head><body><main><header class="page-header"><p>由拾頁匯出的資料夾</p><h1>${heading}</h1><p>${description}</p></header>${folderShareContent(folder, options, coverDataUrls)}<p class="footer">以拾頁匯出 · 網頁連結由原網站提供</p></main></body></html>`;
   } else {
     suffix = '書籤';
     markup = `<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>拾頁匯出的書籤</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n${bookmarkHtmlContent(folder, options)}\n</DL><p>`;
@@ -2646,13 +2699,13 @@ async function performAction(action, id, button) {
     case 'mobile-create-folder': closeMobileAddMenu(); openCreateFolderDialog(id || null); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
-    case 'download-account-backup': downloadAccountBackup(); break;
+    case 'download-account-backup': await downloadAccountBackup(); break;
     case 'search-filters': openSearchFilters(); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
     case 'folder-export': openFolderExportDialog(id); break;
-    case 'folder-export-share': downloadFolderExport(id, 'share', folderExportOptions()); break;
-    case 'folder-export-bookmarks': downloadFolderExport(id, 'bookmarks', folderExportOptions()); break;
+    case 'folder-export-share': await downloadFolderExport(id, 'share', folderExportOptions()); break;
+    case 'folder-export-bookmarks': await downloadFolderExport(id, 'bookmarks', folderExportOptions()); break;
     case 'folder-back': {
       const parentId = getFolder(state.folderId)?.parentId || null;
       switchView('all', parentId);
