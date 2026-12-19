@@ -340,6 +340,7 @@ function closeSiteTour() {
   window.clearInterval(siteTourHighlightTimer);
   siteTourHighlightTimer = null;
   const scrollY = restoreSiteTourPage();
+  $('#sidebar').classList.remove('open');
   closeModal();
   if (scrollY !== null) window.scrollTo({ top: scrollY, behavior: 'instant' });
 }
