@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-transfer-permissionfix-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=full-backup-import-20261219';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
@@ -1579,7 +1579,7 @@ function renderFaq() {
       ['可以怎麼排序網頁和資料夾？', '資料夾與網頁各自有排序選單。資料夾可依自訂順序、名稱或建立時間排序；網頁可依標籤、名稱、收藏時間或最近開啟排序。'],
       ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。'],
       ['如何匯出或搬移資料夾？', '在資料夾右側按「⋮」並選「匯出資料夾」。分享頁 HTML 可供瀏覽並包含所選的標籤、備註和封面；「拾頁搬移檔」可匯入其他拾頁帳號，並在匯入時勾選資料夾或個別網頁。搬移檔不包含封面。'],
-      ['如何把資料夾匯入另一個拾頁帳號？', '原帳號在資料夾右側按「⋮」→「匯出資料夾」→「拾頁搬移檔」。目的帳號按「匯入書籤」後選「選擇拾頁搬移檔」，即可勾選要匯入的資料夾或個別網頁。封面不會隨搬移檔匯入。']
+      ['如何把資料匯入另一個拾頁帳號？', '在目的帳號按「匯入書籤」→「選擇拾頁搬移檔或完整備份」，可選資料夾匯出的 JSON 搬移檔，或偏好設定下載的完整備份 HTML。預覽後可勾選資料夾與網頁；完整備份也能選擇匯入回收桶項目，以及是否套用外觀與排序偏好。匯入會合併資料，相同網址略過、不覆寫現有收藏；封面不匯入。']
     ]],
     ['回收桶', [
       ['移到回收桶的網頁可以還原嗎？', `可以。網頁會在回收桶保留 ${TRASH_DAYS} 天；期限內可還原，也可選擇永久刪除。超過期限後會自動清除。`]
@@ -1590,10 +1590,10 @@ function renderFaq() {
     ]],
     ['偏好設定', [
       ['字體大小與卡片編排要在哪裡調整？', '到「偏好設定」的「外觀與編排」，可為首頁常用與所有網頁各自選擇卡片或清單，並調整項目留白、字體大小和桌面版每列欄數。平板與手機會依螢幕自動排版。'],
-      ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。'],
+      ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。匯入完整備份時可選擇套用備份內的偏好設定。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
       ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。'],
-      ['如何下載收藏備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。檔案可在瀏覽器離線檢視，並包含完整備份資料；資料夾封面只儲存在目前瀏覽器。請自行妥善保存備份檔。']
+      ['如何下載或還原完整備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。HTML 可離線檢視；要還原到同帳號或另一帳號，按「匯入書籤」→「選擇拾頁搬移檔或完整備份」，選擇這份 HTML，預覽後勾選要匯入的資料。相同網址會略過、不覆寫現有收藏；封面不包含在備份匯入中。']
     ]]
   ];
   const renderQuestions = questions => questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('');
@@ -2503,7 +2503,7 @@ function confirmPermanentDelete(item) {
 
 function openFolderTransferImport() {
   const initialFolderId = state.folders.some(folder => folder.id === state.folderId) ? state.folderId : null;
-  showModal(`${modalHeader('IMPORT SHIYE FILE', '匯入拾頁搬移檔', '選取搬移檔後，可勾選要帶入的資料夾或個別網頁。封面不包含在搬移檔內。')}<label class="import-dropzone" for="folderTransferFile"><span class="upload-icon">⇄</span><strong>選擇拾頁搬移檔</strong><small>支援從資料夾匯出功能下載的 .json 檔</small><input id="folderTransferFile" type="file" accept=".json,application/json"></label><div class="form-field import-target"><div class="folder-location-label-row"><label for="transferDestination">匯入位置</label><button type="button" class="small-button" id="toggleTransferDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button></div><input id="transferDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="transferDestination"></select><small class="field-hint" id="transferDestinationHint">搬移檔中的資料夾會放在此位置下；同名資料夾會沿用。</small></div><div class="transfer-import-summary hidden" id="transferImportSummary"></div><div class="transfer-selection-toolbar hidden" id="transferSelectionToolbar"><span>勾選要匯入的內容</span><button type="button" class="small-button" id="transferSelectAll">全選</button><button type="button" class="small-button" id="transferSelectNone">清除選取</button></div><div class="transfer-import-tree hidden" id="transferImportTree"></div><p class="field-error hidden" id="transferImportError"></p><div class="import-progress hidden" id="transferImportProgress"><div class="progress-label"><span id="transferProgressText">準備匯入…</span><span id="transferProgressCounts"></span></div><progress id="transferProgressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmFolderTransferImport" disabled>確認匯入</button></div>`, true);
+  showModal(`${modalHeader('IMPORT SHIYE FILE', '匯入拾頁資料', '可匯入資料夾搬移檔或完整備份 HTML，預覽後勾選要帶入的資料夾與網頁。匯入採合併方式，相同網址會略過，不會覆寫現有收藏；封面不匯入。')}<label class="import-dropzone" for="folderTransferFile"><span class="upload-icon">⇄</span><strong>選擇拾頁搬移檔或完整備份</strong><small>支援資料夾匯出的 .json，或偏好設定下載的完整備份 .html</small><input id="folderTransferFile" type="file" accept=".json,.html,.htm,application/json,text/html"></label><div class="form-field import-target"><div class="folder-location-label-row"><label for="transferDestination">匯入位置</label><button type="button" class="small-button" id="toggleTransferDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button></div><input id="transferDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="transferDestination"></select><small class="field-hint" id="transferDestinationHint">所選資料夾會放在此位置下；同名資料夾會沿用。</small></div><div class="transfer-backup-options hidden" id="transferBackupOptions"><label><input id="transferIncludeTrash" type="checkbox" checked><span><strong>匯入回收桶項目</strong><small>保留刪除時間與剩餘期限。</small></span></label><label><input id="transferApplyPreferences" type="checkbox"><span><strong>套用備份中的外觀與排序偏好</strong><small>只儲存在這個瀏覽器，不會同步到 Firebase。</small></span></label></div><div class="transfer-import-summary hidden" id="transferImportSummary"></div><div class="transfer-selection-toolbar hidden" id="transferSelectionToolbar"><span>勾選要匯入的內容</span><button type="button" class="small-button" id="transferSelectAll">全選</button><button type="button" class="small-button" id="transferSelectNone">清除選取</button></div><div class="transfer-import-tree hidden" id="transferImportTree"></div><p class="field-error hidden" id="transferImportError"></p><div class="import-progress hidden" id="transferImportProgress"><div class="progress-label"><span id="transferProgressText">準備匯入…</span><span id="transferProgressCounts"></span></div><progress id="transferProgressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmFolderTransferImport" disabled>確認匯入</button></div>`, true);
 
   let transfer = null;
   let folderByKey = new Map();
@@ -2512,6 +2512,7 @@ function openFolderTransferImport() {
   let bookmarksByFolder = new Map();
   let selectedFolderKeys = new Set();
   let selectedBookmarkKeys = new Set();
+  let trashedBookmarkKeys = new Set();
   let selectedDestinationId = initialFolderId;
   let invalidBookmarks = 0;
 
@@ -2523,7 +2524,16 @@ function openFolderTransferImport() {
   const importSelection = () => {
     if (!transfer) return { folders: [], bookmarks: [] };
     const folderKeys = new Set(selectedFolderKeys);
-    for (const bookmarkKey of selectedBookmarkKeys) {
+    for (const selectedFolderKey of [...folderKeys]) {
+      let folderKey = folderByKey.get(selectedFolderKey)?.parentKey || null;
+      while (folderKey && folderByKey.has(folderKey) && !folderKeys.has(folderKey)) {
+        folderKeys.add(folderKey);
+        folderKey = folderByKey.get(folderKey).parentKey || null;
+      }
+    }
+    const includeTrash = !transfer.accountBackup || $('#transferIncludeTrash').checked;
+    const bookmarkKeys = new Set([...selectedBookmarkKeys].filter(key => includeTrash || !trashedBookmarkKeys.has(key)));
+    for (const bookmarkKey of bookmarkKeys) {
       let folderKey = bookmarkByKey.get(bookmarkKey)?.folderKey || null;
       while (folderKey && folderByKey.has(folderKey) && !folderKeys.has(folderKey)) {
         folderKeys.add(folderKey);
@@ -2532,7 +2542,7 @@ function openFolderTransferImport() {
     }
     return {
       folders: transfer.folders.filter(folder => folderKeys.has(folder.key)),
-      bookmarks: transfer.bookmarks.filter(bookmark => selectedBookmarkKeys.has(bookmark.key)),
+      bookmarks: transfer.bookmarks.filter(bookmark => bookmarkKeys.has(bookmark.key)),
     };
   };
   const currentCounts = () => {
@@ -2588,12 +2598,12 @@ function openFolderTransferImport() {
   const renderTree = () => {
     const tree = $('#transferImportTree');
     if (!transfer) { tree.classList.add('hidden'); return; }
-    const renderBookmark = bookmark => `<label class="transfer-bookmark-item"><input type="checkbox" data-transfer-bookmark="${esc(bookmark.key)}" ${selectedBookmarkKeys.has(bookmark.key) ? 'checked' : ''}><span><strong>${esc(bookmark.title)}</strong><small>${esc(bookmark.url)}${bookmark.tags.length ? ` · 標籤：${esc(bookmark.tags.join('、'))}` : ''}${bookmark.notes ? ` · 備註：${esc(bookmark.notes)}` : ''}</small></span></label>`;
+    const renderBookmark = bookmark => `<label class="transfer-bookmark-item"><input type="checkbox" data-transfer-bookmark="${esc(bookmark.key)}" ${selectedBookmarkKeys.has(bookmark.key) ? 'checked' : ''} ${transfer.accountBackup && trashedBookmarkKeys.has(bookmark.key) && !$('#transferIncludeTrash').checked ? 'disabled' : ''}><span><strong>${esc(bookmark.title)}${trashedBookmarkKeys.has(bookmark.key) ? '　（回收桶）' : ''}</strong><small>${esc(bookmark.url)}${bookmark.tags.length ? ` · 標籤：${esc(bookmark.tags.join('、'))}` : ''}${bookmark.notes ? ` · 備註：${esc(bookmark.notes)}` : ''}</small></span></label>`;
     const renderFolder = folder => {
       const pages = (bookmarksByFolder.get(folder.key) || []).map(renderBookmark).join('');
       const children = (childrenByParent.get(folder.key) || []).map(renderFolder).join('');
       const subtree = collectFolderKeys(folder.key);
-      const pageKeys = subtree.flatMap(key => (bookmarksByFolder.get(key) || []).map(item => item.key));
+      const pageKeys = subtree.flatMap(key => (bookmarksByFolder.get(key) || []).map(item => item.key)).filter(key => !transfer.accountBackup || $('#transferIncludeTrash').checked || !trashedBookmarkKeys.has(key));
       const allSelected = subtree.every(key => selectedFolderKeys.has(key)) && pageKeys.every(key => selectedBookmarkKeys.has(key));
       const someSelected = subtree.some(key => selectedFolderKeys.has(key)) || pageKeys.some(key => selectedBookmarkKeys.has(key));
       const nestedCount = subtree.length - 1;
@@ -2614,7 +2624,8 @@ function openFolderTransferImport() {
     if (!transfer) { summary.classList.add('hidden'); $('#transferSelectionToolbar').classList.add('hidden'); return; }
     summary.classList.remove('hidden');
     $('#transferSelectionToolbar').classList.remove('hidden');
-    summary.innerHTML = `<strong>${esc(transfer.fileName)} · 已選 ${counts.folders} 個資料夾、${counts.selectedBookmarks} 個網頁</strong><small>${counts.newBookmarks} 個網頁可新增${counts.duplicates ? `，${counts.duplicates} 個重複網址會略過` : ''}${invalidBookmarks ? `，${invalidBookmarks} 筆無效網址已略過` : ''}。封面不包含在搬移檔內。</small>`;
+    const selectedTrashCount = [...selectedBookmarkKeys].filter(key => trashedBookmarkKeys.has(key)).length;
+    summary.innerHTML = `<strong>${esc(transfer.fileName)} · 已選 ${counts.folders} 個資料夾、${counts.selectedBookmarks} 個網頁${selectedTrashCount ? `（含回收桶 ${selectedTrashCount} 筆）` : ''}</strong><small>${counts.newBookmarks} 個網頁可新增${counts.duplicates ? `，${counts.duplicates} 個重複網址會略過` : ''}${invalidBookmarks ? `，${invalidBookmarks} 筆無效網址已略過` : ''}。這次匯入會合併資料，不會覆寫現有收藏；封面不匯入。</small>`;
     const button = $('#confirmFolderTransferImport');
     const hasSelection = counts.folders + counts.selectedBookmarks > 0;
     button.disabled = !hasSelection || $('#transferDestination').disabled;
@@ -2625,7 +2636,7 @@ function openFolderTransferImport() {
     $('#transferImportTree').querySelectorAll('[data-transfer-bookmark]').forEach(input => { input.checked = selectedBookmarkKeys.has(input.dataset.transferBookmark); });
     $('#transferImportTree').querySelectorAll('[data-transfer-folder]').forEach(input => {
       const subtree = collectFolderKeys(input.dataset.transferFolder);
-      const pageKeys = subtree.flatMap(key => (bookmarksByFolder.get(key) || []).map(item => item.key));
+      const pageKeys = subtree.flatMap(key => (bookmarksByFolder.get(key) || []).map(item => item.key)).filter(key => !transfer.accountBackup || $('#transferIncludeTrash').checked || !trashedBookmarkKeys.has(key));
       const allSelected = subtree.every(key => selectedFolderKeys.has(key)) && pageKeys.every(key => selectedBookmarkKeys.has(key));
       const someSelected = subtree.some(key => selectedFolderKeys.has(key)) || pageKeys.some(key => selectedBookmarkKeys.has(key));
       input.checked = allSelected;
@@ -2645,12 +2656,20 @@ function openFolderTransferImport() {
   $('#transferDestination').addEventListener('change', event => { selectedDestinationId = event.target.value || null; renderSummary(); });
   $('#transferSelectAll').addEventListener('click', () => {
     selectedFolderKeys = new Set(transfer?.folders.map(folder => folder.key) || []);
-    selectedBookmarkKeys = new Set(transfer?.bookmarks.map(bookmark => bookmark.key) || []);
+    selectedBookmarkKeys = new Set((transfer?.bookmarks || []).filter(bookmark => $('#transferIncludeTrash').checked || !trashedBookmarkKeys.has(bookmark.key)).map(bookmark => bookmark.key));
     refreshSelectionUi();
   });
   $('#transferSelectNone').addEventListener('click', () => {
     selectedFolderKeys.clear();
     selectedBookmarkKeys.clear();
+    refreshSelectionUi();
+  });
+  $('#transferIncludeTrash').addEventListener('change', event => {
+    for (const key of trashedBookmarkKeys) {
+      if (event.target.checked) selectedBookmarkKeys.add(key);
+      else selectedBookmarkKeys.delete(key);
+    }
+    renderTree();
     refreshSelectionUi();
   });
   $('#transferImportTree').addEventListener('click', event => {
@@ -2665,7 +2684,7 @@ function openFolderTransferImport() {
     const folderInput = event.target.closest('[data-transfer-folder]');
     if (folderInput) {
       const keys = collectFolderKeys(folderInput.dataset.transferFolder);
-      const pageKeys = keys.flatMap(key => (bookmarksByFolder.get(key) || []).map(item => item.key));
+      const pageKeys = keys.flatMap(key => (bookmarksByFolder.get(key) || []).map(item => item.key)).filter(key => $('#transferIncludeTrash').checked || !trashedBookmarkKeys.has(key));
       for (const key of keys) folderInput.checked ? selectedFolderKeys.add(key) : selectedFolderKeys.delete(key);
       for (const key of pageKeys) folderInput.checked ? selectedBookmarkKeys.add(key) : selectedBookmarkKeys.delete(key);
       refreshSelectionUi();
@@ -2682,67 +2701,124 @@ function openFolderTransferImport() {
     const file = event.target.files?.[0];
     if (!file) return;
     const error = $('#transferImportError');
+    transfer = null;
     error.classList.add('hidden');
     if (file.size > 20 * 1024 * 1024) {
-      transfer = null;
+      $('#transferBackupOptions').classList.add('hidden');
       $('#transferImportTree').classList.add('hidden');
       $('#transferImportSummary').classList.add('hidden');
       $('#transferSelectionToolbar').classList.add('hidden');
       $('#confirmFolderTransferImport').disabled = true;
-      error.textContent = '搬移檔超過 20 MB，請匯出較小的資料夾。';
+      error.textContent = '檔案超過 20 MB，請選擇較小的拾頁資料檔。';
       error.classList.remove('hidden');
       return;
     }
     try {
-      const parsed = JSON.parse(await file.text());
-      if (parsed?.format !== 'shiye-folder-transfer' || parsed?.version !== 1 || !Array.isArray(parsed?.data?.folders) || !Array.isArray(parsed?.data?.bookmarks)) throw new Error('這不是有效的拾頁搬移檔。');
-      transfer = { fileName: file.name, folders: [], bookmarks: [] };
+      const fileText = await file.text();
+      let parsed;
+      try { parsed = JSON.parse(fileText); }
+      catch {
+        const document = new DOMParser().parseFromString(fileText, 'text/html');
+        const payload = document.querySelector('#shiye-backup-data[type="application/json"]');
+        if (!payload) throw new Error('找不到拾頁完整備份資料。請選擇偏好設定下載的完整備份 HTML。');
+        try { parsed = JSON.parse(payload.textContent || ''); }
+        catch { throw new Error('完整備份中的資料格式無法讀取。'); }
+      }
+      const isFolderTransfer = parsed?.format === 'shiye-folder-transfer' && parsed?.version === 1;
+      const isAccountBackup = parsed?.format === 'shiye-account-backup' && parsed?.version === 1;
+      if ((!isFolderTransfer && !isAccountBackup) || !Array.isArray(parsed?.data?.folders) || !Array.isArray(parsed?.data?.bookmarks)) throw new Error('這不是有效的拾頁搬移檔或完整備份。');
+      const inputFolders = parsed.data.folders;
+      const inputBookmarks = parsed.data.bookmarks;
+      transfer = { fileName: file.name, folders: [], bookmarks: [], accountBackup: isAccountBackup, browserPreferences: isAccountBackup ? parsed.browserPreferences : null };
       folderByKey = new Map();
       bookmarkByKey = new Map();
       childrenByParent = new Map();
       bookmarksByFolder = new Map();
       selectedFolderKeys = new Set();
       selectedBookmarkKeys = new Set();
+      trashedBookmarkKeys = new Set();
       invalidBookmarks = 0;
-      for (const record of parsed.data.folders) {
-        const key = String(record?.key || '');
-        const parentKey = record?.parentKey ? String(record.parentKey) : '';
-        const name = String(record?.name || '').trim();
-        if (!key || folderByKey.has(key) || (parentKey && !folderByKey.has(parentKey)) || !name || name.length > 100) throw new Error('搬移檔的資料夾名稱或層級無效。');
-        const folder = { key, parentKey, name, iconId: getFolderIcon(record.iconId).id };
-        folderByKey.set(key, folder);
-        transfer.folders.push(folder);
-        if (!childrenByParent.has(parentKey)) childrenByParent.set(parentKey, []);
-        childrenByParent.get(parentKey).push(folder);
-        selectedFolderKeys.add(key);
+      const folderKeyById = new Map();
+      const normalizedFolders = inputFolders.map((record, index) => ({ record, index, sourceId: String(isAccountBackup ? record?.id || '' : record?.key || ''), sourceParentId: String(isAccountBackup ? record?.parentId || '' : record?.parentKey || '') }));
+      if (normalizedFolders.some(item => !item.sourceId) || new Set(normalizedFolders.map(item => item.sourceId)).size !== normalizedFolders.length) throw new Error('備份中的資料夾識別資料無效。');
+      const folderBySourceId = new Map(normalizedFolders.map(item => [item.sourceId, item]));
+      const sourceDepths = new Map();
+      const getSourceDepth = (id, visiting = new Set()) => {
+        if (!id) return 0;
+        if (sourceDepths.has(id)) return sourceDepths.get(id);
+        if (visiting.has(id)) throw new Error('備份中的資料夾層級有循環。');
+        const folder = folderBySourceId.get(id);
+        if (!folder) throw new Error('備份中的資料夾上層不存在。');
+        visiting.add(id);
+        const depth = getSourceDepth(folder.sourceParentId, visiting) + 1;
+        visiting.delete(id);
+        sourceDepths.set(id, depth);
+        return depth;
+      };
+      normalizedFolders.sort((a, b) => getSourceDepth(a.sourceId) - getSourceDepth(b.sourceId)
+        || a.sourceParentId.localeCompare(b.sourceParentId)
+        || (Number.isFinite(Number(a.record?.sortOrder)) ? Number(a.record.sortOrder) : a.index) - (Number.isFinite(Number(b.record?.sortOrder)) ? Number(b.record.sortOrder) : b.index)
+        || a.index - b.index);
+      const pendingFolders = new Map(normalizedFolders.map(item => [item.sourceId, item]));
+      while (pendingFolders.size) {
+        let progressed = false;
+        for (const item of [...pendingFolders.values()]) {
+          if (item.sourceParentId && !folderKeyById.has(item.sourceParentId)) {
+            if (!pendingFolders.has(item.sourceParentId)) throw new Error('備份中的資料夾上層不存在。');
+            continue;
+          }
+          const key = isAccountBackup ? `f${item.index + 1}` : item.sourceId;
+          const parentKey = item.sourceParentId ? folderKeyById.get(item.sourceParentId) : '';
+          const name = String(item.record?.name || '').trim();
+          const iconId = getFolderIcon(isAccountBackup ? getFolderIconId(item.record) : item.record?.iconId).id;
+          if (!name || name.length > 100) throw new Error('搬移檔的資料夾名稱或層級無效。');
+          const folder = { key, parentKey, name, iconId };
+          folderKeyById.set(item.sourceId, key);
+          folderByKey.set(key, folder);
+          transfer.folders.push(folder);
+          if (!childrenByParent.has(parentKey)) childrenByParent.set(parentKey, []);
+          childrenByParent.get(parentKey).push(folder);
+          selectedFolderKeys.add(key);
+          pendingFolders.delete(item.sourceId);
+          progressed = true;
+        }
+        if (!progressed) throw new Error('備份中的資料夾層級有循環或無法辨識。');
       }
       if (transfer.folders.some(folder => {
         let depth = 0;
         let current = folder;
         while (current) { depth += 1; current = current.parentKey ? folderByKey.get(current.parentKey) : null; }
         return depth > MAX_FOLDERS;
-      })) throw new Error('搬移檔包含超過兩層的資料夾。');
-      for (const [index, record] of parsed.data.bookmarks.entries()) {
-        const sourceFolderKey = record?.folderKey ? String(record.folderKey) : '';
-        if (sourceFolderKey && !folderByKey.has(sourceFolderKey)) throw new Error('搬移檔中的網頁資料夾路徑無效。');
+      })) throw new Error(`備份包含超過 ${MAX_FOLDERS} 層的資料夾。`);
+      for (const [index, record] of inputBookmarks.entries()) {
+        const sourceFolderId = String(isAccountBackup ? record?.folderId || '' : record?.folderKey || '');
+        const sourceFolderKey = sourceFolderId ? folderKeyById.get(sourceFolderId) : '';
+        if (sourceFolderId && !sourceFolderKey) throw new Error('搬移檔中的網頁資料夾路徑無效。');
         const normalized = normalizeUrlInput(record?.url);
         if (!normalized) { invalidBookmarks += 1; continue; }
         const bookmark = {
           key: `b${index + 1}`,
-          folderKey: sourceFolderKey,
+          folderKey: sourceFolderKey || '',
           title: String(record?.title || normalized.hostname).trim().slice(0, 200) || normalized.hostname,
           url: normalized.url,
           normalizedUrl: normalized.normalizedUrl,
           tags: [...new Set((Array.isArray(record?.tags) ? record.tags : []).map(tag => String(tag || '').trim()).filter(Boolean))].slice(0, 20).map(tag => tag.slice(0, 50)),
           notes: String(record?.notes || '').slice(0, 5000),
+          ...(isAccountBackup ? { source: record?.source, isFavorite: Boolean(record?.isFavorite), favoriteOrder: record?.favoriteOrder, createdAt: record?.createdAt, lastOpenedAt: record?.lastOpenedAt, openCount: record?.openCount, deletedAt: record?.deletedAt, deleteExpiresAt: record?.deleteExpiresAt, preserveHistory: true } : {}),
         };
         transfer.bookmarks.push(bookmark);
         bookmarkByKey.set(bookmark.key, bookmark);
+        if (isAccountBackup && record?.deletedAt) trashedBookmarkKeys.add(bookmark.key);
         const parentKey = sourceFolderKey || '';
         if (!bookmarksByFolder.has(parentKey)) bookmarksByFolder.set(parentKey, []);
         bookmarksByFolder.get(parentKey).push(bookmark);
         selectedBookmarkKeys.add(bookmark.key);
       }
+      const backupOptions = $('#transferBackupOptions');
+      backupOptions.classList.toggle('hidden', !isAccountBackup);
+      $('#transferIncludeTrash').checked = true;
+      $('#transferApplyPreferences').checked = false;
+      $('#transferApplyPreferences').disabled = !parsed.browserPreferences?.preferences || typeof parsed.browserPreferences.preferences !== 'object';
       renderTransferDestinations();
       renderTree();
       renderSummary();
@@ -2751,7 +2827,9 @@ function openFolderTransferImport() {
       $('#transferImportTree').classList.add('hidden');
       $('#transferImportSummary').classList.add('hidden');
       $('#transferSelectionToolbar').classList.add('hidden');
-      error.textContent = parseError.message || '無法讀取這份搬移檔。';
+      $('#transferBackupOptions').classList.add('hidden');
+      $('#transferApplyPreferences').disabled = false;
+      error.textContent = parseError.message || '無法讀取這份拾頁資料。';
       error.classList.remove('hidden');
       $('#confirmFolderTransferImport').disabled = true;
     }
@@ -2769,6 +2847,22 @@ function openFolderTransferImport() {
     $('#transferProgressBar').value = 25;
     try {
       const result = await firebaseStore.importFolderTransfer({ targetFolderId: selectedDestinationId, folders: selection.folders, bookmarks: selection.bookmarks });
+      if (transfer.accountBackup && $('#transferApplyPreferences').checked) {
+        const importedPrefs = transfer.browserPreferences?.preferences || {};
+        const allowed = {
+          theme: ['light', 'dark'], palette: ['lavender', 'ocean', 'rose', 'amber', 'forest', 'slate', 'coral'], density: ['comfortable', 'compact'],
+          homeDisplayMode: ['card', 'list'], displayMode: ['card', 'list'], bookmarkColumns: ['auto', '2', '3', '4', '5'], folderColumns: ['auto', '2', '3', '4', '5'],
+          fontSize: ['small', 'normal', 'large'], reminderDays: [30, 60, 90, 180], reminderMode: ['oldest', 'random'], anniversaryYears: ['1', '3', '5', '10', 'all'],
+        };
+        preferences = { ...DEFAULT_PREFERENCES };
+        for (const [key, values] of Object.entries(allowed)) if (values.includes(importedPrefs[key])) preferences[key] = importedPrefs[key];
+        savePreferences();
+        const folderSort = ['custom', 'name', 'newest', 'oldest'].includes(transfer.browserPreferences?.folderSortBy) ? transfer.browserPreferences.folderSortBy : 'custom';
+        const bookmarkSort = ['tag', 'title', 'recent', 'opened'].includes(transfer.browserPreferences?.bookmarkSortBy) ? transfer.browserPreferences.bookmarkSortBy : 'tag';
+        state.folderSortBy = folderSort;
+        state.sortBy = bookmarkSort;
+        try { localStorage.setItem(folderSortStorageKey(), folderSort); } catch { }
+      }
       await reload();
       $('#transferProgressBar').value = 100;
       $('#transferProgressText').textContent = '匯入完成';
@@ -2788,7 +2882,7 @@ function openFolderTransferImport() {
 
 function openImport() {
   const initialDestinationId = state.folders.some(folder => folder.id === state.folderId) ? state.folderId : null;
-  showModal(`${modalHeader('BOOKMARK IMPORT', '匯入瀏覽器書籤', '書籤檔會在瀏覽器解析；確認後，資料夾與網頁會同步至 Firebase。可選擇現有位置，或建立新資料夾。')}<label class="import-dropzone" for="bookmarkFile"><span class="upload-icon">↥</span><strong>選擇書籤 HTML 檔案</strong><small>支援 Chrome、Edge、Firefox 匯出的 .html 檔</small><input id="bookmarkFile" type="file" accept=".html,.htm,text/html"></label><div class="import-transfer-callout"><span>要匯入另一個拾頁帳號匯出的資料夾？</span><button type="button" class="small-button" data-action="import-folder-transfer">選擇拾頁搬移檔　↗</button></div><div class="form-field import-target"><div class="folder-location-label-row"><label for="importDestination">匯入位置</label><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleImportDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleImportFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><input id="importDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="importDestination"></select><small class="field-hint" id="importDestinationHint">書籤檔內的資料夾會在選定位置下重建，同名資料夾會沿用；未分類網頁會直接放入此處。</small><div class="bookmark-folder-create-panel hidden" id="importFolderCreatePanel"><label for="importFolderNewName">新資料夾名稱</label><div><input id="importFolderNewName" maxlength="100" placeholder="例如：瀏覽器書籤"><small>確認匯入時建立在目前匯入位置內，並將網頁放入新資料夾。</small></div></div></div><div id="importPreview" class="import-preview"><p class="quiet-empty">選擇檔案後會顯示解析數量、來源資料夾路徑與重複項目。</p></div><div id="importProgress" class="import-progress hidden"><div class="progress-label"><span id="progressText">準備匯入…</span><span id="progressPercent">0%</span></div><progress id="progressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmImport" disabled>確認匯入</button></div>`, true);
+  showModal(`${modalHeader('BOOKMARK IMPORT', '匯入瀏覽器書籤', '書籤檔會在瀏覽器解析；確認後，資料夾與網頁會同步至 Firebase。可選擇現有位置，或建立新資料夾。')}<label class="import-dropzone" for="bookmarkFile"><span class="upload-icon">↥</span><strong>選擇書籤 HTML 檔案</strong><small>支援 Chrome、Edge、Firefox 匯出的 .html 檔</small><input id="bookmarkFile" type="file" accept=".html,.htm,text/html"></label><div class="import-transfer-callout"><span>要匯入拾頁搬移檔或完整備份？</span><button type="button" class="small-button" data-action="import-folder-transfer">選擇拾頁資料　↗</button></div><div class="form-field import-target"><div class="folder-location-label-row"><label for="importDestination">匯入位置</label><div class="bookmark-folder-actions"><button type="button" class="small-button" id="toggleImportDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button><button type="button" class="small-button" id="toggleImportFolderCreate" aria-expanded="false">＋ 新增資料夾</button></div></div><input id="importDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="importDestination"></select><small class="field-hint" id="importDestinationHint">書籤檔內的資料夾會在選定位置下重建，同名資料夾會沿用；未分類網頁會直接放入此處。</small><div class="bookmark-folder-create-panel hidden" id="importFolderCreatePanel"><label for="importFolderNewName">新資料夾名稱</label><div><input id="importFolderNewName" maxlength="100" placeholder="例如：瀏覽器書籤"><small>確認匯入時建立在目前匯入位置內，並將網頁放入新資料夾。</small></div></div></div><div id="importPreview" class="import-preview"><p class="quiet-empty">選擇檔案後會顯示解析數量、來源資料夾路徑與重複項目。</p></div><div id="importProgress" class="import-progress hidden"><div class="progress-label"><span id="progressText">準備匯入…</span><span id="progressPercent">0%</span></div><progress id="progressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmImport" disabled>確認匯入</button></div>`, true);
   let parsed = null;
   let candidates = [];
   let selectedDestinationId = initialDestinationId;

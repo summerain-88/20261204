@@ -1,6 +1,6 @@
 import { collection, doc, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { db } from './firebase.js?v=folder-tags-favorites-20261214';
-import { MAX_FOLDERS, DEFAULT_FOLDER_ICON, getFolderIcon, getFolderIconId, folderDescendants, normalizeUrlInput } from './core.js?v=folder-icon-order-20261214';
+import { MAX_FOLDERS, MAX_FAVORITES, DEFAULT_FOLDER_ICON, getFolderIcon, getFolderIconId, folderDescendants, normalizeUrlInput } from './core.js?v=folder-icon-order-20261214';
 
 const DAY = 86400000;
 
@@ -435,10 +435,18 @@ export const firebaseStore = {
     }
 
     const knownUrls = new Set(nextBookmarks.map(item => item.normalizedUrl).filter(Boolean));
+    let favoriteCount = nextBookmarks.filter(item => !item.deletedAt && item.isFavorite).length;
     let added = 0;
     let skipped = 0;
     let failed = 0;
-    for (const record of bookmarks) {
+    const orderedBookmarks = bookmarks.map((record, index) => ({ record, index })).sort((a, b) => {
+      const aFavorite = Boolean(a.record?.isFavorite);
+      const bFavorite = Boolean(b.record?.isFavorite);
+      if (aFavorite !== bFavorite) return Number(bFavorite) - Number(aFavorite);
+      if (aFavorite && bFavorite) return (Number(a.record.favoriteOrder) || 0) - (Number(b.record.favoriteOrder) || 0) || a.index - b.index;
+      return a.index - b.index;
+    });
+    for (const { record } of orderedBookmarks) {
       const parsed = normalizeUrlInput(record?.url);
       if (!parsed) { failed += 1; continue; }
       if (knownUrls.has(parsed.normalizedUrl)) { skipped += 1; continue; }
@@ -446,6 +454,22 @@ export const firebaseStore = {
       if (sourceFolderKey && !folderIds.has(sourceFolderKey)) { failed += 1; continue; }
       const tags = [...new Set((Array.isArray(record.tags) ? record.tags : []).map(tag => String(tag || '').trim()).filter(Boolean))].slice(0, 20).map(tag => tag.slice(0, 50));
       const folderId = sourceFolderKey ? folderIds.get(sourceFolderKey) : (targetFolderId || null);
+      const importedDeletedAt = Number(record.deletedAt);
+      const importedDeleteExpiresAt = Number(record.deleteExpiresAt);
+      const isTrashed = Number.isSafeInteger(importedDeletedAt) && importedDeletedAt > 0
+        && Number.isSafeInteger(importedDeleteExpiresAt) && importedDeleteExpiresAt === importedDeletedAt + 30 * DAY;
+      if (record.deletedAt != null && !isTrashed) { failed += 1; continue; }
+      const deletedAt = isTrashed ? importedDeletedAt : null;
+      const deleteExpiresAt = isTrashed ? importedDeleteExpiresAt : null;
+      const source = ['manual', 'browser-import'].includes(record.source) ? record.source : 'browser-import';
+      const preserveHistory = record.preserveHistory === true;
+      const archivedCreatedAt = Number(record.createdAt);
+      const createdAt = preserveHistory && record.createdAt != null && Number.isSafeInteger(archivedCreatedAt) && archivedCreatedAt >= 0 && archivedCreatedAt <= now + 300000 ? archivedCreatedAt : now;
+      const archivedLastOpenedAt = Number(record.lastOpenedAt);
+      const lastOpenedAt = preserveHistory && record.lastOpenedAt != null && Number.isSafeInteger(archivedLastOpenedAt) && archivedLastOpenedAt >= 0 && archivedLastOpenedAt <= now + 300000 ? archivedLastOpenedAt : null;
+      const isFavorite = !isTrashed && Boolean(record.isFavorite) && favoriteCount < MAX_FAVORITES;
+      const favoriteOrder = isFavorite ? favoriteCount++ : null;
+      const archivedOpenCount = Number(record.openCount);
       nextBookmarks.unshift({
         id: makeId('bookmark'),
         url: parsed.url,
@@ -454,15 +478,15 @@ export const firebaseStore = {
         folderId,
         tags,
         notes: String(record.notes || '').slice(0, 5000),
-        isFavorite: false,
-        favoriteOrder: null,
-        source: 'browser-import',
-        createdAt: now,
+        isFavorite,
+        favoriteOrder,
+        source,
+        createdAt,
         updatedAt: now,
-        lastOpenedAt: null,
-        openCount: 0,
-        deletedAt: null,
-        deleteExpiresAt: null,
+        lastOpenedAt,
+        openCount: preserveHistory && Number.isSafeInteger(archivedOpenCount) && archivedOpenCount >= 0 ? Math.min(archivedOpenCount, 10000000) : 0,
+        deletedAt,
+        deleteExpiresAt,
       });
       knownUrls.add(parsed.normalizedUrl);
       added += 1;
