@@ -2503,7 +2503,7 @@ function confirmPermanentDelete(item) {
 
 function openFolderTransferImport(initialFile = null) {
   const initialFolderId = state.folders.some(folder => folder.id === state.folderId) ? state.folderId : null;
-  showModal(`${modalHeader('IMPORT SHIYE FILE', '匯入拾頁資料', '可匯入資料夾搬移檔或完整備份 HTML，預覽後勾選要帶入的資料夾與網頁。匯入採合併方式，相同網址會略過，不會覆寫現有收藏；封面不匯入。')}<label class="import-dropzone" for="folderTransferFile"><span class="upload-icon">⇄</span><strong>選擇拾頁搬移檔或完整備份</strong><small>支援資料夾匯出的 .json，或偏好設定下載的完整備份 .html</small><input id="folderTransferFile" type="file" accept=".json,.html,.htm,application/json,text/html"></label><div class="form-field import-target"><div class="folder-location-label-row"><label for="transferDestination">匯入位置</label><button type="button" class="small-button" id="toggleTransferDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button></div><input id="transferDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="transferDestination"></select><small class="field-hint" id="transferDestinationHint">所選資料夾會放在此位置下；同名資料夾會沿用。</small></div><div class="transfer-backup-options hidden" id="transferBackupOptions"><label><input id="transferIncludeTrash" type="checkbox" checked><span><strong>匯入回收桶項目</strong><small>保留刪除時間與剩餘期限。</small></span></label><label><input id="transferApplyPreferences" type="checkbox"><span><strong>套用備份中的外觀與排序偏好</strong><small>只儲存在這個瀏覽器，不會同步到 Firebase。</small></span></label></div><div class="transfer-import-summary hidden" id="transferImportSummary"></div><div class="transfer-selection-toolbar hidden" id="transferSelectionToolbar"><span>勾選要匯入的內容</span><button type="button" class="small-button" id="transferSelectAll">全選</button><button type="button" class="small-button" id="transferSelectNone">清除選取</button></div><div class="transfer-import-tree hidden" id="transferImportTree"></div><p class="field-error hidden" id="transferImportError"></p><div class="import-progress hidden" id="transferImportProgress"><div class="progress-label"><span id="transferProgressText">準備匯入…</span><span id="transferProgressCounts"></span></div><progress id="transferProgressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmFolderTransferImport" disabled>確認匯入</button></div>`, true);
+  showModal(`${modalHeader('IMPORT SHIYE FILE', '匯入拾頁資料', '預覽後可選擇要匯入的資料夾、網頁與整理資訊。匯入採合併方式，相同網址會略過，不會覆寫現有收藏；封面不匯入。')}<label class="import-dropzone" for="folderTransferFile"><span class="upload-icon">⇄</span><strong>選擇拾頁搬移檔或完整備份</strong><small>支援資料夾匯出的 .json，或偏好設定下載的完整備份 .html</small><input id="folderTransferFile" type="file" accept=".json,.html,.htm,application/json,text/html"></label><div class="form-field import-target"><div class="folder-location-label-row"><label for="transferDestination">匯入位置</label><button type="button" class="small-button" id="toggleTransferDestinationSearch" aria-expanded="false">⌕ 搜尋資料夾</button></div><input id="transferDestinationSearch" class="hidden" type="search" aria-label="搜尋匯入位置" placeholder="搜尋資料夾名稱或路徑…" autocomplete="off"><select id="transferDestination"></select><small class="field-hint" id="transferDestinationHint">所選資料夾會放在此位置下；同名資料夾會沿用。</small></div><div class="transfer-content-options hidden" id="transferContentOptions"><strong>整理資訊</strong><label><input id="transferIncludeTags" type="checkbox" checked><span><strong>匯入標籤</strong><small>取消後，匯入的網頁不會帶入標籤。</small></span></label><label><input id="transferIncludeNotes" type="checkbox" checked><span><strong>匯入備註</strong><small>取消後，匯入的網頁不會帶入備註。</small></span></label></div><div class="transfer-backup-options hidden" id="transferBackupOptions"><label><input id="transferIncludeTrash" type="checkbox" checked><span><strong>匯入回收桶項目</strong><small>保留刪除時間與剩餘期限。</small></span></label><label><input id="transferApplyPreferences" type="checkbox"><span><strong>套用備份中的外觀與排序偏好</strong><small>只儲存在這個瀏覽器，不會同步到 Firebase。</small></span></label></div><div class="transfer-import-summary hidden" id="transferImportSummary"></div><div class="transfer-selection-toolbar hidden" id="transferSelectionToolbar"><span>勾選要匯入的內容</span><button type="button" class="small-button" id="transferSelectAll">全選</button><button type="button" class="small-button" id="transferSelectNone">清除選取</button></div><div class="transfer-import-tree hidden" id="transferImportTree"></div><p class="field-error hidden" id="transferImportError"></p><div class="import-progress hidden" id="transferImportProgress"><div class="progress-label"><span id="transferProgressText">準備匯入…</span><span id="transferProgressCounts"></span></div><progress id="transferProgressBar" max="100" value="0"></progress></div><div class="modal-actions"><button class="secondary-button" data-action="close">取消</button><button class="primary-button" id="confirmFolderTransferImport" disabled>確認匯入</button></div>`, true);
 
   let transfer = null;
   let folderByKey = new Map();
@@ -2624,6 +2624,7 @@ function openFolderTransferImport(initialFile = null) {
     if (!transfer) { summary.classList.add('hidden'); $('#transferSelectionToolbar').classList.add('hidden'); return; }
     summary.classList.remove('hidden');
     $('#transferSelectionToolbar').classList.remove('hidden');
+    $('#transferContentOptions').classList.toggle('hidden', !transfer.bookmarks.length);
     const selectedTrashCount = [...selectedBookmarkKeys].filter(key => trashedBookmarkKeys.has(key)).length;
     summary.innerHTML = `<strong>${esc(transfer.fileName)} · 已選 ${counts.folders} 個資料夾、${counts.selectedBookmarks} 個網頁${selectedTrashCount ? `（含回收桶 ${selectedTrashCount} 筆）` : ''}</strong><small>${counts.newBookmarks} 個網頁可新增${counts.duplicates ? `，${counts.duplicates} 個重複網址會略過` : ''}${invalidBookmarks ? `，${invalidBookmarks} 筆無效網址已略過` : ''}。這次匯入會合併資料，不會覆寫現有收藏；封面不匯入。</small>`;
     const button = $('#confirmFolderTransferImport');
@@ -2701,9 +2702,11 @@ function openFolderTransferImport(initialFile = null) {
     if (!file) return;
     const error = $('#transferImportError');
     transfer = null;
+    $('#transferContentOptions').classList.add('hidden');
     error.classList.add('hidden');
     if (file.size > 20 * 1024 * 1024) {
       $('#transferBackupOptions').classList.add('hidden');
+      $('#transferContentOptions').classList.add('hidden');
       $('#transferImportTree').classList.add('hidden');
       $('#transferImportSummary').classList.add('hidden');
       $('#transferSelectionToolbar').classList.add('hidden');
@@ -2817,6 +2820,8 @@ function openFolderTransferImport(initialFile = null) {
       backupOptions.classList.toggle('hidden', !isAccountBackup);
       $('#transferIncludeTrash').checked = true;
       $('#transferApplyPreferences').checked = false;
+      $('#transferIncludeTags').checked = true;
+      $('#transferIncludeNotes').checked = true;
       $('#transferApplyPreferences').disabled = !parsed.browserPreferences?.preferences || typeof parsed.browserPreferences.preferences !== 'object';
       renderTransferDestinations();
       renderTree();
@@ -2827,6 +2832,7 @@ function openFolderTransferImport(initialFile = null) {
       $('#transferImportSummary').classList.add('hidden');
       $('#transferSelectionToolbar').classList.add('hidden');
       $('#transferBackupOptions').classList.add('hidden');
+      $('#transferContentOptions').classList.add('hidden');
       $('#transferApplyPreferences').disabled = false;
       error.textContent = parseError.message || '無法讀取這份拾頁資料。';
       error.classList.remove('hidden');
@@ -2847,7 +2853,12 @@ function openFolderTransferImport(initialFile = null) {
     $('#transferProgressCounts').textContent = `${selection.folders.length} 個資料夾 · ${selection.bookmarks.length} 個網頁`;
     $('#transferProgressBar').value = 25;
     try {
-      const result = await firebaseStore.importFolderTransfer({ targetFolderId: selectedDestinationId, folders: selection.folders, bookmarks: selection.bookmarks });
+      const bookmarksToImport = selection.bookmarks.map(bookmark => ({
+        ...bookmark,
+        tags: $('#transferIncludeTags').checked ? bookmark.tags : [],
+        notes: $('#transferIncludeNotes').checked ? bookmark.notes : '',
+      }));
+      const result = await firebaseStore.importFolderTransfer({ targetFolderId: selectedDestinationId, folders: selection.folders, bookmarks: bookmarksToImport });
       if (transfer.accountBackup && $('#transferApplyPreferences').checked) {
         const importedPrefs = transfer.browserPreferences?.preferences || {};
         const allowed = {
