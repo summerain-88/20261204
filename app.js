@@ -1242,8 +1242,8 @@ function weatherDescription(code) {
 function paintSidebarWeather(title, detail) {
   const titleNode = $('#sidebarWeatherTitle');
   const detailNode = $('#sidebarWeatherDetail');
-  if (titleNode) titleNode.textContent = title;
-  if (detailNode) detailNode.textContent = detail;
+  if (titleNode) { titleNode.textContent = title; titleNode.title = title; }
+  if (detailNode) { detailNode.textContent = detail; detailNode.title = detail; }
 }
 
 function showCachedWeather(city, data) {
@@ -1251,7 +1251,7 @@ function showCachedWeather(city, data) {
   const high = Number(data.daily.temperature_2m_max?.[0]);
   const low = Number(data.daily.temperature_2m_min?.[0]);
   if (![current, high, low].every(Number.isFinite)) return false;
-  paintSidebarWeather(`${city.name} · ${Math.round(current)}°`, `${weatherDescription(data.current.weather_code)} · 高 ${Math.round(high)}° / 低 ${Math.round(low)}°`);
+  paintSidebarWeather(`${city.name} ${Math.round(current)}°`, `${weatherDescription(data.current.weather_code)} · 高${Math.round(high)}° 低${Math.round(low)}°`);
   return true;
 }
 
@@ -1261,7 +1261,7 @@ function renderSidebarWeather(force = false) {
     weatherRequestVersion += 1;
     weatherLoadingCityId = '';
     weatherFailedCityId = '';
-    paintSidebarWeather('選擇城市查看天氣', '地點只會儲存在這個瀏覽器');
+    paintSidebarWeather('設定天氣', '選擇城市');
     return;
   }
 
@@ -1274,7 +1274,7 @@ function renderSidebarWeather(force = false) {
   const version = ++weatherRequestVersion;
   weatherLoadingCityId = city.id;
   weatherFailedCityId = '';
-  if (!cache) paintSidebarWeather(`${city.name} · 載入中`, '正在查詢今日天氣…');
+  if (!cache) paintSidebarWeather(`${city.name} · 載入中`, '查詢今日天氣…');
 
   const query = new URLSearchParams({
     latitude: String(city.latitude),
@@ -1299,7 +1299,7 @@ function renderSidebarWeather(force = false) {
     .catch(() => {
       if (version !== weatherRequestVersion || readWeatherLocation()?.id !== city.id) return;
       weatherFailedCityId = city.id;
-      paintSidebarWeather(`${city.name} · 暫時無法取得天氣`, '點選此處重試或更換城市');
+      paintSidebarWeather(`${city.name} · 暫無天氣`, '點選重試或更換城市');
     })
     .finally(() => {
       window.clearTimeout(timeout);
