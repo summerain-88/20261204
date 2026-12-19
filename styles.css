@@ -478,17 +478,17 @@
 @media(max-width:650px){.transfer-import-tree{max-height:33vh}.transfer-folder-check{grid-template-columns:auto minmax(50px,1fr);width:calc(100% - 20px)}.transfer-folder-check small{grid-column:2;text-align:left}}
 .bookmark-folder-create-panel>div{flex-wrap:wrap}.bookmark-folder-create-panel>div>small{flex-basis:100%;color:#89958d;font-size:calc(9px * var(--font-scale, 1));line-height:1.45}
 .daily-sidebar-card{margin:18px 1px 15px;padding:12px;border:1px solid rgba(220,235,225,.15);border-radius:11px;background:rgba(255,255,255,.055)}
-.daily-sidebar-heading{display:flex;align-items:center;gap:9px;min-width:0}
+.daily-sidebar-heading{display:flex;align-items:center;gap:4px;min-width:0}
 .daily-sidebar-heading .tip-icon svg{width:15px;height:15px;fill:none;stroke:var(--forest);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
-.daily-sidebar-heading>div{min-width:0;display:grid;gap:1px;line-height:1.35}
+.daily-sidebar-heading>div{min-width:0;flex:0 0 auto;display:grid;gap:1px;line-height:1.35}
 .daily-sidebar-heading strong{color:#eef4ee;font-size:calc(11px * var(--font-scale, 1))}
-.daily-sidebar-heading time{color:#a9beb2;font-size:calc(10px * var(--font-scale, 1));white-space:normal}
+.daily-sidebar-heading time{color:#a9beb2;font-size:calc(10px * var(--font-scale, 1));white-space:nowrap}
 .daily-sidebar-card>p{margin:9px 0 10px;color:#c2d1c5;font-size:calc(10px * var(--font-scale, 1));line-height:1.55}
 .daily-sidebar-card>p.daily-sidebar-moment{margin:-3px 0 10px;color:#a9beb2;font-size:calc(9px * var(--font-scale, 1));line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .daily-sidebar-stats{display:flex;align-items:center;justify-content:space-between;gap:7px;padding-top:8px;border-top:1px solid rgba(220,235,225,.13);color:#a9beb2;font-size:calc(8px * var(--font-scale, 1))}
 .daily-sidebar-counts{min-width:0;display:flex;align-items:center;gap:7px;flex:none;white-space:nowrap}
 .daily-sidebar-stats strong{color:#eef4ee;font-size:calc(9px * var(--font-scale, 1))}
-.daily-weather-button{width:auto;max-width:160px;min-width:0;flex:0 1 120px;margin-left:auto;padding:0;display:grid;grid-template-columns:15px minmax(0,1fr);align-items:center;gap:4px;border:0;background:transparent;color:#eef4ee;text-align:left;cursor:pointer}
+.daily-weather-button{width:auto;max-width:160px;min-width:0;flex:0 1 78px;margin-left:auto;margin-right:6px;padding:0;display:grid;grid-template-columns:15px minmax(0,1fr);align-items:center;gap:4px;border:0;background:transparent;color:#eef4ee;text-align:left;cursor:pointer}
 .daily-weather-button:hover .daily-weather-copy strong{color:#fff;text-decoration:underline;text-underline-offset:2px}
 .daily-weather-icon{width:15px;height:16px;display:grid;place-items:center;color:#d4e1d6}
 .daily-weather-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -523,7 +523,7 @@
 :root[data-theme="dark"] .weather-city-option strong{color:var(--dark-text)}
 :root[data-theme="dark"] .weather-city-option small{color:var(--dark-muted)}
 :root[data-theme="dark"] .weather-city-results .weather-city-option+.weather-city-option{border-color:#3a4a3d}
-@media(max-width:850px){#sidebar .daily-sidebar-heading{gap:15px}}
+@media(max-width:850px){#sidebar .daily-sidebar-heading{gap:10px}#sidebar .daily-sidebar-heading>.daily-weather-button{flex-basis:88px}}
 @media(max-width:380px){#sidebar .daily-sidebar-heading{display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:9px;row-gap:6px}#sidebar .daily-sidebar-heading>.daily-weather-button{grid-column:2;justify-self:end;max-width:100%;width:min(120px,100%);margin-left:0;flex-basis:auto}#sidebar .daily-sidebar-stats{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}.daily-sidebar-counts{flex-wrap:wrap}.daily-weather-button{max-width:100%}}
 .nav-icon svg{width:18px;height:18px;display:block;margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .create-mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 15px;padding:4px;border-radius:9px;background:#f1f5f0}
