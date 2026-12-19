@@ -46,6 +46,8 @@ function renderSiteTourStep() {
 
 function setSiteTourPage() {
   const step = SITE_TOUR_STEPS[siteTourStep];
+  const wasModalLocked = document.body.classList.contains('modal-open');
+  if (wasModalLocked) document.body.classList.remove('modal-open');
   state.view = step.view;
   state.folderId = null;
   state.query = '';
@@ -56,6 +58,7 @@ function setSiteTourPage() {
   $('#sidebar').classList.remove('open');
   render();
   window.scrollTo({ top: 0, behavior: 'instant' });
+  if (wasModalLocked) document.body.classList.add('modal-open');
 }
 
 function siteTourTarget(step = SITE_TOUR_STEPS[siteTourStep]) {
@@ -67,6 +70,19 @@ function positionSiteTour() {
   const backdrop = $('#modalBackdrop');
   const modal = $('#modal');
   const target = siteTourTarget();
+  backdrop.classList.add('tour-active');
+  const targetRect = target.getBoundingClientRect();
+  const padding = 8;
+  const width = Math.min(targetRect.width + padding * 2, window.innerWidth - 8);
+  const height = Math.min(targetRect.height + padding * 2, window.innerHeight - 8);
+  const frame = {
+    left: Math.max(4, Math.min(targetRect.left - padding, window.innerWidth - width - 4)),
+    top: Math.max(4, Math.min(targetRect.top - padding, window.innerHeight - height - 4)),
+    width,
+    height
+  };
+  frame.right = frame.left + frame.width;
+  frame.bottom = frame.top + frame.height;
   let spotlight = $('#siteTourSpotlight');
   if (!spotlight) {
     spotlight = document.createElement('div');
@@ -75,42 +91,65 @@ function positionSiteTour() {
     spotlight.setAttribute('aria-hidden', 'true');
     backdrop.insertBefore(spotlight, modal);
   }
-  backdrop.classList.add('tour-active');
-  const targetRect = target.getBoundingClientRect();
-  const padding = 8;
-  Object.assign(spotlight.style, {
-    left: `${Math.max(4, targetRect.left - padding)}px`,
-    top: `${Math.max(4, targetRect.top - padding)}px`,
-    width: `${Math.max(32, targetRect.width + padding * 2)}px`,
-    height: `${Math.max(32, targetRect.height + padding * 2)}px`
+  const dimmerNames = ['top', 'bottom', 'left', 'right'];
+  const dimmers = dimmerNames.map(name => {
+    let element = $(`#siteTourDimmer-${name}`);
+    if (!element) {
+      element = document.createElement('div');
+      element.id = `siteTourDimmer-${name}`;
+      element.className = 'site-tour-dimmer';
+      element.setAttribute('aria-hidden', 'true');
+      backdrop.insertBefore(element, spotlight);
+    }
+    return element;
   });
+  Object.assign(spotlight.style, {
+    left: `${frame.left}px`,
+    top: `${frame.top}px`,
+    width: `${frame.width}px`,
+    height: `${frame.height}px`
+  });
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const rectangles = [
+    { left: 0, top: 0, width: viewportWidth, height: frame.top },
+    { left: 0, top: frame.bottom, width: viewportWidth, height: Math.max(0, viewportHeight - frame.bottom) },
+    { left: 0, top: frame.top, width: frame.left, height: frame.height },
+    { left: frame.right, top: frame.top, width: Math.max(0, viewportWidth - frame.right), height: frame.height }
+  ];
+  dimmers.forEach((element, index) => Object.assign(element.style, {
+    left: `${rectangles[index].left}px`,
+    top: `${rectangles[index].top}px`,
+    width: `${rectangles[index].width}px`,
+    height: `${rectangles[index].height}px`
+  }));
+
   const panelRect = modal.getBoundingClientRect();
   const margin = 14;
-  let left;
-  let top;
-  if (window.matchMedia('(max-width: 650px)').matches) {
-    left = margin;
-    const below = window.innerHeight - targetRect.bottom;
-    top = below >= panelRect.height + 22
-      ? targetRect.bottom + 12
-      : Math.max(margin, targetRect.top - panelRect.height - 12);
-    top = Math.max(margin, Math.min(top, window.innerHeight - panelRect.height - margin));
-  } else if (targetRect.width > window.innerWidth * 0.58) {
-    left = window.innerWidth - panelRect.width - margin;
-    const below = window.innerHeight - targetRect.bottom;
-    top = below >= panelRect.height + margin
-      ? targetRect.bottom + margin
-      : targetRect.top - panelRect.height - margin;
-    top = Math.max(margin, Math.min(top, window.innerHeight - panelRect.height - margin));
-  } else {
-    left = targetRect.left < window.innerWidth / 2
-      ? targetRect.right + 18
-      : targetRect.left - panelRect.width - 18;
-    left = Math.max(margin, Math.min(left, window.innerWidth - panelRect.width - margin));
-    top = Math.max(margin, Math.min(targetRect.top - 8, window.innerHeight - panelRect.height - margin));
-  }
-  modal.style.left = `${left}px`;
-  modal.style.top = `${top}px`;
+  const gap = 16;
+  const clampLeft = value => Math.max(margin, Math.min(value, viewportWidth - panelRect.width - margin));
+  const clampTop = value => Math.max(margin, Math.min(value, viewportHeight - panelRect.height - margin));
+  const mobile = window.matchMedia('(max-width: 650px)').matches;
+  const candidates = mobile
+    ? [[margin, frame.top - panelRect.height - gap], [margin, frame.bottom + gap]]
+    : [
+        [frame.right + gap, frame.top],
+        [frame.left - panelRect.width - gap, frame.top],
+        [frame.left, frame.bottom + gap],
+        [frame.left, frame.top - panelRect.height - gap]
+      ];
+  const placed = candidates.map(([x, y]) => {
+    const left = clampLeft(x);
+    const top = clampTop(y);
+    const overlapWidth = Math.max(0, Math.min(left + panelRect.width, frame.right) - Math.max(left, frame.left));
+    const overlapHeight = Math.max(0, Math.min(top + panelRect.height, frame.bottom) - Math.max(top, frame.top));
+    const overlap = overlapWidth * overlapHeight;
+    const dx = Math.max(frame.left - (left + panelRect.width), left - frame.right, 0);
+    const dy = Math.max(frame.top - (top + panelRect.height), top - frame.bottom, 0);
+    return { left, top, score: overlap * 1000 + dx + dy };
+  }).sort((a, b) => a.score - b.score)[0];
+  modal.style.left = `${placed.left}px`;
+  modal.style.top = `${placed.top}px`;
 }
 
 function restoreSiteTourPage() {
@@ -145,6 +184,7 @@ function showSiteTour() {
   siteTourStep = 0;
   markSiteTourSeen();
   if (!$('#modalBackdrop').classList.contains('hidden') && !$('#modal').classList.contains('site-tour-modal')) closeModal();
+  document.body.classList.add('site-tour-open');
   setSiteTourPage();
   if (window.matchMedia('(max-width: 650px)').matches) {
     const targetRect = siteTourTarget().getBoundingClientRect();
@@ -1065,11 +1105,12 @@ function closeModal() {
   const backdrop = $('#modalBackdrop');
   backdrop.classList.add('hidden');
   backdrop.classList.remove('tour-active');
-  $('#siteTourSpotlight')?.remove();
+  backdrop.querySelectorAll('.site-tour-spotlight,.site-tour-dimmer').forEach(element => element.remove());
   const modal = $('#modal');
   modal.innerHTML = '';
   modal.style.left = '';
   modal.style.top = '';
+  document.body.classList.remove('site-tour-open');
   document.body.classList.remove('modal-open');
 }
 
