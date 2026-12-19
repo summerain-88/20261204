@@ -33,6 +33,7 @@ const folderCoverCropRects = new Map();
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
 let weatherSearchResults = [];
+let pendingWeatherCity = null;
 let weatherLoadingCityId = '';
 let weatherFailedCityId = '';
 let weatherRequestVersion = 0;
@@ -1309,15 +1310,17 @@ function renderSidebarWeather(force = false) {
 
 function openWeatherLocationDialog() {
   const selected = readWeatherLocation();
+  pendingWeatherCity = selected;
   weatherSearchResults = [];
   const presetOptions = WEATHER_CITY_PRESETS.map(city => `<option value="${esc(city.id)}" ${selected?.id === city.id ? 'selected' : ''}>${esc(city.name)}</option>`).join('');
   showModal(`${modalHeader('TODAY WEATHER', '選擇天氣地點', '搜尋城市，選取後顯示今日天氣與最高、最低溫。')}
-    <div class="weather-preset-picker"><select id="weatherPresetCity" aria-label="選擇台灣縣市"><option value="">選擇台灣縣市…</option>${presetOptions}</select><button class="primary-button" type="button" data-action="weather-select-preset">使用地點</button></div>
+    <div class="weather-preset-picker"><select id="weatherPresetCity" aria-label="選擇台灣縣市"><option value="">選擇台灣縣市…</option>${presetOptions}</select></div>
     <div class="weather-search-divider">或搜尋其他城市</div>
     <div class="weather-city-search"><input id="weatherCitySearch" type="search" placeholder="輸入英文城市名，例如：Tokyo" autocomplete="off" aria-label="搜尋其他城市"><button class="secondary-button" type="button" id="weatherCitySearchButton" data-action="weather-search">搜尋</button></div>
     <p class="weather-location-note">其他城市搜尋字詞會送至 Open-Meteo。選定地點只存在目前瀏覽器，不會同步到 Firebase。天氣資料來源：<a class="weather-source-link" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>。</p>
     <div class="weather-city-results" id="weatherCityResults" aria-live="polite">以英文城市名稱搜尋其他地點。</div>
-    <div class="modal-actions">${selected ? '<button class="text-link" type="button" data-action="weather-remove-location">移除天氣地點</button>' : ''}<button class="primary-button" type="button" data-action="close">完成</button></div>`);
+    <div class="modal-actions">${selected ? '<button class="text-link" type="button" data-action="weather-remove-location">移除天氣地點</button>' : ''}<button class="primary-button" id="weatherCompleteButton" type="button" data-action="weather-complete" ${selected ? '' : 'disabled'}>完成</button></div>`);
+  $('#weatherPresetCity').addEventListener('change', stageWeatherPresetCity);
   $('#weatherCitySearch').addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); void searchWeatherCities(); }
   });
@@ -1345,7 +1348,8 @@ async function searchWeatherCities() {
     }
     results.innerHTML = weatherSearchResults.map((city, index) => {
       const context = [city.admin2, city.admin1, city.country].filter(Boolean).filter((value, i, values) => values.indexOf(value) === i).join(' · ');
-      return `<button class="weather-city-option" type="button" data-action="weather-select-city" data-id="${index}"><strong>${esc(city.name)}</strong><small>${esc(context)}</small></button>`;
+      const isSelected = weatherCityMatchesPending(city);
+      return `<button class="weather-city-option${isSelected ? ' selected' : ''}" type="button" aria-pressed="${isSelected}" data-action="weather-select-city" data-id="${index}"><strong>${esc(city.name)}</strong><small>${esc(context)}</small></button>`;
     }).join('');
   } catch {
     weatherSearchResults = [];
@@ -1361,7 +1365,7 @@ async function searchWeatherCities() {
 function selectWeatherCity(index) {
   const result = weatherSearchResults[Number(index)];
   if (!result) return;
-  const city = {
+  pendingWeatherCity = {
     id: String(result.id || `${result.name}-${result.latitude}-${result.longitude}`),
     name: String(result.name),
     admin1: String(result.admin1 || ''),
@@ -1369,12 +1373,33 @@ function selectWeatherCity(index) {
     latitude: Number(result.latitude),
     longitude: Number(result.longitude)
   };
-  saveWeatherCity(city);
+  updateWeatherSelectionUi();
 }
 
-function selectWeatherPresetCity() {
+function stageWeatherPresetCity() {
   const city = WEATHER_CITY_PRESETS.find(candidate => candidate.id === $('#weatherPresetCity')?.value);
-  if (city) saveWeatherCity(city);
+  if (!city) return;
+  pendingWeatherCity = city;
+  updateWeatherSelectionUi();
+}
+
+function weatherCityMatchesPending(city) {
+  return Boolean(pendingWeatherCity && Number(city.latitude) === Number(pendingWeatherCity.latitude) && Number(city.longitude) === Number(pendingWeatherCity.longitude));
+}
+
+function updateWeatherSelectionUi() {
+  document.querySelectorAll('.weather-city-option').forEach((option, index) => {
+    const isSelected = weatherCityMatchesPending(weatherSearchResults[index] || {});
+    option.classList.toggle('selected', isSelected);
+    option.setAttribute('aria-pressed', String(isSelected));
+  });
+  const completeButton = $('#weatherCompleteButton');
+  if (completeButton) completeButton.disabled = !pendingWeatherCity;
+}
+
+function completeWeatherLocation() {
+  if (pendingWeatherCity) saveWeatherCity(pendingWeatherCity);
+  else closeModal();
 }
 
 function saveWeatherCity(city) {
@@ -3371,7 +3396,7 @@ async function performAction(action, id, button) {
     case 'weather-location': openWeatherLocationDialog(); break;
     case 'weather-search': await searchWeatherCities(); break;
     case 'weather-select-city': selectWeatherCity(id); break;
-    case 'weather-select-preset': selectWeatherPresetCity(); break;
+    case 'weather-complete': completeWeatherLocation(); break;
     case 'weather-remove-location': removeWeatherCity(); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;

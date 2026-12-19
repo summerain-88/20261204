@@ -500,9 +500,8 @@
 .weather-city-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:6px 0 9px}
 .weather-city-search input{min-width:0;height:40px;padding:0 11px;border:1px solid #dce5dd;border-radius:8px;background:#fff;color:#304239;font-size:calc(12px * var(--font-scale, 1))}
 .weather-city-search .secondary-button{min-height:40px;padding:0 14px}
-.weather-preset-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:5px 0 2px}
+.weather-preset-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:5px 0 2px}
 .weather-preset-picker select{min-width:0;height:40px;padding:0 10px;border:1px solid #dce5dd;border-radius:8px;background:#fff;color:#304239;font-size:calc(11px * var(--font-scale, 1))}
-.weather-preset-picker .primary-button{min-height:40px;padding:0 12px;white-space:nowrap}
 .weather-search-divider{margin:11px 0 6px;display:flex;align-items:center;gap:8px;color:#98a39a;font-size:calc(9px * var(--font-scale, 1))}
 .weather-search-divider::before,.weather-search-divider::after{content:"";height:1px;flex:1;background:#e8ede8}
 .weather-location-note{margin:0 0 10px;color:#859188;font-size:calc(10px * var(--font-scale, 1));line-height:1.5}
@@ -510,6 +509,7 @@
 .weather-city-results:not(:empty){padding:8px}
 .weather-city-option{width:100%;min-height:42px;padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-radius:6px;background:transparent;text-align:left;cursor:pointer}
 .weather-city-option:hover{background:#eef3ee}
+.weather-city-option.selected{background:#e7efe7;box-shadow:inset 0 0 0 1px #9eb7a2}
 .weather-city-option strong{color:#40584a;font-size:calc(11px * var(--font-scale, 1))}
 .weather-city-option small{color:#87948a;font-size:calc(9px * var(--font-scale, 1));text-align:right}
 .weather-city-results .weather-city-option+.weather-city-option{border-top:1px solid #eef1ed}
@@ -520,6 +520,7 @@
 :root[data-theme="dark"] .weather-source-link{color:var(--dark-text)}
 :root[data-theme="dark"] .weather-city-results{border-color:#46564b;background:var(--dark-panel-alt);color:var(--dark-muted)}
 :root[data-theme="dark"] .weather-city-option:hover{background:#33473a}
+:root[data-theme="dark"] .weather-city-option.selected{background:#33473a;box-shadow:inset 0 0 0 1px #667c6b}
 :root[data-theme="dark"] .weather-city-option strong{color:var(--dark-text)}
 :root[data-theme="dark"] .weather-city-option small{color:var(--dark-muted)}
 :root[data-theme="dark"] .weather-city-results .weather-city-option+.weather-city-option{border-color:#3a4a3d}
