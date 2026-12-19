@@ -7,7 +7,60 @@ const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: 
 const DAY = 86400000;
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
+let siteTourStep = 0;
+let siteTourOpenTimer = null;
+const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
+const SITE_TOUR_STEPS = [
+  { icon: '⌂', title: '從首頁快速開始', body: '首頁會整理你的常用收藏、最近收藏與快速分類。常用清單可以自行調整順序，常看的網頁就放在順手的位置。' },
+  { icon: '＋', title: '收藏網頁，也能建立資料夾', body: '點「新增網頁/資料夾」即可切換表單。新增網頁時可填網址、名稱、資料夾、標籤與備註；建立資料夾也能選擇圖示。' },
+  { icon: '▱', title: '用資料夾與標籤整理', body: '資料夾可以分層收納網頁；標籤則用來描述主題，不會自動建立子資料夾。進入「所有網頁」即可瀏覽和管理收藏。' },
+  { icon: '⌕', title: '搜尋和排序，快速找回收藏', body: '使用最上方搜尋欄查找網頁名稱、網址、資料夾、標籤或備註，也能打開篩選條件。資料夾與網頁列表都提供排序選項。' },
+  { icon: '↶', title: '回收桶與回憶頁', body: '移除的網頁會先放進回收桶，期限內可以還原。回憶網頁會整理久未開啟的收藏，也能回顧歷史上的今天。' },
+  { icon: '⚙', title: '依照習慣調整拾頁', body: '偏好設定可調整主題、字體大小、首頁與所有網頁的排列、回憶提醒、資料夾管理，並下載收藏備份。常見問題也能搜尋。' }
+];
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
+
+function siteTourSeenKey(uid = state.user?.uid) { return `${SITE_TOUR_SEEN_KEY}-${uid || 'unknown'}`; }
+function hasSeenSiteTour(uid) {
+  try { return localStorage.getItem(siteTourSeenKey(uid)) === '1'; }
+  catch { return false; }
+}
+function markSiteTourSeen(uid = state.user?.uid) {
+  try { localStorage.setItem(siteTourSeenKey(uid), '1'); }
+  catch { }
+}
+
+function renderSiteTourStep() {
+  const step = SITE_TOUR_STEPS[siteTourStep];
+  const isFirst = siteTourStep === 0;
+  const isLast = siteTourStep === SITE_TOUR_STEPS.length - 1;
+  return `<div class="site-tour-topline"><span class="modal-kicker">FIRST VISIT GUIDE</span><button class="close-modal" data-action="tour-close" aria-label="關閉網站導覽">×</button></div>
+    <div class="site-tour-progress" aria-label="第 ${siteTourStep + 1} 步，共 ${SITE_TOUR_STEPS.length} 步"><span style="width:${((siteTourStep + 1) / SITE_TOUR_STEPS.length) * 100}%"></span></div>
+    <div class="site-tour-count">網站導覽　${String(siteTourStep + 1).padStart(2, '0')} / ${String(SITE_TOUR_STEPS.length).padStart(2, '0')}</div>
+    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${step.icon}</div><h2 id="modalTitle">${step.title}</h2><p>${step.body}</p></div>
+    <div class="site-tour-actions"><button class="secondary-button" data-action="tour-previous" ${isFirst ? 'disabled' : ''}>上一步</button><button class="text-link site-tour-skip" data-action="tour-close">略過導覽</button><button class="primary-button" data-action="tour-next" data-initial-focus>${isLast ? '完成導覽' : '下一步'}</button></div>`;
+}
+
+function showSiteTour() {
+  siteTourStep = 0;
+  markSiteTourSeen();
+  $('#sidebar').classList.remove('open');
+  showModal(renderSiteTourStep());
+  $('#modal').classList.add('site-tour-modal');
+  $('#modal').querySelector('[data-action="tour-next"]')?.focus();
+}
+
+function updateSiteTour() {
+  const modal = $('#modal');
+  modal.innerHTML = renderSiteTourStep();
+  modal.classList.add('site-tour-modal');
+  modal.querySelector('[data-action="tour-next"]')?.focus();
+}
+
+function closeSiteTour() {
+  markSiteTourSeen();
+  closeModal();
+}
 
 function loadPreferences() {
   try {
@@ -889,10 +942,11 @@ function showModal(markup, wide = false, compactCreate = false) {
   const modal = $('#modal');
   modal.classList.toggle('wide', wide);
   modal.classList.toggle('compact-create-modal', compactCreate);
+  modal.classList.remove('site-tour-modal');
   modal.innerHTML = markup;
   $('#modalBackdrop').classList.remove('hidden');
   document.body.classList.add('modal-open');
-  setTimeout(() => modal.querySelector('input,select,button')?.focus(), 20);
+  setTimeout(() => (modal.querySelector('[data-initial-focus]') || modal.querySelector('input,select,button'))?.focus(), 20);
 }
 
 function closeModal() {
@@ -1815,7 +1869,16 @@ async function performAction(action, id, button) {
       break;
     }
     case 'toggle-reorder': state.reorderingFavorites = !state.reorderingFavorites; render(); break;
-    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋網頁名稱、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button>`, false); break;
+    case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋網頁名稱、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><div class="help-modal-actions"><button class="secondary-button" data-action="site-tour">查看網站導覽　↗</button><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button></div>`, false); break;
+    case 'site-tour': showSiteTour(); break;
+    case 'tour-next':
+      if (siteTourStep >= SITE_TOUR_STEPS.length - 1) closeSiteTour();
+      else { siteTourStep += 1; updateSiteTour(); }
+      break;
+    case 'tour-previous':
+      if (siteTourStep > 0) { siteTourStep -= 1; updateSiteTour(); }
+      break;
+    case 'tour-close': closeSiteTour(); break;
     case 'close': closeModal(); break;
     case 'edit': openBookmarkForm(id); break;
     case 'copy-link': await copyBookmarkLink(id); break;
@@ -1928,6 +1991,12 @@ onAuthStateChanged(auth, async user => {
     $('#mobileBottomNav').classList.remove('hidden');
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (!hasSeenSiteTour(snapshot.user.uid)) {
+      window.clearTimeout(siteTourOpenTimer);
+      siteTourOpenTimer = window.setTimeout(() => {
+        if (state.user?.uid === snapshot.user.uid && !hasSeenSiteTour(snapshot.user.uid) && !$('#workspace').classList.contains('hidden')) showSiteTour();
+      }, 350);
+    }
   } catch (error) {
     if (version === authChangeVersion) {
       $('#authLoadingMessage').textContent = '暫時無法載入資料，請重新整理後再試。';
