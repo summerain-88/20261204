@@ -151,7 +151,9 @@ function startSiteTourHighlightAnimation() {
     scrollSiteTourTargetIntoView();
     const caption = $('#siteTourHighlightCaption');
     if (caption) caption.textContent = `正在框選：${highlights[siteTourHighlightIndex].label}`;
-    positionSiteTour();
+    window.requestAnimationFrame(() => {
+      if ($('#modal').classList.contains('site-tour-modal')) positionSiteTour();
+    });
   }, 2200);
 }
 
@@ -220,8 +222,23 @@ function positionSiteTour() {
   const mobile = window.matchMedia('(max-width: 650px)').matches;
   if (!mobile) {
     const mainRect = $('.main-content').getBoundingClientRect();
-    modal.style.left = `${clampLeft(mainRect.left + 14)}px`;
-    modal.style.top = `${clampTop(viewportHeight - panelRect.height - margin)}px`;
+    const preferred = { left: clampLeft(mainRect.left + 14), top: clampTop(viewportHeight - panelRect.height - margin) };
+    const candidates = [
+      preferred,
+      { left: clampLeft(viewportWidth - panelRect.width - margin), top: preferred.top },
+      { left: preferred.left, top: margin },
+      { left: clampLeft(viewportWidth - panelRect.width - margin), top: margin },
+      { left: clampLeft(frame.left), top: clampTop(frame.top - panelRect.height - 16) },
+      { left: clampLeft(frame.left), top: clampTop(frame.bottom + 16) },
+    ];
+    const placement = candidates.map((candidate, index) => {
+      const overlapWidth = Math.max(0, Math.min(candidate.left + panelRect.width, frame.right) - Math.max(candidate.left, frame.left));
+      const overlapHeight = Math.max(0, Math.min(candidate.top + panelRect.height, frame.bottom) - Math.max(candidate.top, frame.top));
+      const distance = Math.abs(candidate.left - preferred.left) + Math.abs(candidate.top - preferred.top);
+      return { ...candidate, score: overlapWidth * overlapHeight * 1000 + distance + index / 1000 };
+    }).sort((a, b) => a.score - b.score)[0];
+    modal.style.left = `${placement.left}px`;
+    modal.style.top = `${placement.top}px`;
     return;
   }
   const gap = 16;

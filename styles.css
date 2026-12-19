@@ -619,4 +619,5 @@
 #modalBackdrop.tour-active .modal.site-tour-modal{position:fixed;z-index:53;margin:0;width:min(390px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow-y:auto;border-radius:16px;box-shadow:0 16px 42px rgba(10,25,17,.28)}
 :root[data-theme="dark"] #modalBackdrop.tour-active .site-tour-dimmer{background:rgba(0,0,0,.5)}
 .site-tour-open .mobile-bottom-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.site-tour-open .toast{display:none!important}
 @media(max-width:650px){#modalBackdrop.tour-active .modal.site-tour-modal{width:min(390px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:15px 14px;border-radius:17px}.site-tour-content{min-height:0}}
