@@ -5,6 +5,7 @@ import { firebaseStore } from './src/firebase-store.js?v=bulk-undo-toast-2026121
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
 const DAY = 86400000;
+const APP_HISTORY_KEY = 'shiyeAppNavigation';
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
 let siteTourStep = 0;
@@ -1154,6 +1155,7 @@ function render() {
 }
 
 function switchView(view, folderId = null) {
+  const previousNavigation = appNavigationSnapshot();
   closeMobileAddMenu();
   clearSelection(true);
   state.view = view;
@@ -1162,9 +1164,67 @@ function switchView(view, folderId = null) {
   resetSearchFilters();
   $('#searchInput').value = '';
   $('#sidebar').classList.remove('open');
+  recordAppNavigation(previousNavigation, appNavigationSnapshot(0));
   window.scrollTo({ top: 0, behavior: 'instant' });
   render();
 }
+
+function appNavigationSnapshot(scrollY = window.scrollY) {
+  return {
+    uid: state.user?.uid || null,
+    view: state.view,
+    folderId: state.folderId,
+    query: state.query,
+    searchFields: { ...state.searchFields },
+    scrollY
+  };
+}
+
+function writeAppNavigation(snapshot, method = 'replace') {
+  const nextHistoryState = history.state && typeof history.state === 'object' ? { ...history.state } : {};
+  nextHistoryState[APP_HISTORY_KEY] = snapshot;
+  history[`${method}State`](nextHistoryState, '', location.href);
+}
+
+function recordAppNavigation(previous, next, method = 'push') {
+  if (!state.user) return;
+  const unchanged = previous.view === next.view && previous.folderId === next.folderId && previous.query === next.query && JSON.stringify(previous.searchFields) === JSON.stringify(next.searchFields);
+  if (method === 'push' && unchanged) return;
+  if (method === 'push') writeAppNavigation({ ...previous, scrollY: window.scrollY }, 'replace');
+  writeAppNavigation(next, method);
+}
+
+function restoreAppNavigation(snapshot, restoreScroll = true) {
+  if (!snapshot || snapshot.uid !== state.user?.uid) return false;
+  const validViews = ['home', 'all', 'trash', 'memories', 'faq', 'settings'];
+  state.view = validViews.includes(snapshot.view) ? snapshot.view : 'home';
+  state.folderId = state.view === 'all' && state.folders.some(folder => folder.id === snapshot.folderId) ? snapshot.folderId : null;
+  state.query = String(snapshot.query || '');
+  if (state.query && ['trash', 'memories', 'settings', 'faq'].includes(state.view)) state.view = 'all';
+  const fields = snapshot.searchFields;
+  if (fields && typeof fields === 'object') {
+    state.searchFields = Object.fromEntries(['title', 'url', 'folder', 'subfolder', 'tag', 'notes'].map(key => [key, fields[key] !== false]));
+  } else resetSearchFilters();
+  clearSelection(true);
+  state.reorderingFavorites = false;
+  $('#searchInput').value = state.query;
+  $('#sidebar').classList.remove('open');
+  render();
+  if (restoreScroll) requestAnimationFrame(() => window.scrollTo({ top: Math.max(0, Number(snapshot.scrollY) || 0), behavior: 'instant' }));
+  return true;
+}
+
+function initializeAppNavigation() {
+  const saved = history.state?.[APP_HISTORY_KEY];
+  if (saved?.uid === state.user?.uid && restoreAppNavigation(saved, false)) return Math.max(0, Number(saved.scrollY) || 0);
+  writeAppNavigation(appNavigationSnapshot(0));
+  return 0;
+}
+
+window.addEventListener('popstate', event => {
+  const snapshot = event.state?.[APP_HISTORY_KEY];
+  if (snapshot?.uid === state.user?.uid) restoreAppNavigation(snapshot);
+});
 
 function showModal(markup, wide = false, compactCreate = false) {
   const modal = $('#modal');
@@ -2162,7 +2222,16 @@ async function performAction(action, id, button) {
       if (!window.confirm('要登出 Google 帳號嗎？雲端收藏會保留在你的 Firebase 帳號中。')) break;
       await signOut(auth);
       break;
-    case 'clear-search': state.query = ''; resetSearchFilters(); $('#searchInput').value = ''; render(); $('#searchInput').focus(); break;
+    case 'clear-search': {
+      const previousNavigation = appNavigationSnapshot();
+      state.query = '';
+      resetSearchFilters();
+      $('#searchInput').value = '';
+      recordAppNavigation(previousNavigation, appNavigationSnapshot(0));
+      render();
+      $('#searchInput').focus();
+      break;
+    }
     default: break;
   }
 }
@@ -2220,6 +2289,7 @@ onAuthStateChanged(auth, async user => {
     refresh(snapshot);
     state.folderSortBy = loadFolderSort();
     loadPreferences();
+    const initialScrollY = initializeAppNavigation();
     $('#profileName').textContent = snapshot.user.displayName || 'Google 使用者';
     $('#profileEmail').textContent = snapshot.user.email || 'Google 帳號';
     $('#profileAvatar').textContent = (snapshot.user.displayName || snapshot.user.email || 'G').trim().charAt(0).toUpperCase();
@@ -2227,7 +2297,7 @@ onAuthStateChanged(auth, async user => {
     $('#workspace').classList.remove('hidden');
     $('#mobileBottomNav').classList.remove('hidden');
     render();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    window.scrollTo({ top: initialScrollY, behavior: 'instant' });
     if (!hasSeenSiteTour(snapshot.user.uid)) {
       window.clearTimeout(siteTourOpenTimer);
       siteTourOpenTimer = window.setTimeout(() => {
@@ -2319,10 +2389,16 @@ document.addEventListener('keydown', event => {
 });
 
 $('#searchInput').addEventListener('input', event => {
+  const previousNavigation = appNavigationSnapshot();
+  const previousQuery = state.query;
   state.query = event.target.value.trim();
   if (!state.query) resetSearchFilters();
   clearSelection();
   if (state.query && ['trash', 'memories', 'settings', 'faq'].includes(state.view)) state.view = 'all';
+  if (previousQuery !== state.query) {
+    const method = previousQuery && state.query ? 'replace' : 'push';
+    recordAppNavigation(previousNavigation, appNavigationSnapshot(state.query ? 0 : window.scrollY), method);
+  }
   render();
 });
 document.addEventListener('change', event => {
