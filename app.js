@@ -12,6 +12,9 @@ function setMobileMenuOpen(open) {
 }
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
 const DAY = 86400000;
+const WEATHER_LOCATION_KEY = 'shiye-weather-location-v1';
+const WEATHER_CACHE_KEY = 'shiye-weather-cache-v1';
+const WEATHER_CACHE_TTL = 3 * 60 * 60 * 1000;
 const APP_HISTORY_KEY = 'shiyeAppNavigation';
 const LOCAL_FOLDER_COVER_DB = 'shiye-local-folder-icons';
 const LOCAL_FOLDER_COVER_STORE = 'icons';
@@ -29,6 +32,10 @@ const folderCoverCropSourceBlobs = new Map();
 const folderCoverCropRects = new Map();
 const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'comfortable', homeDisplayMode: 'card', displayMode: 'card', bookmarkColumns: 'auto', folderColumns: 'auto', fontSize: 'normal', reminderDays: 90, reminderMode: 'oldest', anniversaryYears: '5' };
 let preferences = { ...DEFAULT_PREFERENCES };
+let weatherSearchResults = [];
+let weatherLoadingCityId = '';
+let weatherFailedCityId = '';
+let weatherRequestVersion = 0;
 let siteTourStep = 0;
 let siteTourOpenTimer = null;
 let siteTourHighlightIndex = 0;
@@ -52,6 +59,19 @@ const SITE_TOUR_STEPS = [
 ];
 let activeSiteTourSteps = SITE_TOUR_STEPS;
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
+const WEATHER_CITY_PRESETS = [
+  ['tw-keelung', '基隆市', 25.1276, 121.7392], ['tw-taipei', '臺北市', 25.033, 121.5654],
+  ['tw-new-taipei', '新北市', 25.0169, 121.4628], ['tw-taoyuan', '桃園市', 24.9937, 121.301],
+  ['tw-hsinchu-city', '新竹市', 24.8138, 120.9675], ['tw-hsinchu-county', '新竹縣', 24.8392, 121.0177],
+  ['tw-miaoli', '苗栗縣', 24.5602, 120.8214], ['tw-taichung', '臺中市', 24.1477, 120.6736],
+  ['tw-changhua', '彰化縣', 24.0747, 120.5384], ['tw-nantou', '南投縣', 23.9609, 120.9719],
+  ['tw-yunlin', '雲林縣', 23.7092, 120.4313], ['tw-chiayi-city', '嘉義市', 23.4801, 120.4491],
+  ['tw-chiayi-county', '嘉義縣', 23.4594, 120.332], ['tw-tainan', '臺南市', 22.9999, 120.2269],
+  ['tw-kaohsiung', '高雄市', 22.6273, 120.3014], ['tw-pingtung', '屏東縣', 22.5519, 120.5487],
+  ['tw-yilan', '宜蘭縣', 24.7021, 121.7378], ['tw-hualien', '花蓮縣', 23.9871, 121.6015],
+  ['tw-taitung', '臺東縣', 22.7972, 121.0714], ['tw-penghu', '澎湖縣', 23.5711, 119.5793],
+  ['tw-kinmen', '金門縣', 24.4493, 118.3767], ['tw-lienchiang', '連江縣', 26.1605, 119.9517]
+].map(([id, name, latitude, longitude]) => ({ id, name, latitude, longitude, country: '臺灣' }));
 
 function siteTourSeenKey(uid = state.user?.uid) { return `${SITE_TOUR_SEEN_KEY}-${uid || 'unknown'}`; }
 function hasSeenSiteTour(uid) {
@@ -1188,6 +1208,190 @@ function renderNavCounts() {
   const dayKey = now.getFullYear() * 372 + now.getMonth() * 31 + now.getDate();
   $('#sidebarEncouragement').textContent = messages[dayKey % messages.length];
   renderSidebarMoment(now);
+  renderSidebarWeather();
+}
+
+function readWeatherLocation() {
+  try {
+    const location = JSON.parse(localStorage.getItem(WEATHER_LOCATION_KEY) || 'null');
+    if (!location || !location.name || !Number.isFinite(Number(location.latitude)) || !Number.isFinite(Number(location.longitude))) return null;
+    return { ...location, id: String(location.id), latitude: Number(location.latitude), longitude: Number(location.longitude) };
+  } catch { return null; }
+}
+
+function readWeatherCache(cityId) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null');
+    if (cache?.cityId !== cityId || !Number.isFinite(Number(cache.fetchedAt)) || !cache.data?.current || !cache.data?.daily) return null;
+    return cache;
+  } catch { return null; }
+}
+
+function weatherDescription(code) {
+  const descriptions = {
+    0: '晴朗', 1: '大致晴朗', 2: '局部多雲', 3: '陰天', 45: '有霧', 48: '霧凇',
+    51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '凍毛毛雨', 57: '凍毛毛雨',
+    61: '小雨', 63: '中雨', 65: '大雨', 66: '凍雨', 67: '凍雨',
+    71: '小雪', 73: '中雪', 75: '大雪', 77: '雪粒',
+    80: '短暫陣雨', 81: '陣雨', 82: '強陣雨', 85: '陣雪', 86: '強陣雪',
+    95: '雷雨', 96: '雷雨伴隨冰雹', 99: '雷雨伴隨冰雹'
+  };
+  return descriptions[Number(code)] || '天氣資訊';
+}
+
+function paintSidebarWeather(title, detail) {
+  const titleNode = $('#sidebarWeatherTitle');
+  const detailNode = $('#sidebarWeatherDetail');
+  if (titleNode) titleNode.textContent = title;
+  if (detailNode) detailNode.textContent = detail;
+}
+
+function showCachedWeather(city, data) {
+  const current = Number(data.current.temperature_2m);
+  const high = Number(data.daily.temperature_2m_max?.[0]);
+  const low = Number(data.daily.temperature_2m_min?.[0]);
+  if (![current, high, low].every(Number.isFinite)) return false;
+  paintSidebarWeather(`${city.name} · ${Math.round(current)}°`, `${weatherDescription(data.current.weather_code)} · 高 ${Math.round(high)}° / 低 ${Math.round(low)}°`);
+  return true;
+}
+
+function renderSidebarWeather(force = false) {
+  const city = readWeatherLocation();
+  if (!city) {
+    weatherRequestVersion += 1;
+    weatherLoadingCityId = '';
+    weatherFailedCityId = '';
+    paintSidebarWeather('選擇城市查看天氣', '地點只會儲存在這個瀏覽器');
+    return;
+  }
+
+  const cache = readWeatherCache(city.id);
+  const cacheFresh = cache && Date.now() - Number(cache.fetchedAt) < WEATHER_CACHE_TTL;
+  if (cache) showCachedWeather(city, cache.data);
+  if (cacheFresh && !force) return;
+  if (!force && (weatherLoadingCityId === city.id || weatherFailedCityId === city.id)) return;
+
+  const version = ++weatherRequestVersion;
+  weatherLoadingCityId = city.id;
+  weatherFailedCityId = '';
+  if (!cache) paintSidebarWeather(`${city.name} · 載入中`, '正在查詢今日天氣…');
+
+  const query = new URLSearchParams({
+    latitude: String(city.latitude),
+    longitude: String(city.longitude),
+    current: 'temperature_2m,weather_code',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+    timezone: 'auto',
+    forecast_days: '1'
+  });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 10000);
+  fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: controller.signal })
+    .then(response => {
+      if (!response.ok) throw new Error('Weather request failed');
+      return response.json();
+    })
+    .then(data => {
+      if (version !== weatherRequestVersion || readWeatherLocation()?.id !== city.id) return;
+      if (!data?.current || !data?.daily || !showCachedWeather(city, data)) throw new Error('Weather data unavailable');
+      localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ cityId: city.id, fetchedAt: Date.now(), data }));
+    })
+    .catch(() => {
+      if (version !== weatherRequestVersion || readWeatherLocation()?.id !== city.id) return;
+      weatherFailedCityId = city.id;
+      paintSidebarWeather(`${city.name} · 暫時無法取得天氣`, '點選此處重試或更換城市');
+    })
+    .finally(() => {
+      window.clearTimeout(timeout);
+      if (version === weatherRequestVersion) weatherLoadingCityId = '';
+    });
+}
+
+function openWeatherLocationDialog() {
+  const selected = readWeatherLocation();
+  weatherSearchResults = [];
+  const presetOptions = WEATHER_CITY_PRESETS.map(city => `<option value="${esc(city.id)}" ${selected?.id === city.id ? 'selected' : ''}>${esc(city.name)}</option>`).join('');
+  showModal(`${modalHeader('TODAY WEATHER', '選擇天氣地點', '搜尋城市，選取後顯示今日天氣與最高、最低溫。')}
+    <div class="weather-preset-picker"><select id="weatherPresetCity" aria-label="選擇台灣縣市"><option value="">選擇台灣縣市…</option>${presetOptions}</select><button class="primary-button" type="button" data-action="weather-select-preset">使用地點</button></div>
+    <div class="weather-search-divider">或搜尋其他城市</div>
+    <div class="weather-city-search"><input id="weatherCitySearch" type="search" placeholder="輸入英文城市名，例如：Tokyo" autocomplete="off" aria-label="搜尋其他城市"><button class="secondary-button" type="button" id="weatherCitySearchButton" data-action="weather-search">搜尋</button></div>
+    <p class="weather-location-note">其他城市搜尋字詞會送至 Open-Meteo。選定地點只存在目前瀏覽器，不會同步到 Firebase。</p>
+    <div class="weather-city-results" id="weatherCityResults" aria-live="polite">以英文城市名稱搜尋其他地點。</div>
+    <div class="modal-actions">${selected ? '<button class="text-link" type="button" data-action="weather-remove-location">移除天氣地點</button>' : ''}<button class="primary-button" type="button" data-action="close">完成</button></div>`);
+  $('#weatherCitySearch').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); void searchWeatherCities(); }
+  });
+}
+
+async function searchWeatherCities() {
+  const input = $('#weatherCitySearch');
+  const results = $('#weatherCityResults');
+  const button = $('#weatherCitySearchButton');
+  if (!input || !results || !button) return;
+  const name = input.value.trim();
+  if (name.length < 2) { results.textContent = '請輸入至少兩個字的城市名稱。'; return; }
+  results.textContent = '正在搜尋城市…';
+  button.disabled = true;
+  button.textContent = '搜尋中…';
+  try {
+    const query = new URLSearchParams({ name, count: '8', language: 'zh', format: 'json' });
+    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${query}`);
+    if (!response.ok) throw new Error('City search failed');
+    const payload = await response.json();
+    weatherSearchResults = (payload.results || []).filter(city => Number.isFinite(Number(city.latitude)) && Number.isFinite(Number(city.longitude)));
+    if (!weatherSearchResults.length) {
+      results.textContent = '找不到這個城市，試試附近城市或英文名稱。';
+      return;
+    }
+    results.innerHTML = weatherSearchResults.map((city, index) => {
+      const context = [city.admin2, city.admin1, city.country].filter(Boolean).filter((value, i, values) => values.indexOf(value) === i).join(' · ');
+      return `<button class="weather-city-option" type="button" data-action="weather-select-city" data-id="${index}"><strong>${esc(city.name)}</strong><small>${esc(context)}</small></button>`;
+    }).join('');
+  } catch {
+    weatherSearchResults = [];
+    results.textContent = '目前無法搜尋城市，請稍後再試。';
+  } finally {
+    if ($('#weatherCitySearchButton')) {
+      $('#weatherCitySearchButton').disabled = false;
+      $('#weatherCitySearchButton').textContent = '搜尋';
+    }
+  }
+}
+
+function selectWeatherCity(index) {
+  const result = weatherSearchResults[Number(index)];
+  if (!result) return;
+  const city = {
+    id: String(result.id || `${result.name}-${result.latitude}-${result.longitude}`),
+    name: String(result.name),
+    admin1: String(result.admin1 || ''),
+    country: String(result.country || ''),
+    latitude: Number(result.latitude),
+    longitude: Number(result.longitude)
+  };
+  saveWeatherCity(city);
+}
+
+function selectWeatherPresetCity() {
+  const city = WEATHER_CITY_PRESETS.find(candidate => candidate.id === $('#weatherPresetCity')?.value);
+  if (city) saveWeatherCity(city);
+}
+
+function saveWeatherCity(city) {
+  try { localStorage.setItem(WEATHER_LOCATION_KEY, JSON.stringify(city)); }
+  catch { toast('無法在此瀏覽器儲存天氣地點。', 'error'); return; }
+  closeModal();
+  weatherFailedCityId = '';
+  renderSidebarWeather(true);
+}
+
+function removeWeatherCity() {
+  try { localStorage.removeItem(WEATHER_LOCATION_KEY); } catch { }
+  weatherRequestVersion += 1;
+  weatherLoadingCityId = '';
+  weatherFailedCityId = '';
+  closeModal();
+  renderSidebarWeather();
 }
 
 function titleForView() {
@@ -3164,6 +3368,11 @@ async function performAction(action, id, button) {
     case 'add-unified': openBookmarkForm('', true); break;
     case 'mobile-add-menu': openMobileAddMenu(); break;
     case 'mobile-create-folder': closeMobileAddMenu(); openCreateFolderDialog(id || null); break;
+    case 'weather-location': openWeatherLocationDialog(); break;
+    case 'weather-search': await searchWeatherCities(); break;
+    case 'weather-select-city': selectWeatherCity(id); break;
+    case 'weather-select-preset': selectWeatherPresetCity(); break;
+    case 'weather-remove-location': removeWeatherCity(); break;
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
     case 'download-account-backup': await downloadAccountBackup(); break;
