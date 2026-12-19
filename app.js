@@ -12,7 +12,10 @@ let siteTourOpenTimer = null;
 let siteTourReturnState = null;
 const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
 const SITE_TOUR_STEPS = [
-  { icon: '⌂', view: 'home', target: '.favorites-title-copy', title: '從首頁開始', points: ['常用收藏可排序，方便快速開啟。', '首頁也會顯示最近開啟、最近收藏和快速分類。'] },
+  { icon: '⌂', view: 'home', target: '.favorites-title-copy', title: '首頁・常用收藏', points: ['常用收藏可排序，方便快速開啟。', '最多可將 10 個網頁加入常用清單。'] },
+  { icon: '◷', view: 'home', target: '.recent-opened-section .section-heading', title: '首頁・最近開啟', points: ['列出最近從拾頁開啟的網頁。', '點擊項目即可再次開啟。'] },
+  { icon: '↗', view: 'home', target: '.home-lower-grid > .recent-section:not(.recent-opened-section) .section-heading', title: '首頁・最近收藏', points: ['快速找到最近加入的網頁。', '點擊項目即可開啟收藏。'] },
+  { icon: '▰', view: 'home', target: '.quick-categories .section-heading', title: '首頁・快速前往分類', requiresFolders: true, points: ['快速分類顯示最近建立的五個資料夾。', '點選分類即可瀏覽裡面的收藏。'] },
   { icon: '＋', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
   { icon: '▱', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏。', '資料夾可分層；標籤描述主題，不會建立子資料夾。'] },
   { icon: '⌕', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
@@ -21,6 +24,7 @@ const SITE_TOUR_STEPS = [
   { icon: '⚙︎', view: 'settings', target: '.appearance-settings-card .settings-card-header', title: '依照習慣調整拾頁', points: ['調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
   { icon: '✳', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '從側欄或「使用小提醒」可再次開啟導覽。'] }
 ];
+let activeSiteTourSteps = SITE_TOUR_STEPS;
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
 function siteTourSeenKey(uid = state.user?.uid) { return `${SITE_TOUR_SEEN_KEY}-${uid || 'unknown'}`; }
@@ -34,18 +38,18 @@ function markSiteTourSeen(uid = state.user?.uid) {
 }
 
 function renderSiteTourStep() {
-  const step = SITE_TOUR_STEPS[siteTourStep];
+  const step = activeSiteTourSteps[siteTourStep];
   const isFirst = siteTourStep === 0;
-  const isLast = siteTourStep === SITE_TOUR_STEPS.length - 1;
+  const isLast = siteTourStep === activeSiteTourSteps.length - 1;
   return `<div class="site-tour-topline"><span class="modal-kicker">FIRST VISIT GUIDE</span><button class="close-modal" data-action="tour-close" aria-label="關閉網站導覽">×</button></div>
-    <div class="site-tour-progress" aria-label="第 ${siteTourStep + 1} 步，共 ${SITE_TOUR_STEPS.length} 步"><span style="width:${((siteTourStep + 1) / SITE_TOUR_STEPS.length) * 100}%"></span></div>
-    <div class="site-tour-count">網站導覽　${String(siteTourStep + 1).padStart(2, '0')} / ${String(SITE_TOUR_STEPS.length).padStart(2, '0')}</div>
+    <div class="site-tour-progress" aria-label="第 ${siteTourStep + 1} 步，共 ${activeSiteTourSteps.length} 步"><span style="width:${((siteTourStep + 1) / activeSiteTourSteps.length) * 100}%"></span></div>
+    <div class="site-tour-count">網站導覽　${String(siteTourStep + 1).padStart(2, '0')} / ${String(activeSiteTourSteps.length).padStart(2, '0')}</div>
     <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${step.icon}</div><h2 id="modalTitle">${step.title}</h2><ul>${step.points.map(point => `<li>${point}</li>`).join('')}</ul></div>
     <div class="site-tour-actions"><button class="secondary-button" data-action="tour-previous" ${isFirst ? 'disabled' : ''}>上一步</button><button class="text-link site-tour-skip" data-action="tour-close">略過導覽</button><button class="primary-button" data-action="tour-next" data-initial-focus>${isLast ? '完成導覽' : '下一步'}</button></div>`;
 }
 
 function setSiteTourPage() {
-  const step = SITE_TOUR_STEPS[siteTourStep];
+  const step = activeSiteTourSteps[siteTourStep];
   const wasModalLocked = document.body.classList.contains('modal-open');
   if (wasModalLocked) document.body.classList.remove('modal-open');
   state.view = step.view;
@@ -58,10 +62,20 @@ function setSiteTourPage() {
   $('#sidebar').classList.remove('open');
   render();
   window.scrollTo({ top: 0, behavior: 'instant' });
+  if (!step.mobileTarget) {
+    const targetRect = siteTourTarget(step).getBoundingClientRect();
+    const topbarBottom = $('.topbar').getBoundingClientRect().bottom;
+    const mobile = window.matchMedia('(max-width: 650px)').matches;
+    const bottomLimit = mobile ? $('#mobileBottomNav').getBoundingClientRect().top : window.innerHeight - 14;
+    if (targetRect.top < topbarBottom + 6 || targetRect.bottom > bottomLimit - 8) {
+      const desiredTop = Math.max(topbarBottom + 14, Math.min(window.innerHeight * 0.34, bottomLimit - targetRect.height - 14));
+      window.scrollBy({ top: targetRect.top - desiredTop, behavior: 'instant' });
+    }
+  }
   if (wasModalLocked) document.body.classList.add('modal-open');
 }
 
-function siteTourTarget(step = SITE_TOUR_STEPS[siteTourStep]) {
+function siteTourTarget(step = activeSiteTourSteps[siteTourStep]) {
   const selector = window.matchMedia('(max-width: 650px)').matches && step.mobileTarget ? step.mobileTarget : step.target;
   return document.querySelector(selector) || document.querySelector('#pageTitle');
 }
@@ -182,14 +196,11 @@ function showSiteTour() {
     scrollY: window.scrollY
   };
   siteTourStep = 0;
+  activeSiteTourSteps = SITE_TOUR_STEPS.filter(step => !step.requiresFolders || state.folders.length > 0);
   markSiteTourSeen();
   if (!$('#modalBackdrop').classList.contains('hidden') && !$('#modal').classList.contains('site-tour-modal')) closeModal();
   document.body.classList.add('site-tour-open');
   setSiteTourPage();
-  if (window.matchMedia('(max-width: 650px)').matches) {
-    const targetRect = siteTourTarget().getBoundingClientRect();
-    if (targetRect.top > 220) window.scrollBy({ top: targetRect.top - 160, behavior: 'instant' });
-  }
   showModal(renderSiteTourStep());
   $('#modal').classList.add('site-tour-modal');
   positionSiteTour();
@@ -2031,7 +2042,7 @@ async function performAction(action, id, button) {
     case 'help': showModal(`<div class="modal-header"><div><span class="modal-kicker">QUICK GUIDE</span><h2 id="modalTitle">拾頁使用小提醒</h2><p>把收藏收好，需要時再快速找回來。</p></div><button class="close-modal" data-action="close" aria-label="關閉">×</button></div><div class="help-list"><p><strong>新增收藏</strong><span>貼上網址，選擇資料夾並補上標籤或備註。</span></p><p><strong>快速搜尋</strong><span>搜尋網頁名稱、網址、資料夾、標籤或備註；搜尋結果可以勾選要搜尋的欄位。按 ⌘ K 或 Ctrl K 可直接搜尋。</span></p><p><strong>整理常用清單</strong><span>將收藏加入常用，最多 10 筆；可用「調整排序」更改順序。</span></p><p><strong>資料儲存</strong><span>登入 Google 後，收藏與資料夾會保存到 Firebase，並依帳號 UID 隔離。</span></p></div><div class="help-modal-actions"><button class="secondary-button" data-action="site-tour">查看網站導覽　↗</button><button class="secondary-button faq-help-link" data-view="faq">查看常見問題　↗</button></div>`, false); break;
     case 'site-tour': showSiteTour(); break;
     case 'tour-next':
-      if (siteTourStep >= SITE_TOUR_STEPS.length - 1) closeSiteTour();
+      if (siteTourStep >= activeSiteTourSteps.length - 1) closeSiteTour();
       else { siteTourStep += 1; updateSiteTour(); }
       break;
     case 'tour-previous':
