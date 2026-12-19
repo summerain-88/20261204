@@ -517,7 +517,7 @@
 
 :root[data-theme="dark"] .tag-setting-row small,:root[data-theme="dark"] .backup-summary small,:root[data-theme="dark"] .setting-note{color:var(--dark-muted)}
 :root[data-theme="dark"] .today-badge{background:var(--dark-panel-alt);border:1px solid color-mix(in srgb,var(--dark-muted) 18%,var(--dark-panel-alt));color:var(--dark-muted)}
-:root[data-theme="dark"] .topbar{background:var(--dark-bg);border-color:#35463b;padding-inline:12px}
+:root[data-theme="dark"] .topbar{background:var(--dark-bg);border-color:#35463b}
 :root[data-theme="dark"] .help-button{background:transparent;border:0;box-shadow:none}
 :root[data-theme="dark"] .help-button span{border-color:#596b5f}
 .help-modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
