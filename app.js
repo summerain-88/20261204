@@ -1318,7 +1318,7 @@ function openWeatherLocationDialog() {
     <div class="weather-search-divider">或搜尋其他城市</div>
     <div class="weather-city-search"><input id="weatherCitySearch" type="search" placeholder="輸入英文城市名，例如：Tokyo" autocomplete="off" aria-label="搜尋其他城市"><button class="secondary-button" type="button" id="weatherCitySearchButton" data-action="weather-search">搜尋</button></div>
     <p class="weather-location-note">其他城市搜尋字詞會送至 Open-Meteo。選定地點只存在目前瀏覽器，不會同步到 Firebase。天氣資料來源：<a class="weather-source-link" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>。</p>
-    <div class="weather-city-results" id="weatherCityResults" aria-live="polite">以英文城市名稱搜尋其他地點。</div>
+    <div class="weather-city-results" id="weatherCityResults" aria-live="polite"></div>
     <div class="modal-actions">${selected ? '<button class="text-link" type="button" data-action="weather-remove-location">移除天氣地點</button>' : ''}<button class="primary-button" id="weatherCompleteButton" type="button" data-action="weather-complete" ${selected ? '' : 'disabled'}>完成</button></div>`);
   $('#weatherPresetCity').addEventListener('change', stageWeatherPresetCity);
   $('#weatherCitySearch').addEventListener('keydown', event => {
