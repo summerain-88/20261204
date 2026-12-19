@@ -695,9 +695,9 @@
   .mobile-profile-copy strong{font-size:calc(10px * var(--font-scale, 1))}
   .mobile-profile-copy span{font-size:calc(8px * var(--font-scale, 1))}
   .mobile-menu-account .sign-out{width:22px;margin:0;flex:none;font-size:calc(14px * var(--font-scale, 1))}
-  #sidebar>.sidebar-bottom{margin:0;display:grid;grid-template-columns:minmax(88px,24%) minmax(0,1fr);align-items:stretch;gap:10px}
+  #sidebar>.sidebar-bottom{margin:0;display:grid;grid-template-columns:minmax(88px,30%) minmax(0,1fr);align-items:stretch;gap:10px}
   .mobile-tools-links{min-width:0;align-self:stretch;display:flex;flex-direction:column;gap:5px}
-  #sidebar .sidebar-bottom>.mobile-tools-links>.nav-item{min-height:40px;padding:6px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;border:1px solid rgba(220,235,225,.14);border-radius:9px;background:rgba(255,255,255,.055);text-align:left}
+  #sidebar .sidebar-bottom>.mobile-tools-links>.nav-item{min-height:36px;padding:4px 6px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;border:1px solid rgba(220,235,225,.14);border-radius:9px;background:rgba(255,255,255,.055);text-align:left}
   #sidebar .sidebar-bottom>.mobile-tools-links>.nav-item:hover,#sidebar .sidebar-bottom>.mobile-tools-links>.nav-item.active{background:rgba(255,255,255,.12);color:#fff}
   #sidebar .sidebar-bottom>.mobile-tools-links>.nav-item .nav-icon{width:19px;height:19px;flex:none;display:grid;place-items:center}
   #sidebar .sidebar-bottom>.mobile-tools-links>.nav-item>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(10px * var(--font-scale, 1));line-height:1.3}
