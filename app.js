@@ -9,13 +9,17 @@ const DEFAULT_PREFERENCES = { theme: 'light', palette: 'lavender', density: 'com
 let preferences = { ...DEFAULT_PREFERENCES };
 let siteTourStep = 0;
 let siteTourOpenTimer = null;
+let siteTourHighlightIndex = 0;
+let siteTourHighlightTimer = null;
 let siteTourReturnState = null;
 const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
 const SITE_TOUR_STEPS = [
-  { icon: '⌂', view: 'home', target: '.favorites-title-copy', title: '首頁・常用收藏', points: ['常用收藏可排序，方便快速開啟。', '最多可將 10 個網頁加入常用清單。'] },
-  { icon: '◷', view: 'home', target: '.recent-opened-section .section-heading', title: '首頁・最近開啟', points: ['列出最近從拾頁開啟的網頁。', '點擊項目即可再次開啟。'] },
-  { icon: '↗', view: 'home', target: '.home-lower-grid > .recent-section:not(.recent-opened-section) .section-heading', title: '首頁・最近收藏', points: ['快速找到最近加入的網頁。', '點擊項目即可開啟收藏。'] },
-  { icon: '▰', view: 'home', target: '.quick-categories .section-heading', title: '首頁・快速前往分類', requiresFolders: true, points: ['快速分類顯示最近建立的五個資料夾。', '點選分類即可瀏覽裡面的收藏。'] },
+  { icon: '⌂', view: 'home', title: '首頁快速導覽', highlights: [
+    { target: '.favorites-title-copy', label: '常用收藏', point: '常用收藏可調整順序，方便快速開啟。' },
+    { target: '.recent-opened-section .section-heading', label: '最近開啟', point: '這裡列出最近從拾頁開啟的網頁。' },
+    { target: '.home-lower-grid > .recent-section:not(.recent-opened-section) .section-heading', label: '最近收藏', point: '這裡可以快速找回最近加入的網頁。' },
+    { target: '.quick-categories .section-heading', label: '快速前往分類', point: '這裡列出最近建立的五個資料夾。', requiresFolders: true }
+  ] },
   { icon: '＋', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
   { icon: '▱', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏。', '資料夾可分層；標籤描述主題，不會建立子資料夾。'] },
   { icon: '⌕', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
@@ -37,14 +41,20 @@ function markSiteTourSeen(uid = state.user?.uid) {
   catch { }
 }
 
+function siteTourHighlights(step = activeSiteTourSteps[siteTourStep]) {
+  return (step.highlights || []).filter(highlight => !highlight.requiresFolders || state.folders.length > 0);
+}
+
 function renderSiteTourStep() {
   const step = activeSiteTourSteps[siteTourStep];
+  const highlights = siteTourHighlights(step);
+  const points = highlights.length ? highlights.map(highlight => highlight.point) : step.points;
   const isFirst = siteTourStep === 0;
   const isLast = siteTourStep === activeSiteTourSteps.length - 1;
   return `<div class="site-tour-topline"><span class="modal-kicker">FIRST VISIT GUIDE</span><button class="close-modal" data-action="tour-close" aria-label="關閉網站導覽">×</button></div>
     <div class="site-tour-progress" aria-label="第 ${siteTourStep + 1} 步，共 ${activeSiteTourSteps.length} 步"><span style="width:${((siteTourStep + 1) / activeSiteTourSteps.length) * 100}%"></span></div>
     <div class="site-tour-count">網站導覽　${String(siteTourStep + 1).padStart(2, '0')} / ${String(activeSiteTourSteps.length).padStart(2, '0')}</div>
-    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${step.icon}</div><h2 id="modalTitle">${step.title}</h2><ul>${step.points.map(point => `<li>${point}</li>`).join('')}</ul></div>
+    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${step.icon}</div><h2 id="modalTitle">${step.title}</h2>${highlights.length ? `<div class="site-tour-highlight-caption" id="siteTourHighlightCaption">正在框選：${highlights[0].label}</div>` : ''}<ul>${points.map(point => `<li>${point}</li>`).join('')}</ul></div>
     <div class="site-tour-actions"><button class="secondary-button" data-action="tour-previous" ${isFirst ? 'disabled' : ''}>上一步</button><button class="text-link site-tour-skip" data-action="tour-close">略過導覽</button><button class="primary-button" data-action="tour-next" data-initial-focus>${isLast ? '完成導覽' : '下一步'}</button></div>`;
 }
 
@@ -62,22 +72,56 @@ function setSiteTourPage() {
   $('#sidebar').classList.remove('open');
   render();
   window.scrollTo({ top: 0, behavior: 'instant' });
-  if (!step.mobileTarget) {
-    const targetRect = siteTourTarget(step).getBoundingClientRect();
-    const topbarBottom = $('.topbar').getBoundingClientRect().bottom;
-    const mobile = window.matchMedia('(max-width: 650px)').matches;
-    const bottomLimit = mobile ? $('#mobileBottomNav').getBoundingClientRect().top : window.innerHeight - 14;
-    if (targetRect.top < topbarBottom + 6 || targetRect.bottom > bottomLimit - 8) {
-      const desiredTop = Math.max(topbarBottom + 14, Math.min(window.innerHeight * 0.34, bottomLimit - targetRect.height - 14));
-      window.scrollBy({ top: targetRect.top - desiredTop, behavior: 'instant' });
-    }
-  }
+  scrollSiteTourTargetIntoView();
   if (wasModalLocked) document.body.classList.add('modal-open');
 }
 
 function siteTourTarget(step = activeSiteTourSteps[siteTourStep]) {
-  const selector = window.matchMedia('(max-width: 650px)').matches && step.mobileTarget ? step.mobileTarget : step.target;
+  const highlights = siteTourHighlights(step);
+  const activeHighlight = highlights.length ? highlights[siteTourHighlightIndex % highlights.length] : null;
+  const selector = window.matchMedia('(max-width: 650px)').matches && step.mobileTarget ? step.mobileTarget : activeHighlight?.target || step.target;
   return document.querySelector(selector) || document.querySelector('#pageTitle');
+}
+
+function scrollSiteTourTargetIntoView() {
+  const wasModalLocked = document.body.classList.contains('modal-open');
+  if (wasModalLocked) document.body.classList.remove('modal-open');
+  const step = activeSiteTourSteps[siteTourStep];
+  if ((window.matchMedia('(max-width: 650px)').matches && step.mobileTarget) || step.target === '.search-box' || step.target?.startsWith('#sidebar')) {
+    if (wasModalLocked) document.body.classList.add('modal-open');
+    return;
+  }
+  const target = siteTourTarget(step);
+  const targetRect = target.getBoundingClientRect();
+  const topbarBottom = $('.topbar').getBoundingClientRect().bottom;
+  const mobile = window.matchMedia('(max-width: 650px)').matches;
+  const cardHeight = $('#modal').classList.contains('site-tour-modal') ? $('#modal').getBoundingClientRect().height : 250;
+  const bottomLimit = mobile ? $('#mobileBottomNav').getBoundingClientRect().top - 10 : window.innerHeight - cardHeight - 26;
+  if (targetRect.top >= topbarBottom + 8 && targetRect.bottom <= bottomLimit) {
+    if (wasModalLocked) document.body.classList.add('modal-open');
+    return;
+  }
+  const safeSpace = Math.max(80, bottomLimit - topbarBottom - targetRect.height - 18);
+  const desiredTop = topbarBottom + 10 + Math.max(0, Math.min(safeSpace / 2, window.innerHeight * 0.3));
+  window.scrollBy({ top: targetRect.top - desiredTop, behavior: 'instant' });
+  if (wasModalLocked) document.body.classList.add('modal-open');
+}
+
+function startSiteTourHighlightAnimation() {
+  window.clearInterval(siteTourHighlightTimer);
+  siteTourHighlightTimer = null;
+  siteTourHighlightIndex = 0;
+  const step = activeSiteTourSteps[siteTourStep];
+  const highlights = siteTourHighlights(step);
+  if (highlights.length < 2) return;
+  siteTourHighlightTimer = window.setInterval(() => {
+    if (document.hidden) return;
+    siteTourHighlightIndex = (siteTourHighlightIndex + 1) % highlights.length;
+    scrollSiteTourTargetIntoView();
+    const caption = $('#siteTourHighlightCaption');
+    if (caption) caption.textContent = `正在框選：${highlights[siteTourHighlightIndex].label}`;
+    positionSiteTour();
+  }, 2200);
 }
 
 function positionSiteTour() {
@@ -140,18 +184,17 @@ function positionSiteTour() {
 
   const panelRect = modal.getBoundingClientRect();
   const margin = 14;
-  const gap = 16;
   const clampLeft = value => Math.max(margin, Math.min(value, viewportWidth - panelRect.width - margin));
   const clampTop = value => Math.max(margin, Math.min(value, viewportHeight - panelRect.height - margin));
   const mobile = window.matchMedia('(max-width: 650px)').matches;
-  const candidates = mobile
-    ? [[margin, frame.top - panelRect.height - gap], [margin, frame.bottom + gap]]
-    : [
-        [frame.right + gap, frame.top],
-        [frame.left - panelRect.width - gap, frame.top],
-        [frame.left, frame.bottom + gap],
-        [frame.left, frame.top - panelRect.height - gap]
-      ];
+  if (!mobile) {
+    const mainRect = $('.main-content').getBoundingClientRect();
+    modal.style.left = `${clampLeft(mainRect.left + 14)}px`;
+    modal.style.top = `${clampTop(viewportHeight - panelRect.height - margin)}px`;
+    return;
+  }
+  const gap = 16;
+  const candidates = [[margin, frame.top - panelRect.height - gap], [margin, frame.bottom + gap]];
   const placed = candidates.map(([x, y]) => {
     const left = clampLeft(x);
     const top = clampTop(y);
@@ -196,6 +239,7 @@ function showSiteTour() {
     scrollY: window.scrollY
   };
   siteTourStep = 0;
+  siteTourHighlightIndex = 0;
   activeSiteTourSteps = SITE_TOUR_STEPS.filter(step => !step.requiresFolders || state.folders.length > 0);
   markSiteTourSeen();
   if (!$('#modalBackdrop').classList.contains('hidden') && !$('#modal').classList.contains('site-tour-modal')) closeModal();
@@ -203,23 +247,28 @@ function showSiteTour() {
   setSiteTourPage();
   showModal(renderSiteTourStep());
   $('#modal').classList.add('site-tour-modal');
+  startSiteTourHighlightAnimation();
   positionSiteTour();
   $('#modal').querySelector('[data-action="tour-next"]')?.focus();
 }
 
 function updateSiteTour() {
+  siteTourHighlightIndex = 0;
   setSiteTourPage();
   const modal = $('#modal');
   modal.innerHTML = renderSiteTourStep();
   modal.classList.add('site-tour-modal');
   modal.style.left = '';
   modal.style.top = '';
+  startSiteTourHighlightAnimation();
   positionSiteTour();
   modal.querySelector('[data-action="tour-next"]')?.focus();
 }
 
 function closeSiteTour() {
   markSiteTourSeen();
+  window.clearInterval(siteTourHighlightTimer);
+  siteTourHighlightTimer = null;
   const scrollY = restoreSiteTourPage();
   closeModal();
   if (scrollY !== null) window.scrollTo({ top: scrollY, behavior: 'instant' });
@@ -1114,6 +1163,8 @@ function showModal(markup, wide = false, compactCreate = false) {
 
 function closeModal() {
   const backdrop = $('#modalBackdrop');
+  window.clearInterval(siteTourHighlightTimer);
+  siteTourHighlightTimer = null;
   backdrop.classList.add('hidden');
   backdrop.classList.remove('tour-active');
   backdrop.querySelectorAll('.site-tour-spotlight,.site-tour-dimmer').forEach(element => element.remove());
@@ -2276,7 +2327,10 @@ $('#modalBackdrop').addEventListener('click', event => {
   else closeModal();
 });
 window.addEventListener('resize', () => {
-  if (!$('#modalBackdrop').classList.contains('hidden') && $('#modal').classList.contains('site-tour-modal')) positionSiteTour();
+  if (!$('#modalBackdrop').classList.contains('hidden') && $('#modal').classList.contains('site-tour-modal')) {
+    scrollSiteTourTargetIntoView();
+    positionSiteTour();
+  }
 });
 window.addEventListener('offline', () => $('#offlineBanner').classList.remove('hidden'));
 window.addEventListener('online', () => $('#offlineBanner').classList.add('hidden'));
