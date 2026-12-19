@@ -40,7 +40,7 @@ const SITE_TOUR_STEPS = [
   { icon: 'search', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
   { icon: 'memories', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['查看久未開啟的收藏。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
   { icon: 'trash', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', points: ['刪除的網頁會保留 30 天。', '期限內可還原，也可立即永久刪除。'] },
-  { icon: 'settings', view: 'settings', target: '.appearance-settings-card .settings-card-header', title: '依照習慣調整拾頁', points: ['調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
+  { icon: 'settings', view: 'settings', target: '.appearance-settings-card .settings-card-header', mobileTarget: '#sidebar [data-view="settings"]', mobileOpenSidebar: true, title: '依照習慣調整拾頁', points: ['手機可從側欄的「偏好設定」進入；這裡能調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
   { icon: 'faq', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '從側欄或「使用小提醒」可再次開啟導覽。'] }
 ];
 let activeSiteTourSteps = SITE_TOUR_STEPS;
@@ -79,13 +79,13 @@ function siteTourIconMarkup(step) {
 function renderSiteTourStep() {
   const step = activeSiteTourSteps[siteTourStep];
   const highlights = siteTourHighlights(step);
-  const points = highlights.length ? highlights.map(highlight => highlight.point) : step.points;
+  const points = highlights.length ? [highlights[siteTourHighlightIndex % highlights.length].point] : step.points;
   const isFirst = siteTourStep === 0;
   const isLast = siteTourStep === activeSiteTourSteps.length - 1;
   return `<div class="site-tour-topline"><span class="modal-kicker">FIRST VISIT GUIDE</span><button class="close-modal" data-action="tour-close" aria-label="關閉網站導覽">×</button></div>
     <div class="site-tour-progress" aria-label="第 ${siteTourStep + 1} 步，共 ${activeSiteTourSteps.length} 步"><span style="width:${((siteTourStep + 1) / activeSiteTourSteps.length) * 100}%"></span></div>
     <div class="site-tour-count">網站導覽　${String(siteTourStep + 1).padStart(2, '0')} / ${String(activeSiteTourSteps.length).padStart(2, '0')}</div>
-    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${siteTourIconMarkup(step)}</div><h2 id="modalTitle">${step.title}</h2>${highlights.length ? `<div class="site-tour-highlight-caption" id="siteTourHighlightCaption">正在框選：${highlights[0].label}</div>` : ''}<ul>${points.map(point => `<li>${point}</li>`).join('')}</ul></div>
+    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${siteTourIconMarkup(step)}</div><h2 id="modalTitle">${step.title}</h2>${highlights.length ? `<div class="site-tour-highlight-caption" id="siteTourHighlightCaption">正在框選：${highlights[siteTourHighlightIndex % highlights.length].label}</div>` : ''}<ul id="siteTourPoints">${points.map(point => `<li>${esc(point)}</li>`).join('')}</ul></div>
     <div class="site-tour-actions"><button class="secondary-button" data-action="tour-previous" ${isFirst ? 'disabled' : ''}>上一步</button><button class="text-link site-tour-skip" data-action="tour-close">略過導覽</button><button class="primary-button" data-action="tour-next" data-initial-focus>${isLast ? '完成導覽' : '下一步'}</button></div>`;
 }
 
@@ -102,6 +102,7 @@ function setSiteTourPage() {
   $('#searchInput').value = '';
   $('#sidebar').classList.remove('open');
   render();
+  if (window.matchMedia('(max-width: 650px)').matches && step.mobileOpenSidebar) $('#sidebar').classList.add('open');
   window.scrollTo({ top: 0, behavior: 'instant' });
   scrollSiteTourTargetIntoView();
   if (wasModalLocked) document.body.classList.add('modal-open');
@@ -177,9 +178,12 @@ function startSiteTourHighlightAnimation() {
   siteTourHighlightTimer = window.setInterval(() => {
     if (document.hidden) return;
     siteTourHighlightIndex = (siteTourHighlightIndex + 1) % highlights.length;
-    scrollSiteTourTargetIntoView();
+    const highlight = highlights[siteTourHighlightIndex];
     const caption = $('#siteTourHighlightCaption');
-    if (caption) caption.textContent = `正在框選：${highlights[siteTourHighlightIndex].label}`;
+    if (caption) caption.textContent = `正在框選：${highlight.label}`;
+    const points = $('#siteTourPoints');
+    if (points) points.innerHTML = `<li>${esc(highlight.point)}</li>`;
+    scrollSiteTourTargetIntoView();
     window.requestAnimationFrame(() => {
       if ($('#modal').classList.contains('site-tour-modal')) positionSiteTour();
     });
