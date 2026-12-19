@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=folder-cover-archive-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=folder-cover-import-20261219';
 
 const $ = selector => document.querySelector(selector);
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
@@ -1498,7 +1498,7 @@ function renderSettings() {
 
   const activeCount = state.bookmarks.filter(item => !item.deletedAt).length;
   const trashCount = state.bookmarks.length - activeCount;
-  const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>下載可閱讀的完整備份檔，並保存目前資料副本。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序、外觀偏好，以及目前瀏覽器的封面圖片與可用原圖。</small></div><div class="setting-note">若原圖仍保存在此瀏覽器，會一併嵌入備份；圖片較多時檔案會較大。備份只在瀏覽器中產生，不會上傳至雲端。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（HTML）</button></div></section>';
+  const backupCard = '<section class="settings-card account-backup-card"><header class="settings-card-header"><span class="section-stamp violet">⇩</span><span><h2>資料備份</h2><p>下載收藏與封面圖片，或將封面匯入目前瀏覽器。</p></span></header><div class="backup-summary"><strong>' + state.folders.length + ' 個資料夾 · ' + activeCount + ' 個網頁 · ' + trashCount + ' 筆回收桶</strong><small>包含子資料夾、標籤、備註、常用排序、外觀偏好，以及目前瀏覽器的封面圖片與可用原圖。</small></div><div class="setting-note">匯入時會用同帳號的資料夾 ID 配對，只把封面圖片存到目前瀏覽器，不會改動 Firebase 資料。</div><div class="backup-actions"><button type="button" class="secondary-button" data-action="download-account-backup">下載完整備份（HTML）</button><button type="button" class="secondary-button" data-action="import-folder-cover-backup">從備份匯入封面</button></div></section>';
   $('.settings-side-stack').insertAdjacentHTML('beforeend', backupCard);
 }
 
@@ -1591,6 +1591,73 @@ async function downloadAccountBackup() {
   toast('HTML 備份檔已開始下載，請妥善保管。');
 }
 
+function imageBlobFromDataUrl(value) {
+  const match = String(value || '').match(/^data:(image\/(?:png|jpeg|webp|gif|avif));base64,([\s\S]*)$/i);
+  if (!match) throw new Error('備份中的封面圖片格式無效。');
+  const binary = atob(match[2]);
+  const chunks = [];
+  for (let offset = 0; offset < binary.length; offset += 0x8000) {
+    const slice = binary.slice(offset, offset + 0x8000);
+    const bytes = new Uint8Array(slice.length);
+    for (let index = 0; index < slice.length; index += 1) bytes[index] = slice.charCodeAt(index);
+    chunks.push(bytes);
+  }
+  return new Blob(chunks, { type: match[1].toLowerCase() });
+}
+
+function openFolderCoverBackupImport() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.html,.htm,text/html';
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    input.remove();
+    if (file) void importFolderCoversFromBackup(file);
+  }, { once: true });
+  input.click();
+}
+
+async function importFolderCoversFromBackup(file) {
+  let records;
+  try {
+    const documentCopy = new DOMParser().parseFromString(await file.text(), 'text/html');
+    const json = documentCopy.querySelector('#shiye-backup-data')?.textContent;
+    if (!json) throw new Error('這不是拾頁完整備份檔，找不到封面資料。');
+    const backup = JSON.parse(json);
+    if (backup?.format !== 'shiye-account-backup' || !Array.isArray(backup?.data?.folderCovers)) throw new Error('這份備份沒有可匯入的封面資料。');
+    records = backup.data.folderCovers;
+  } catch (error) {
+    toast(error.message || '無法讀取這份備份檔。', 'error');
+    return;
+  }
+  const folderIds = new Set(state.folders.map(folder => folder.id));
+  const matched = [...new Map(records.filter(record => record && folderIds.has(record.folderId) && record.coverDataUrl).map(record => [record.folderId, record])).values()];
+  if (!matched.length) return toast('找不到與目前帳號資料夾相符的封面。請確認已登入原本的 Google 帳號。', 'error');
+  const overwriteCount = matched.filter(record => folderCoverBlobs.has(record.folderId)).length;
+  const confirmation = `找到 ${matched.length} 張可匯入的資料夾封面${overwriteCount ? `，其中 ${overwriteCount} 張會取代目前瀏覽器已存的封面` : ''}。圖片只會存入目前瀏覽器，不會寫入 Firebase。要繼續嗎？`;
+  if (!window.confirm(confirmation)) return;
+  toast('正在匯入封面圖片…');
+  let imported = 0;
+  let failed = 0;
+  for (const record of matched) {
+    try {
+      const coverBlob = imageBlobFromDataUrl(record.coverDataUrl);
+      if (!coverBlob.size || coverBlob.size > LOCAL_FOLDER_COVER_LIMIT) throw new Error('封面圖片超過 5 MB。');
+      const sourceBlob = record.sourceDataUrl ? imageBlobFromDataUrl(record.sourceDataUrl) : null;
+      const cropSourceBlob = record.cropSourceDataUrl ? imageBlobFromDataUrl(record.cropSourceDataUrl) : null;
+      if (sourceBlob?.size > LOCAL_FOLDER_COVER_LIMIT || cropSourceBlob?.size > LOCAL_FOLDER_COVER_LIMIT) throw new Error('原圖超過 5 MB。');
+      const cropRect = isValidFolderCoverCropRect(record.cropRect) ? record.cropRect : null;
+      await saveLocalFolderCover(record.folderId, coverBlob, sourceBlob, Boolean(sourceBlob && record.sourceIsOriginal), cropSourceBlob, cropRect);
+      imported += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  render();
+  if (failed) toast(`已匯入 ${imported} 張封面，${failed} 張無法匯入。`, imported ? 'success' : 'error');
+  else toast(`已匯入 ${imported} 張封面到目前瀏覽器。`);
+}
+
 function renderFaq() {
   const sharedQuestions = [
     ['收藏資料會同步到哪裡？', '使用 Google 登入後，網頁收藏、資料夾與回收桶會保存到 Firebase，並依 Google 帳號同步。']
@@ -1621,7 +1688,7 @@ function renderFaq() {
       ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
       ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。'],
-      ['如何下載收藏備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。檔案可在瀏覽器離線檢視，並包含未顯示的完整備份資料與目前瀏覽器的封面原圖，圖片較多時檔案會較大，請自行妥善保存。']
+      ['如何下載或匯入封面備份？', '到「偏好設定」的「資料備份」下載完整備份；在另一台已登入同一 Google 帳號的裝置，按「從備份匯入封面」並選取該 HTML 檔。拾頁會依資料夾 ID 配對，只把封面存到目前瀏覽器，不會寫入 Firebase。']
     ]]
   ];
   const renderQuestions = questions => questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('');
@@ -2700,6 +2767,7 @@ async function performAction(action, id, button) {
     case 'import': openImport(); break;
     case 'manage-folders': openFolderManager(); break;
     case 'download-account-backup': await downloadAccountBackup(); break;
+    case 'import-folder-cover-backup': openFolderCoverBackupImport(); break;
     case 'search-filters': openSearchFilters(); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
