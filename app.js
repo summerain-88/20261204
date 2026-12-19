@@ -12,14 +12,14 @@ let siteTourOpenTimer = null;
 let siteTourReturnState = null;
 const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
 const SITE_TOUR_STEPS = [
-  { icon: '⌂', view: 'home', target: '.favorites-title-copy', title: '從首頁開始', body: '首頁會整理常用收藏、最近開啟、最近收藏與快速分類。常用清單可自行排序，常看的網頁就放在順手的位置。' },
-  { icon: '＋', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', body: '點「新增網頁/資料夾」切換表單。新增網頁時可填網址、名稱、資料夾、標籤和備註；也能直接建立資料夾。' },
-  { icon: '▱', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', body: '從「所有網頁」瀏覽資料夾和收藏。資料夾可分層收納；標籤用來描述主題，不會自動建立子資料夾。' },
-  { icon: '⌕', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', body: '用最上方搜尋欄查找名稱、網址、資料夾、標籤或備註，也能設定篩選。資料夾與網頁列表都可以選擇排序方式。' },
-  { icon: '↶', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', body: '回憶網頁整理久未開啟的收藏，也會帶你回顧歷史上的今天；提醒只會顯示在這個頁面。' },
-  { icon: '⌑', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', body: '移除的網頁會先保留在回收桶 30 天，期限內可以還原，也可以選擇立即永久刪除。' },
-  { icon: '⚙︎', view: 'settings', target: '.appearance-settings-card .settings-card-header', title: '依照習慣調整拾頁', body: '偏好設定可調整主題、字體大小、首頁與所有網頁的排列、回憶提醒、資料夾管理和資料備份。' },
-  { icon: '✳', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', body: '常見問題依功能分類，也能搜尋關鍵字。想重看導覽時，可從側欄或「使用小提醒」再次開啟。' }
+  { icon: '⌂', view: 'home', target: '.favorites-title-copy', title: '從首頁開始', points: ['常用收藏可排序，方便快速開啟。', '首頁也會顯示最近開啟、最近收藏和快速分類。'] },
+  { icon: '＋', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
+  { icon: '▱', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏。', '資料夾可分層；標籤描述主題，不會建立子資料夾。'] },
+  { icon: '⌕', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
+  { icon: '↶', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['查看久未開啟的收藏。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
+  { icon: '⌑', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', points: ['刪除的網頁會保留 30 天。', '期限內可還原，也可立即永久刪除。'] },
+  { icon: '⚙︎', view: 'settings', target: '.appearance-settings-card .settings-card-header', title: '依照習慣調整拾頁', points: ['調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
+  { icon: '✳', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '從側欄或「使用小提醒」可再次開啟導覽。'] }
 ];
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
 
@@ -40,7 +40,7 @@ function renderSiteTourStep() {
   return `<div class="site-tour-topline"><span class="modal-kicker">FIRST VISIT GUIDE</span><button class="close-modal" data-action="tour-close" aria-label="關閉網站導覽">×</button></div>
     <div class="site-tour-progress" aria-label="第 ${siteTourStep + 1} 步，共 ${SITE_TOUR_STEPS.length} 步"><span style="width:${((siteTourStep + 1) / SITE_TOUR_STEPS.length) * 100}%"></span></div>
     <div class="site-tour-count">網站導覽　${String(siteTourStep + 1).padStart(2, '0')} / ${String(SITE_TOUR_STEPS.length).padStart(2, '0')}</div>
-    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${step.icon}</div><h2 id="modalTitle">${step.title}</h2><p>${step.body}</p></div>
+    <div class="site-tour-content" aria-live="polite"><div class="site-tour-icon" aria-hidden="true">${step.icon}</div><h2 id="modalTitle">${step.title}</h2><ul>${step.points.map(point => `<li>${point}</li>`).join('')}</ul></div>
     <div class="site-tour-actions"><button class="secondary-button" data-action="tour-previous" ${isFirst ? 'disabled' : ''}>上一步</button><button class="text-link site-tour-skip" data-action="tour-close">略過導覽</button><button class="primary-button" data-action="tour-next" data-initial-focus>${isLast ? '完成導覽' : '下一步'}</button></div>`;
 }
 
