@@ -456,7 +456,7 @@ export const firebaseStore = {
         notes: String(record.notes || '').slice(0, 5000),
         isFavorite: false,
         favoriteOrder: null,
-        source: 'folder-transfer-import',
+        source: 'browser-import',
         createdAt: now,
         updatedAt: now,
         lastOpenedAt: null,
