@@ -15,10 +15,10 @@ let siteTourReturnState = null;
 const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
 const SITE_TOUR_STEPS = [
   { icon: 'home', view: 'home', title: '首頁快速導覽', highlights: [
-    { target: '.favorites-title-copy', label: '常用收藏', point: '常用收藏可調整順序，方便快速開啟。' },
-    { target: '.recent-opened-section .section-heading', label: '最近開啟', point: '這裡列出最近從拾頁開啟的網頁。' },
-    { target: '.home-lower-grid > .recent-section:not(.recent-opened-section) .section-heading', label: '最近收藏', point: '這裡可以快速找回最近加入的網頁。' },
-    { target: '.quick-categories .section-heading', label: '快速前往分類', point: '這裡列出最近建立的五個資料夾。', requiresFolders: true }
+    { target: '.favorites-title-copy', label: '常用收藏', point: '常用收藏：可調整順序，方便快速開啟。' },
+    { target: '.recent-opened-section .section-heading', label: '最近開啟', point: '最近開啟：列出最近從拾頁開啟的網頁。' },
+    { target: '.home-lower-grid > .recent-section:not(.recent-opened-section) .section-heading', label: '最近收藏', point: '最近收藏：可快速找回最近加入的網頁。' },
+    { target: '.quick-categories .section-heading', label: '快速前往分類', point: '快速前往分類：列出最近建立的五個資料夾。', requiresFolders: true }
   ] },
   { icon: 'add', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
   { icon: 'all', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏。', '資料夾可分層；標籤描述主題，不會建立子資料夾。'] },
