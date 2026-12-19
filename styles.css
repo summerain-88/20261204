@@ -506,6 +506,7 @@
 .weather-search-divider::before,.weather-search-divider::after{content:"";height:1px;flex:1;background:#e8ede8}
 .weather-location-note{margin:0 0 10px;color:#859188;font-size:calc(10px * var(--font-scale, 1));line-height:1.5}
 .weather-city-results{min-height:45px;max-height:34vh;overflow:auto;border:1px solid #e5ebe5;border-radius:9px;background:#fbfcfa;color:#8b978e;font-size:calc(11px * var(--font-scale, 1))}
+.weather-city-results:empty{display:none}
 .weather-city-results:not(:empty){padding:8px}
 .weather-city-option{width:100%;min-height:42px;padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-radius:6px;background:transparent;text-align:left;cursor:pointer}
 .weather-city-option:hover{background:#eef3ee}
