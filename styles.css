@@ -41,6 +41,14 @@
 .memory-row{width:100%;min-height:64px;padding:9px 14px;display:flex;align-items:center;gap:11px;border:0;border-bottom:1px solid #edf0ed;background:#fff;text-align:left;cursor:pointer}
 .memory-row:last-child{border-bottom:0}
 .memory-row:hover{background:#fafbf9}
+.memory-copy{min-width:0;flex:1;display:grid;gap:1px;text-align:left}
+.memory-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#52675a;font-size:calc(11px * var(--font-scale, 1));font-weight:600}
+.memory-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9aa49c;font-size:calc(9px * var(--font-scale, 1))}
+.memory-meta-line{min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;color:#89968d;font-size:calc(9px * var(--font-scale, 1));line-height:1.35}
+.memory-meta-note{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.memory-tags{min-width:0;flex:none;display:flex;align-items:center;gap:4px;overflow:hidden}
+.memory-tag{max-width:70px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:99px;background:#f0f3ef;color:#718176;font-size:calc(8px * var(--font-scale, 1))}
+.memory-tag-more{flex:none;color:#8b978f;font-size:calc(8px * var(--font-scale, 1))}
 .memory-date{margin-left:auto;color:#91a096;font-size:calc(10px * var(--font-scale, 1));white-space:nowrap}
 .memory-empty{min-height:80px;padding:24px 17px;display:flex;align-items:center;border-style:dashed;color:#98a39a;font-size:calc(11px * var(--font-scale, 1))}
 .today-badge{padding:7px 11px;border-radius:8px;background:#f0f3ef;color:#77877c;font-size:calc(10px * var(--font-scale, 1));white-space:nowrap}
@@ -258,6 +266,9 @@
 :root[data-theme="dark"] .tag-chip{background:var(--dark-panel-alt);color:#d9c4ec}
 :root[data-theme="dark"] .tag-chip:first-child{background:var(--dark-panel-alt);color:#ecd0b4}
 :root[data-theme="dark"] .section-count,:root[data-theme="dark"] .today-badge,:root[data-theme="dark"] .trash-dates,:root[data-theme="dark"] .trash-dates small,:root[data-theme="dark"] .trash-copy span,:root[data-theme="dark"] .empty-state p,:root[data-theme="dark"] .quiet-empty,:root[data-theme="dark"] .memory-date,:root[data-theme="dark"] .setting-row small,:root[data-theme="dark"] .settings-card-header p,:root[data-theme="dark"] .tag-group summary>span:last-of-type{color:var(--dark-muted)}
+:root[data-theme="dark"] .memory-copy strong{color:var(--dark-text)}
+:root[data-theme="dark"] .memory-copy small,:root[data-theme="dark"] .memory-meta-line,:root[data-theme="dark"] .memory-tag-more{color:var(--dark-muted)}
+:root[data-theme="dark"] .memory-tag{background:var(--dark-panel-alt);color:#d9c4ec}
 :root[data-theme="dark"] .trash-notice{background:var(--dark-panel-alt);border-color:#55443a;color:#e7c8a5}
 :root[data-theme="dark"] .trash-notice p{color:#d9c4ac}
 :root[data-theme="dark"] .sort-select select,:root[data-theme="dark"] .small-button{background:var(--dark-panel);border-color:#49564c;color:var(--dark-text)}

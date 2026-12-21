@@ -1772,7 +1772,12 @@ function renderMemories() {
   const rows = items => items.length ? `<div class="memory-list">${items.map(item => {
     const host = normalizeUrlInput(item.url)?.hostname || item.url;
     const stamp = item.lastOpenedAt || item.createdAt;
-    return `<button class="memory-row" data-open="${esc(item.id)}"><span class="recent-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><span class="recent-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small></span><span class="memory-date">${esc(shortDate(stamp))}</span><span class="recent-arrow">↗</span></button>`;
+    const note = String(item.notes || '').replace(/\s+/g, ' ').trim();
+    const noteChars = [...note];
+    const notePreview = noteChars.length > 96 ? `${noteChars.slice(0, 95).join('')}…` : note;
+    const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
+    const metadata = notePreview || tags.length ? `<span class="memory-meta-line">${notePreview ? `<span class="memory-meta-note" title="${esc(notePreview)}">${esc(notePreview)}</span>` : ''}${tags.length ? `<span class="memory-tags">${tags.slice(0, 2).map(tag => `<span class="memory-tag">${esc(tag)}</span>`).join('')}${tags.length > 2 ? `<span class="memory-tag-more">+${tags.length - 2}</span>` : ''}</span>` : ''}</span>` : '';
+    return `<button class="memory-row" data-open="${esc(item.id)}"><span class="recent-mark ${siteMarkTone(item.url)}">${esc(host.charAt(0).toUpperCase())}</span><span class="memory-copy"><strong>${esc(item.title)}</strong><small>${esc(host)}</small>${metadata}</span><span class="memory-date">${esc(shortDate(stamp))}</span><span class="recent-arrow">↗</span></button>`;
   }).join('')}</div>` : '<div class="memory-empty">目前沒有符合條件的網頁。之後符合條件的收藏會出現在這裡。</div>';
   const anniversaryRangeOptions = [['1', '近 1 年'], ['3', '近 3 年'], ['5', '近 5 年'], ['10', '近 10 年'], ['all', '全部年份']];
   const reminderModeLabel = preferences.reminderMode === 'random' ? '隨機挑選' : '依最久未開啟排序';
