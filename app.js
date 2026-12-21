@@ -55,7 +55,7 @@ const SITE_TOUR_STEPS = [
   { icon: 'add', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
   { icon: 'all', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏；在資料夾內按「新增網頁/資料夾」可建立子資料夾，最多兩層。', '資料夾的「⋮」可編輯、刪除、匯出或加入首頁常用；標籤用來描述主題，不會建立子資料夾。'] },
   { icon: 'search', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
-  { icon: 'memories', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['查看久未開啟的收藏。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
+  { icon: 'memories', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['列出超過設定天數未開啟的收藏，最多 5 個；按「調整提醒」可選天數與挑選方式（依最久未開啟或隨機挑選）。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
   { icon: 'trash', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', points: ['刪除的網頁會保留 30 天。', '期限內可還原，也可立即永久刪除。'] },
   { icon: 'settings', view: 'settings', target: '.appearance-settings-card .settings-card-header', mobileTarget: '#sidebar [data-view="settings"]', mobileOpenSidebar: true, title: '依照習慣調整拾頁', points: ['手機可從右上角選單進入「偏好設定」，電腦可從側欄進入；這裡能調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
   { icon: 'faq', view: 'faq', target: '#faqSearchInput', mobileTarget: '#sidebar [data-view="faq"]', mobileOpenSidebar: true, title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '手機可從右上角選單進入常見問題；網站導覽可從側欄再次開啟，桌面版也可從「使用小提醒」前往。'] }
