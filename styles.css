@@ -37,6 +37,7 @@
 .memory-heading .eyebrow{color:#a1aaa1;font-size:calc(9px * var(--font-scale, 1));font-weight:700;letter-spacing:.14em}
 .memory-heading h2{margin:5px 0;color:#334b3e;font-size:calc(20px * var(--font-scale, 1))}
 .memory-heading p{margin:0;color:#98a39a;font-size:calc(11px * var(--font-scale, 1))}
+.memory-heading .memory-tagline{margin-top:5px}
 .memory-list,.memory-empty{margin-left:20px;border:1px solid #e3e9e3;border-radius:11px;background:#fff;overflow:hidden}
 .memory-row{width:100%;min-height:64px;padding:9px 14px;display:flex;align-items:center;gap:11px;border:0;border-bottom:1px solid #edf0ed;background:#fff;text-align:left;cursor:pointer}
 .memory-row:last-child{border-bottom:0}
