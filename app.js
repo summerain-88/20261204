@@ -1,6 +1,6 @@
 import { escapeHtml as esc, formatDate, folderDepth, folderDescendants, folderPath, getFolderIcon, getFolderIconId, FOLDER_ICONS, DEFAULT_FOLDER_ICON, normalizeUrlInput, parseBookmarkHtml, shortDate, splitImportedPath, TRASH_DAYS, MAX_FAVORITES, MAX_FOLDERS } from './src/core.js?v=folder-icon-order-20261214';
 import { auth, googleProvider, onAuthStateChanged, signInWithPopup, signOut } from './src/firebase.js?v=folder-tags-favorites-20261214';
-import { firebaseStore } from './src/firebase-store.js?v=full-backup-import-20261219';
+import { firebaseStore } from './src/firebase-store.js?v=favorite-folders-cloud-20261219';
 
 const $ = selector => document.querySelector(selector);
 function setMobileMenuOpen(open) {
@@ -12,6 +12,7 @@ function setMobileMenuOpen(open) {
 }
 const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null };
 const DAY = 86400000;
+const MAX_FAVORITE_FOLDERS = 5;
 const WEATHER_LOCATION_KEY = 'shiye-weather-location-v1';
 const WEATHER_CACHE_KEY = 'shiye-weather-cache-v1';
 const WEATHER_CACHE_TTL = 3 * 60 * 60 * 1000;
@@ -569,6 +570,7 @@ if (embeddedBrowser) showAuthBrowserNotice(embeddedBrowser);
 function activeBookmarks() { return state.bookmarks.filter(item => !item.deletedAt); }
 function trashedBookmarks() { return state.bookmarks.filter(item => item.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt); }
 function favoriteBookmarks() { return activeBookmarks().filter(item => item.isFavorite).sort((a, b) => (a.favoriteOrder ?? 999) - (b.favoriteOrder ?? 999)); }
+function favoriteFolders() { return state.folders.filter(folder => folder.isFavorite).sort((a, b) => (a.favoriteOrder ?? 999) - (b.favoriteOrder ?? 999)); }
 function getBookmark(id) { return state.bookmarks.find(item => item.id === id); }
 function getFolder(id) { return state.folders.find(folder => folder.id === id); }
 function folderIconEmoji(folder) { return getFolderIcon(getFolderIconId(folder)).emoji; }
@@ -1571,6 +1573,12 @@ function foldersForQuery() {
 
 function renderHome() {
   const favorites = favoriteBookmarks();
+  const favoriteFolderItems = favoriteFolders().map(folder => {
+    const folderCount = countFolderContents(folder.id);
+    const path = folderPath(folder.id, state.folders);
+    return `<button class="quick-folder favorite-folder-shortcut" data-folder="${esc(folder.id)}" title="${esc(path)}"><span class="quick-folder-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>${folder.parentId ? esc(path) : '常用資料夾'}</small></span><small>${folderCount} 個網頁</small></button>`;
+  }).join('');
+  const favoriteFolderGrid = favoriteFolderItems || '<p class="favorite-folder-empty">從資料夾的三點選單加入常用資料夾，最多 5 個。</p>';
   const recent = activeBookmarks().sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
   const favoriteGrid = favorites.length ? `<div class="favorites-grid ${preferences.homeDisplayMode === 'list' ? 'list-view' : ''}" id="favoritesGrid">${favorites.map(item => bookmarkCard(item, { favoriteControls: state.reorderingFavorites })).join('')}</div>` : emptyState('常用清單還是空的', '在所有網頁將常用收藏加到首頁，最多可放 10 筆。', false);
   const recentMarkup = recent.length ? `<div class="recent-list">${recent.map(item => {
@@ -1588,7 +1596,7 @@ function renderHome() {
     return `<button class="quick-folder" data-folder="${esc(folder.id)}"><span class="quick-folder-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>打開收藏的網頁</small></span><small>${count} 個網頁</small></button>`;
   }).join('');
   const categories = folderItems ? `<section class="quick-categories"><div class="section-heading"><div><h2>快速前往分類</h2><p>依分類繼續整理與瀏覽</p></div><button class="text-link dark-link" data-view="settings">管理分類　↗</button></div><div class="quick-folder-list">${folderItems}</div></section>` : '';
-  $('#contentArea').innerHTML = `<div class="favorites-overline"><strong>${favorites.length} 個常用網頁</strong><span>${state.reorderingFavorites ? '拖曳卡片或使用箭頭按鈕調整順序' : '點擊卡片即可在新分頁開啟　↗'}</span></div><section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div class="favorites-title-copy"><h2>常用收藏</h2><small class="favorites-limit">最多可將 ${MAX_FAVORITES} 個網頁加入常用清單</small></div></div><span class="section-count">${favorites.length} / ${MAX_FAVORITES}</span><button class="secondary-button" data-action="toggle-reorder">${state.reorderingFavorites ? '完成排序' : '調整排序'}</button></div>${favoriteGrid}</section><div class="home-lower-grid ${categories ? "with-categories" : "without-categories"}"><section class="recent-section recent-opened-section"><div class="section-heading"><div><h2>最近開啟</h2><p>回到最近查看過的收藏</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentOpenedMarkup}</section><section class="recent-section"><div class="section-heading"><div><h2>最近收藏</h2><p>快速回到剛收進來的網頁</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>${categories}</div>`;
+  $('#contentArea').innerHTML = `<div class="favorites-overline"><strong>${favorites.length} 個常用網頁 · ${favoriteFolders().length} 個常用資料夾</strong><span>${state.reorderingFavorites ? '拖曳卡片或使用箭頭按鈕調整順序' : '點擊項目即可快速開啟　↗'}</span></div><section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div class="favorites-title-copy"><h2>常用收藏</h2><small class="favorites-limit">網頁最多 ${MAX_FAVORITES} 個；資料夾最多 ${MAX_FAVORITE_FOLDERS} 個</small></div></div></div><section class="favorite-subsection"><div class="favorite-subheading"><h3>常用網頁</h3><span>${favorites.length} / ${MAX_FAVORITES}</span><button class="secondary-button" data-action="toggle-reorder">${state.reorderingFavorites ? '完成排序' : '調整排序'}</button></div>${favoriteGrid}</section><section class="favorite-subsection"><div class="favorite-subheading"><h3>常用資料夾</h3><span>${favoriteFolders().length} / ${MAX_FAVORITE_FOLDERS}</span></div><div class="favorite-folder-grid">${favoriteFolderGrid}</div></section></section><div class="home-lower-grid ${categories ? "with-categories" : "without-categories"}"><section class="recent-section recent-opened-section"><div class="section-heading"><div><h2>最近開啟</h2><p>回到最近查看過的收藏</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentOpenedMarkup}</section><section class="recent-section"><div class="section-heading"><div><h2>最近收藏</h2><p>快速回到剛收進來的網頁</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>${categories}</div>`;
   const grid = $('#favoritesGrid');
   grid?.addEventListener('dragstart', event => {
     const card = event.target.closest('[data-favorite-drag]');
@@ -1672,7 +1680,7 @@ function renderBookmarks() {
     const selected = state.selectedFolderIds.has(folder.id);
     const selectionAttrs = state.selectionMode ? `data-select-folder="${esc(folder.id)}" aria-pressed="${selected}"` : `data-folder="${esc(folder.id)}"`;
     const selectionMark = state.selectionMode ? `<span class="multi-select-mark ${selected ? 'selected' : ''}" aria-hidden="true">${selected ? '✓' : ''}</span>` : '';
-    const folderActions = state.selectionMode ? '' : `<div class="folder-card-actions"><button type="button" class="folder-card-menu-toggle" data-folder-menu-toggle aria-expanded="false" aria-label="資料夾「${esc(folder.name)}」的選項" title="資料夾選項">⋮</button><div class="folder-card-menu hidden"><button type="button" data-action="folder-edit" data-id="${esc(folder.id)}">✎ 編輯</button><button type="button" data-action="folder-export" data-id="${esc(folder.id)}">⇩ 匯出資料夾</button><button type="button" class="danger" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button></div></div>`;
+    const folderActions = state.selectionMode ? '' : `<div class="folder-card-actions"><button type="button" class="folder-card-menu-toggle" data-folder-menu-toggle aria-expanded="false" aria-label="資料夾「${esc(folder.name)}」的選項" title="資料夾選項">⋮</button><div class="folder-card-menu hidden"><button type="button" data-action="folder-favorite" data-id="${esc(folder.id)}">${folder.isFavorite ? '★ 移出常用資料夾' : '☆ 加入常用資料夾'}</button><button type="button" data-action="folder-edit" data-id="${esc(folder.id)}">✎ 編輯</button><button type="button" data-action="folder-export" data-id="${esc(folder.id)}">⇩ 匯出資料夾</button><button type="button" class="danger" data-action="folder-delete" data-id="${esc(folder.id)}">刪除資料夾</button></div></div>`;
 
     return `<div class="drive-folder ${state.selectionMode && selected ? 'is-selected' : ''}" ${folderDragAttrs} ${!state.selectionMode && folderDragAttrs ? `data-folder-reorder-id="${esc(folder.id)}"` : ''}><button type="button" class="drive-folder-main" ${selectionAttrs}>${selectionMark}<span class="drive-folder-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span class="drive-folder-copy"><strong>${esc(folder.name)}</strong><small>${countFolderContents(folder.id)} 個網頁${childFolders(folder.id).length ? ` · ${childFolders(folder.id).length} 個子資料夾` : ''}</small></span></button>${folderActions}</div>`;
   }).join('')}</div></section>` : '';
@@ -3052,7 +3060,7 @@ function openFolderTransferImport(initialFile = null) {
           const name = String(item.record?.name || '').trim();
           const iconId = getFolderIcon(isAccountBackup ? getFolderIconId(item.record) : item.record?.iconId).id;
           if (!name || name.length > 100) throw new Error('搬移檔的資料夾名稱或層級無效。');
-          const folder = { key, parentKey, name, iconId };
+          const folder = { key, parentKey, name, iconId, isFavorite: isAccountBackup && item.record?.isFavorite === true, favoriteOrder: isAccountBackup && Number.isInteger(item.record?.favoriteOrder) ? item.record.favoriteOrder : null };
           folderKeyById.set(item.sourceId, key);
           folderByKey.set(key, folder);
           transfer.folders.push(folder);
@@ -3376,6 +3384,15 @@ async function toggleFavorite(id) {
   catch (error) { toast(error.message, 'error'); }
 }
 
+async function toggleFavoriteFolder(id) {
+  const wasFavorite = getFolder(id)?.isFavorite === true;
+  try {
+    await firebaseStore.toggleFavoriteFolder(id);
+    await reload();
+    toastSynced(wasFavorite ? '已從首頁常用資料夾移除' : '已加入首頁常用資料夾');
+  } catch (error) { toast(error.message, 'error'); }
+}
+
 async function reorderFavorite(id, direction) {
   const items = favoriteBookmarks();
   const index = items.findIndex(item => item.id === id);
@@ -3405,6 +3422,7 @@ async function performAction(action, id, button) {
     case 'search-filters': openSearchFilters(); break;
     case 'folder-manager': openFolderManager(); break;
     case 'folder-edit': openFolderEditDialog(id); break;
+    case 'folder-favorite': await toggleFavoriteFolder(id); break;
     case 'folder-export': openFolderExportDialog(id); break;
     case 'folder-export-share': await downloadFolderExport(id, 'share', folderExportOptions()); break;
     case 'folder-export-bookmarks': await downloadFolderExport(id, 'bookmarks', folderExportOptions()); break;

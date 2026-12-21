@@ -3,6 +3,7 @@ import { db } from './firebase.js?v=folder-tags-favorites-20261214';
 import { MAX_FOLDERS, MAX_FAVORITES, DEFAULT_FOLDER_ICON, getFolderIcon, getFolderIconId, folderDescendants, normalizeUrlInput } from './core.js?v=folder-icon-order-20261214';
 
 const DAY = 86400000;
+const MAX_FAVORITE_FOLDERS = 5;
 
 function makeId(prefix) {
   return `${prefix}-${crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
@@ -24,6 +25,18 @@ function folderDepth(folderId) {
 }
 
 function clone(value) { return structuredClone(value); }
+
+function favoriteFolders() {
+  return data.folders.filter(folder => folder.isFavorite === true)
+    .sort((a, b) => (a.favoriteOrder ?? 999) - (b.favoriteOrder ?? 999));
+}
+
+function compactFavoriteFolderOrder() {
+  const now = Date.now();
+  favoriteFolders().forEach((folder, index) => {
+    if (folder.favoriteOrder !== index) { folder.favoriteOrder = index; folder.updatedAt = now; }
+  });
+}
 
 function collectionRef(uid, name) {
   return collection(db, 'users', uid, name);
@@ -231,6 +244,22 @@ export const firebaseStore = {
     });
     await persist();
   },
+  async toggleFavoriteFolder(id) {
+    const folder = data.folders.find(item => item.id === id);
+    if (!folder) throw new Error('找不到這個資料夾。');
+    const favorites = favoriteFolders();
+    if (folder.isFavorite === true) {
+      folder.isFavorite = false;
+      folder.favoriteOrder = null;
+      compactFavoriteFolderOrder();
+    } else {
+      if (favorites.length >= MAX_FAVORITE_FOLDERS) throw new Error(`常用資料夾最多 ${MAX_FAVORITE_FOLDERS} 個，請先移除一個再加入。`);
+      folder.isFavorite = true;
+      folder.favoriteOrder = favorites.length;
+    }
+    folder.updatedAt = Date.now();
+    await persist();
+  },
   async saveFolder({ id, name, parentId, iconId }) {
     const normalizedName = String(name || '').trim();
     if (!normalizedName || normalizedName.length > 100) throw new Error('資料夾名稱須為 1 至 100 個字元。');
@@ -270,7 +299,7 @@ export const firebaseStore = {
     } else {
       const siblings = data.folders.filter(folder => folder.parentId === nextParentId);
       savedFolderId = `${makeId('folder')}--icon-${getFolderIcon(iconId || DEFAULT_FOLDER_ICON).id}`;
-      data.folders.push({ id: savedFolderId, name: normalizedName, parentId: nextParentId, sortOrder: siblings.length, createdAt: Date.now(), updatedAt: Date.now() });
+      data.folders.push({ id: savedFolderId, name: normalizedName, parentId: nextParentId, sortOrder: siblings.length, isFavorite: false, favoriteOrder: null, createdAt: Date.now(), updatedAt: Date.now() });
     }
     await persist();
     return savedFolderId;
@@ -342,6 +371,7 @@ export const firebaseStore = {
     const folderIds = new Set(uniqueIds.flatMap(id => [...folderDescendants(id, data.folders)]));
     data.bookmarks = data.bookmarks.filter(item => !item.folderId || !folderIds.has(item.folderId));
     data.folders = data.folders.filter(folder => !folderIds.has(folder.id));
+    compactFavoriteFolderOrder();
     await persist();
   },
   async deleteFolders(ids, destinationId = null) {
@@ -363,6 +393,7 @@ export const firebaseStore = {
     data.bookmarks.forEach(item => { if (item.folderId && descendants.has(item.folderId)) { item.folderId = destinationId || null; item.updatedAt = now; } });
     for (const child of directChildren) { child.parentId = destinationId || null; child.updatedAt = now; }
     data.folders = data.folders.filter(folder => !selectedIds.has(folder.id));
+    compactFavoriteFolderOrder();
     await persist();
   },
   async importBatch(records) {
@@ -384,7 +415,7 @@ export const firebaseStore = {
           let folder = data.folders.find(item => item.parentId === parentId && item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
           if (!folder) {
             const siblings = data.folders.filter(item => item.parentId === parentId);
-            folder = { id: makeId('folder'), name, parentId, sortOrder: siblings.length, createdAt: now, updatedAt: now };
+            folder = { id: makeId('folder'), name, parentId, sortOrder: siblings.length, isFavorite: false, favoriteOrder: null, createdAt: now, updatedAt: now };
             data.folders.push(folder);
           }
           parentId = folder.id;
@@ -410,6 +441,7 @@ export const firebaseStore = {
     const seenFolderKeys = new Set();
     const now = Date.now();
     let foldersAdded = 0;
+    let nextFavoriteOrder = nextFolders.filter(folder => folder.isFavorite === true).length;
 
     for (const record of folders) {
       const key = String(record?.key || '');
@@ -426,7 +458,8 @@ export const firebaseStore = {
       if (!folder) {
         const iconId = getFolderIcon(record.iconId || DEFAULT_FOLDER_ICON).id;
         const siblings = nextFolders.filter(item => item.parentId === (parentId || null));
-        folder = { id: `${makeId('folder')}--icon-${iconId}`, name, parentId: parentId || null, sortOrder: siblings.length, createdAt: now, updatedAt: now };
+        const isFavorite = record.isFavorite === true && nextFavoriteOrder < MAX_FAVORITE_FOLDERS;
+        folder = { id: `${makeId('folder')}--icon-${iconId}`, name, parentId: parentId || null, sortOrder: siblings.length, isFavorite, favoriteOrder: isFavorite ? nextFavoriteOrder++ : null, createdAt: now, updatedAt: now };
         nextFolders.push(folder);
         folderDepthById.set(folder.id, parentDepth + 1);
         foldersAdded += 1;

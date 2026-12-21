@@ -36,12 +36,17 @@ service cloud.firestore {
 
     function validFolder(data, folderId) {
       return data.keys().hasAll(['id', 'name', 'parentId', 'sortOrder', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'name', 'parentId', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'parentId', 'sortOrder', 'createdAt', 'updatedAt', 'isFavorite', 'favoriteOrder'])
         && data.id == folderId
         && data.id is string && data.id.size() <= 128
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
         && (data.parentId == null || (data.parentId is string && data.parentId.size() <= 128))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && (!data.keys().hasAny(['isFavorite', 'favoriteOrder'])
+          || (data.keys().hasAll(['isFavorite', 'favoriteOrder'])
+            && data.isFavorite is bool
+            && ((data.isFavorite && data.favoriteOrder is int && data.favoriteOrder >= 0 && data.favoriteOrder <= 4)
+              || (!data.isFavorite && data.favoriteOrder == null))))
         && validTimestamp(data.createdAt)
         && validTimestamp(data.updatedAt);
     }
