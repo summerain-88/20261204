@@ -42,11 +42,11 @@
 .memory-row:last-child{border-bottom:0}
 .memory-row:hover{background:#fafbf9}
 .memory-copy{min-width:0;flex:1;display:grid;gap:1px;text-align:left}
-.memory-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#52675a;font-size:calc(11px * var(--font-scale, 1));font-weight:600}
-.memory-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9aa49c;font-size:calc(9px * var(--font-scale, 1))}
+.memory-copy strong{overflow-wrap:anywhere;color:#52675a;font-size:calc(11px * var(--font-scale, 1));font-weight:600;line-height:1.35}
 .memory-meta-line{min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;color:#89968d;font-size:calc(9px * var(--font-scale, 1));line-height:1.35}
+.memory-meta-host{min-width:0;max-width:38%;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .memory-meta-note{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.memory-tags{min-width:0;flex:none;display:flex;align-items:center;gap:4px;overflow:hidden}
+.memory-tags{min-width:0;max-width:42%;flex:none;display:flex;align-items:center;gap:4px;overflow:hidden}
 .memory-tag{max-width:70px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:99px;background:#f0f3ef;color:#718176;font-size:calc(8px * var(--font-scale, 1))}
 .memory-tag-more{flex:none;color:#8b978f;font-size:calc(8px * var(--font-scale, 1))}
 .memory-date{margin-left:auto;color:#91a096;font-size:calc(10px * var(--font-scale, 1));white-space:nowrap}
