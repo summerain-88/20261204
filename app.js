@@ -58,7 +58,7 @@ const SITE_TOUR_STEPS = [
   { icon: 'memories', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['查看久未開啟的收藏。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
   { icon: 'trash', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', points: ['刪除的網頁會保留 30 天。', '期限內可還原，也可立即永久刪除。'] },
   { icon: 'settings', view: 'settings', target: '.appearance-settings-card .settings-card-header', mobileTarget: '#sidebar [data-view="settings"]', mobileOpenSidebar: true, title: '依照習慣調整拾頁', points: ['手機可從右上角選單進入「偏好設定」，電腦可從側欄進入；這裡能調整主題、字體、排列方式和回憶提醒。', '也能管理資料夾及下載收藏備份。'] },
-  { icon: 'faq', view: 'faq', target: '#faqSearchInput', title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '從側欄或「使用小提醒」可再次開啟導覽。'] }
+  { icon: 'faq', view: 'faq', target: '#faqSearchInput', mobileTarget: '#sidebar [data-view="faq"]', mobileOpenSidebar: true, title: '找不到操作方式時', points: ['常見問題依功能分類，也可搜尋關鍵字。', '手機可從右上角選單進入常見問題；網站導覽可從側欄再次開啟，桌面版也可從「使用小提醒」前往。'] }
 ];
 let activeSiteTourSteps = SITE_TOUR_STEPS;
 const PALETTE_THEME_COLORS = { ocean: '#1c5063', lavender: '#4d3d63', rose: '#70404f', amber: '#765333', forest: '#173f35', slate: '#494949', coral: '#70405f' };
@@ -141,7 +141,7 @@ function setSiteTourPage() {
 function siteTourTarget(step = activeSiteTourSteps[siteTourStep]) {
   const highlights = siteTourHighlights(step);
   const activeHighlight = highlights.length ? highlights[siteTourHighlightIndex % highlights.length] : null;
-  const selector = window.matchMedia('(max-width: 650px)').matches && step.mobileTarget ? step.mobileTarget : activeHighlight?.target || step.target;
+  const selector = window.matchMedia('(max-width: 850px)').matches && step.mobileTarget ? step.mobileTarget : activeHighlight?.target || step.target;
   return document.querySelector(selector) || document.querySelector('#pageTitle');
 }
 
@@ -149,7 +149,7 @@ function scrollSiteTourTargetIntoView() {
   const wasModalLocked = document.body.classList.contains('modal-open');
   if (wasModalLocked) document.body.classList.remove('modal-open');
   const step = activeSiteTourSteps[siteTourStep];
-  if ((window.matchMedia('(max-width: 650px)').matches && step.mobileTarget) || step.target === '.search-box' || step.target?.startsWith('#sidebar')) {
+  if ((window.matchMedia('(max-width: 850px)').matches && step.mobileTarget) || step.target === '.search-box' || step.target?.startsWith('#sidebar')) {
     if (wasModalLocked) document.body.classList.add('modal-open');
     return;
   }
