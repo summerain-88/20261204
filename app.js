@@ -46,13 +46,14 @@ let siteTourReturnState = null;
 const SITE_TOUR_SEEN_KEY = 'shiye-site-tour-seen-v1';
 const SITE_TOUR_STEPS = [
   { icon: 'home', view: 'home', title: '首頁快速導覽', highlights: [
-    { target: '.favorites-title-copy', label: '常用收藏', point: '常用收藏：可調整順序，方便快速開啟。' },
+    { target: '.favorite-folder-subsection', label: '常用資料夾', point: '常用資料夾：從資料夾的「⋮」加入，最多 5 個，並會與帳號同步。' },
+    { target: '.favorite-bookmark-subsection', label: '常用網頁', point: '常用網頁：可加入首頁並調整順序，最多 10 個。' },
     { target: '.recent-opened-section .section-heading', label: '最近開啟', point: '最近開啟：列出最近從拾頁開啟的網頁。' },
     { target: '.home-lower-grid > .recent-section:not(.recent-opened-section) .section-heading', label: '最近收藏', point: '最近收藏：可快速找回最近加入的網頁。' },
     { target: '.quick-categories .section-heading', label: '快速前往分類', point: '快速前往分類：列出最近建立的五個資料夾。', requiresFolders: true }
   ] },
   { icon: 'add', view: 'home', target: '#toolbar [data-action="add-unified"]', title: '收藏網頁或建立資料夾', points: ['按「新增網頁/資料夾」切換表單。', '網頁可填網址、名稱、資料夾、標籤和備註。'] },
-  { icon: 'all', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏。', '資料夾可分層；標籤描述主題，不會建立子資料夾。'] },
+  { icon: 'all', view: 'all', target: '#sidebar [data-view="all"]', mobileTarget: '#mobileBottomNav [data-view="all"]', title: '用資料夾與標籤整理', points: ['「所有網頁」可瀏覽資料夾和收藏；在資料夾內按「新增網頁/資料夾」可建立子資料夾，最多兩層。', '資料夾的「⋮」可編輯、刪除、匯出或加入首頁常用；標籤用來描述主題，不會建立子資料夾。'] },
   { icon: 'search', view: 'all', target: '.search-box', title: '搜尋和排序，快速找回收藏', points: ['可搜尋名稱、網址、資料夾、標籤或備註。', '也能篩選搜尋範圍，或調整網頁與資料夾排序。'] },
   { icon: 'memories', view: 'memories', target: '.memory-heading h2', title: '回憶曾經收藏的網頁', points: ['查看久未開啟的收藏。', '也能回顧歷史上的今天；提醒只會出現在此頁。'] },
   { icon: 'trash', view: 'trash', target: '.trash-notice', title: '需要時從回收桶還原', points: ['刪除的網頁會保留 30 天。', '期限內可還原，也可立即永久刪除。'] },
@@ -1596,7 +1597,7 @@ function renderHome() {
     return `<button class="quick-folder" data-folder="${esc(folder.id)}"><span class="quick-folder-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>打開收藏的網頁</small></span><small>${count} 個網頁</small></button>`;
   }).join('');
   const categories = folderItems ? `<section class="quick-categories"><div class="section-heading"><div><h2>快速前往分類</h2><p>依分類繼續整理與瀏覽</p></div><button class="text-link dark-link" data-view="settings">管理分類　↗</button></div><div class="quick-folder-list">${folderItems}</div></section>` : '';
-  $('#contentArea').innerHTML = `<div class="favorites-overline"><strong>${favorites.length} 個常用網頁 · ${favoriteFolders().length} 個常用資料夾</strong><span>${state.reorderingFavorites ? '拖曳卡片或使用箭頭按鈕調整順序' : '點擊項目即可快速開啟　↗'}</span></div><section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div class="favorites-title-copy"><h2>常用收藏</h2><small class="favorites-limit">網頁最多 ${MAX_FAVORITES} 個；資料夾最多 ${MAX_FAVORITE_FOLDERS} 個</small></div></div></div><section class="favorite-subsection"><div class="favorite-subheading"><h3>常用網頁</h3><span>${favorites.length} / ${MAX_FAVORITES}</span><button class="secondary-button" data-action="toggle-reorder">${state.reorderingFavorites ? '完成排序' : '調整排序'}</button></div>${favoriteGrid}</section><section class="favorite-subsection"><div class="favorite-subheading"><h3>常用資料夾</h3><span>${favoriteFolders().length} / ${MAX_FAVORITE_FOLDERS}</span></div><div class="favorite-folder-grid">${favoriteFolderGrid}</div></section></section><div class="home-lower-grid ${categories ? "with-categories" : "without-categories"}"><section class="recent-section recent-opened-section"><div class="section-heading"><div><h2>最近開啟</h2><p>回到最近查看過的收藏</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentOpenedMarkup}</section><section class="recent-section"><div class="section-heading"><div><h2>最近收藏</h2><p>快速回到剛收進來的網頁</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>${categories}</div>`;
+  $('#contentArea').innerHTML = `<div class="favorites-overline"><strong>${favorites.length} 個常用網頁 · ${favoriteFolders().length} 個常用資料夾</strong><span>${state.reorderingFavorites ? '拖曳卡片或使用箭頭按鈕調整順序' : '點擊項目即可快速開啟　↗'}</span></div><section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div class="favorites-title-copy"><h2>常用收藏</h2><small class="favorites-limit">網頁最多 ${MAX_FAVORITES} 個；資料夾最多 ${MAX_FAVORITE_FOLDERS} 個</small></div></div></div><section class="favorite-subsection favorite-folder-subsection"><div class="favorite-subheading"><h3>常用資料夾</h3><span>${favoriteFolders().length} / ${MAX_FAVORITE_FOLDERS}</span></div><div class="favorite-folder-grid">${favoriteFolderGrid}</div></section><section class="favorite-subsection favorite-bookmark-subsection"><div class="favorite-subheading"><h3>常用網頁</h3><span>${favorites.length} / ${MAX_FAVORITES}</span><button class="secondary-button" data-action="toggle-reorder">${state.reorderingFavorites ? '完成排序' : '調整排序'}</button></div>${favoriteGrid}</section></section><div class="home-lower-grid ${categories ? "with-categories" : "without-categories"}"><section class="recent-section recent-opened-section"><div class="section-heading"><div><h2>最近開啟</h2><p>回到最近查看過的收藏</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentOpenedMarkup}</section><section class="recent-section"><div class="section-heading"><div><h2>最近收藏</h2><p>快速回到剛收進來的網頁</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>${categories}</div>`;
   const grid = $('#favoritesGrid');
   grid?.addEventListener('dragstart', event => {
     const card = event.target.closest('[data-favorite-drag]');
@@ -1854,18 +1855,20 @@ function renderFaq() {
   ];
   const groups = [
     ['首頁', [
-      [`常用清單最多可以放幾個網頁？`, `最多可將 ${MAX_FAVORITES} 個網頁加入常用清單。`],
-      ['怎麼調整常用清單順序？', '按首頁「常用收藏」旁的「調整排序」，可拖曳卡片或使用上下箭頭；完成後按「完成排序」。'],
+      [`常用收藏最多可以放幾個項目？`, `首頁最多可放 ${MAX_FAVORITES} 個常用網頁和 ${MAX_FAVORITE_FOLDERS} 個常用資料夾。`],
+      ['怎麼把資料夾加入常用？', '到「所有網頁」找到資料夾，按右側「⋮」並選「加入常用資料夾」。常用資料夾會與 Google 帳號同步；點首頁上的資料夾即可直接進入。'],
+      ['怎麼調整常用網頁順序？', '在首頁「常用網頁」旁按「調整排序」，可拖曳卡片或使用上下箭頭；完成後按「完成排序」。'],
       ['快速前往分類會顯示哪些資料夾？', '首頁會顯示最近建立的五個最上層資料夾。']
     ]],
     ['所有網頁', [
-      ['要怎麼新增子資料夾？', '先進入要放置子資料夾的資料夾，再按頁面上方的「新增子資料夾」。資料夾最多兩層。'],
+      ['要怎麼新增子資料夾？', '先進入要放置子資料夾的資料夾，再按頁面上方的「新增網頁/資料夾」，切換到資料夾表單並新增。資料夾最多兩層。'],
       ['搜尋會找哪些內容？', '輸入關鍵字後，可選擇比對網頁名稱、網址、資料夾、子資料夾、標籤或備註。'],
+      ['新增網頁時會提醒重複收藏嗎？', '會。若網址已收藏，或有相同網頁名稱但網址不同，表單會提示你查看原收藏、仍要新增或取消。'],
       ['如何移動多個網頁或資料夾？', '按「多選整理」，勾選項目後選擇「移動網頁」或「移動資料夾」。資料夾需在相同層級選取。'],
-      ['可以怎麼排序網頁和資料夾？', '資料夾與網頁各自有排序選單。資料夾可依自訂順序、名稱或建立時間排序；網頁可依標籤、名稱、收藏時間或最近開啟排序。'],
-      ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」並選擇瀏覽器匯出的 HTML 檔。拾頁會先在目前瀏覽器解析並顯示預覽，確認匯入後才將資料寫入 Firebase。'],
-      ['如何匯出或搬移資料夾？', '在資料夾右側按「⋮」並選「匯出資料夾」。分享頁 HTML 可供瀏覽並包含所選的標籤、備註和封面；「拾頁搬移檔」可匯入其他拾頁帳號，並在匯入時勾選資料夾或個別網頁。搬移檔不包含封面。'],
-      ['如何把資料匯入另一個拾頁帳號？', '在目的帳號按「匯入書籤」→「選擇拾頁搬移檔或完整備份」，可選資料夾匯出的 JSON 搬移檔，或偏好設定下載的完整備份 HTML。預覽後可勾選資料夾與網頁；完整備份也能選擇匯入回收桶項目，以及是否套用外觀與排序偏好。匯入會合併資料，相同網址略過、不覆寫現有收藏；封面不匯入。']
+      ['可以怎麼排序網頁和資料夾？', '資料夾可選自訂順序（拖曳）、名稱 A–Z，或依建立時間新到舊／舊到新；網頁可依標籤、名稱 A–Z、最近收藏或最近開啟排序。'],
+      ['怎麼匯入瀏覽器書籤？', '按「匯入書籤」，在頁面上方選擇瀏覽器匯出的 HTML 檔。預覽後可選擇匯入位置，也能搜尋或新增資料夾；確認匯入後才會寫入帳號。來源資料夾層級會重建，同名資料夾會沿用。'],
+      ['如何匯入拾頁搬移檔或完整備份？', '按「匯入書籤」，在上方選擇資料夾匯出的 JSON 搬移檔或「資料備份」下載的完整備份 HTML。預覽後可勾選要匯入的資料夾與網頁，並選擇匯入位置；完整備份還可選擇匯入回收桶項目或套用外觀與排序偏好。匯入會合併資料，相同網址會略過且不覆寫；封面不會隨搬移檔或備份匯入。'],
+      ['如何匯出或分享資料夾？', '在資料夾右側按「⋮」並選「匯出資料夾」，可選擇要包含的資料夾層級、網頁名稱、標籤、備註與封面，再下載分享頁 HTML、瀏覽器書籤 HTML 或拾頁搬移檔。封面只會嵌入分享頁 HTML；搬移檔可在其他拾頁帳號預覽並選擇匯入內容。']
     ]],
     ['回收桶', [
       ['移到回收桶的網頁可以還原嗎？', `可以。網頁會在回收桶保留 ${TRASH_DAYS} 天；期限內可還原，也可選擇永久刪除。超過期限後會自動清除。`]
@@ -1879,7 +1882,8 @@ function renderFaq() {
       ['偏好設定會同步到其他裝置嗎？', '外觀、字體大小、卡片編排與回憶提醒偏好保存在目前使用的瀏覽器，不會同步到其他裝置。匯入完整備份時可選擇套用備份內的偏好設定。'],
       ['回憶提醒的天數要在哪裡調整？', '到「偏好設定」的「回憶提醒」，可以選擇 30、60、90 或 180 天。'],
       ['如何改名、換圖示或移動資料夾？', '到「偏好設定」的「資料夾管理」，按「整理資料夾」，再選擇資料夾旁的「編輯」。'],
-      ['如何下載或還原完整備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。HTML 可離線檢視；要還原到同帳號或另一帳號，按「匯入書籤」→「選擇拾頁搬移檔或完整備份」，選擇這份 HTML，預覽後勾選要匯入的資料。相同網址會略過、不覆寫現有收藏；封面不包含在備份匯入中。']
+      ['資料夾封面會同步到其他裝置嗎？', '不會。封面圖片只保存在目前瀏覽器；匯出資料夾時可選擇把封面嵌入分享頁 HTML，但不會放進拾頁搬移檔或完整備份。'],
+      ['如何下載或還原完整備份？', '到「偏好設定」的「資料備份」，按「下載完整備份（HTML）」。HTML 可離線檢視；要還原到同帳號或另一帳號，按「匯入書籤」並從上方選擇這份 HTML，預覽後勾選要匯入的資料。相同網址會略過且不覆寫現有收藏；封面不包含在備份匯入中。']
     ]]
   ];
   const renderQuestions = questions => questions.map(([question, answer]) => `<details class="faq-item"><summary>${question}</summary><p>${answer}</p></details>`).join('');
