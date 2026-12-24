@@ -1575,14 +1575,21 @@ function foldersForQuery() {
 
 const NEST_DECOR_STORAGE_KEY = 'shiye-nest-decor-v1';
 const NEST_DECORATIONS = [
-  { id: 'potted-plant', threshold: 1, label: '窗邊小盆栽', icon: '🪴', kind: 'furniture', x: 78, y: 66 },
-  { id: 'reading-lamp', threshold: 5, label: '閱讀燈', icon: '🪔', kind: 'furniture', x: 24, y: 66 },
-  { id: 'book-shelf', threshold: 10, label: '迷你書架', icon: '📚', kind: 'furniture', x: 62, y: 75 },
-  { id: 'soft-rug', threshold: 20, label: '柔軟地毯', icon: '🧶', kind: 'furniture', x: 43, y: 78 },
+  { id: 'potted-plant', threshold: 1, label: '窗邊小盆栽', icon: '🪴', kind: 'furniture', room: 'living', x: 78, y: 50 },
+  { id: 'reading-lamp', threshold: 5, label: '閱讀燈', icon: '🪔', kind: 'furniture', room: 'study', x: 22, y: 48 },
+  { id: 'book-shelf', threshold: 10, label: '迷你書架', icon: '📚', kind: 'furniture', room: 'study', x: 80, y: 48 },
+  { id: 'soft-rug', threshold: 20, label: '柔軟地毯', icon: '🧶', kind: 'furniture', room: 'living', x: 49, y: 77 },
   { id: 'lavender-wallpaper', threshold: 25, label: '薰衣草壁紙', icon: '🪻', kind: 'wallpaper' },
   { id: 'sunny-wallpaper', threshold: 50, label: '晴日壁紙', icon: '☀️', kind: 'wallpaper' }
 ];
-const NEST_PERSON_SLOTS = [{ x: 27, y: 43 }, { x: 68, y: 43 }, { x: 34, y: 61 }, { x: 65, y: 61 }, { x: 49, y: 49 }];
+const NEST_PERSON_SLOTS = [{ room: 'living', x: 53, y: 58 }, { room: 'kitchen', x: 51, y: 58 }, { room: 'bedroom', x: 52, y: 59 }, { room: 'study', x: 53, y: 59 }, { room: 'dining', x: 52, y: 59 }];
+const NEST_ROOMS = [
+  { id: 'living', label: '客廳', prop: 'sofa' },
+  { id: 'kitchen', label: '廚房', prop: 'kitchen' },
+  { id: 'bedroom', label: '臥室', prop: 'bed' },
+  { id: 'study', label: '書房', prop: 'desk' },
+  { id: 'dining', label: '餐廳', prop: 'table' }
+];
 
 function nestDecorSelection() {
   try {
@@ -1619,8 +1626,32 @@ function nestPersonMarkup(item, slot) {
   return `<button type="button" class="nest-person" data-open="${esc(item.id)}" style="left:${slot.x}%;top:${slot.y}%" title="開啟 ${esc(item.title)}"><span class="nest-person-avatar ${siteMarkTone(item.url)}"><i>${esc(letter)}</i><b></b></span><span class="nest-person-name">${esc(item.title)}</span></button>`;
 }
 
-function nestHouseMarkup() {
-  return `<svg class="nest-isometric-house" viewBox="0 0 720 480" aria-hidden="true"><defs><linearGradient id="nestFloor" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#faf4e9"/><stop offset="1" stop-color="#e8d9c5"/></linearGradient><linearGradient id="nestLeftWall" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fffaf2"/><stop offset="1" stop-color="#eadfce"/></linearGradient><linearGradient id="nestRightWall" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#f1e8f4"/><stop offset="1" stop-color="#d8cbe2"/></linearGradient></defs><ellipse class="nest-house-shadow" cx="360" cy="424" rx="290" ry="42"/><path class="nest-house-ground" d="M105 304 360 160 615 304 360 452Z"/><path class="nest-house-back-left" d="M105 304V105L360 15V160Z"/><path class="nest-house-back-right" d="M360 160V15L615 105V304L360 452Z"/><path class="nest-house-left-side" d="M105 304 360 452V326L105 185Z"/><path class="nest-house-right-side" d="M360 452 615 304V185L360 326Z"/><path class="nest-house-partition" d="M360 160V326M230 232 360 306M480 232 360 306M230 232V322M480 232V322"/><path class="nest-house-window" d="M171 117 233 139V198L171 173ZM446 70 501 89V145L446 125Z"/><path class="nest-house-window-cross" d="M202 128V185M171 145 233 168M473 80V135M446 98 501 117"/><path class="nest-house-rug" d="M286 318 359 277 435 319 361 362Z"/><path class="nest-house-door" d="M319 356 360 380V449L319 425Z"/><circle class="nest-house-knob" cx="350" cy="408" r="4"/><path class="nest-house-roof" d="M82 108 360 8 638 108M105 105 360 197 615 105"/><path class="nest-house-roof-edge" d="M105 105V304M615 105V304M360 160V452"/><path class="nest-house-chimney" d="M520 66V27L553 38V82"/><path class="nest-house-plant" d="M132 330v-35m0 16c-19-2-23-14-22-22 15 1 22 8 22 22m0-6c15-2 21-12 20-21-14 0-21 7-20 21m-16 29h32"/></svg>`;
+function nestFloorplanMarkup(members, selectedDecor, wallpaper) {
+  return `<div class="nest-floorplan ${wallpaper ? `wallpaper-${wallpaper.id}` : ''}" aria-label="小窩一樓平面配置"><div class="nest-plan-toolbar"><strong>小窩平面配置</strong><span>1F　·　俯視圖</span><span class="nest-plan-north">N ↑</span></div><div class="nest-floorplan-grid">${NEST_ROOMS.map(room => {
+    const residents = members.map((item, index) => ({ item, slot: NEST_PERSON_SLOTS[state.nestSceneSlotIndexes[index]] })).filter(entry => entry.slot.room === room.id).map(entry => nestPersonMarkup(entry.item, entry.slot)).join('');
+    const furniture = NEST_DECORATIONS.filter(item => item.kind === 'furniture' && item.room === room.id && selectedDecor.has(item.id)).map(item => `<span class="nest-scene-furniture" style="left:${item.x}%;top:${item.y}%" aria-label="${item.label}">${item.icon}</span>`).join('');
+    return `<section class="nest-plan-room room-${room.id}"><span class="nest-plan-room-label">${room.label}</span><span class="nest-room-prop prop-${room.prop}" aria-hidden="true"><i></i><b></b><em></em></span>${furniture}${residents}</section>`;
+  }).join('')}<span class="nest-plan-door door-left" aria-hidden="true"></span><span class="nest-plan-door door-right" aria-hidden="true"></span></div><div class="nest-plan-scale"><span>入口</span><span>資料夾入口列於下方</span><span class="nest-scale-line"></span></div></div>`;
+}
+
+function nestConversationMarkup(members) {
+  const conversations = [];
+  for (let firstIndex = 0; firstIndex < members.length; firstIndex += 1) {
+    for (let secondIndex = firstIndex + 1; secondIndex < members.length; secondIndex += 1) {
+      const first = members[firstIndex];
+      const second = members[secondIndex];
+      const sameFolder = first.folderId && first.folderId === second.folderId ? getFolder(first.folderId) : null;
+      const firstTags = (first.tags || []).map(tag => String(tag).trim()).filter(Boolean);
+      const sharedTag = firstTags.find(tag => (second.tags || []).some(other => String(other).trim().toLocaleLowerCase('zh-Hant') === tag.toLocaleLowerCase('zh-Hant')));
+      if (!sameFolder && !sharedTag) continue;
+      const context = sameFolder ? `同住資料夾「${sameFolder.name}」` : `共同標籤「${sharedTag}」`;
+      const firstLine = sameFolder ? `我們都收在「${sameFolder.name}」，要不要一起回去看看？` : `你也收藏了「${sharedTag}」相關的網頁嗎？`;
+      const secondLine = sameFolder ? '好呀！順便把最近找到的好連結分享給你。' : `有呀！我也想把「${sharedTag}」的收藏慢慢看完。`;
+      conversations.push(`<article class="nest-conversation"><span class="nest-conversation-context">${esc(context)}</span><div class="nest-dialogue"><p><strong>${esc(first.title)}</strong><span>${esc(firstLine)}</span></p><p><strong>${esc(second.title)}</strong><span>${esc(secondLine)}</span></p></div></article>`);
+      if (conversations.length >= 3) return conversations.join('');
+    }
+  }
+  return conversations.length ? conversations.join('') : '<p class="nest-no-conversation">今天來訪的家人各自在房間裡休息；等到同資料夾或有共同標籤的家人碰面，這裡就會出現他們的閒聊。</p>';
 }
 
 function renderJourney() {
@@ -1632,18 +1663,22 @@ function renderJourney() {
     state.nestSceneSlotIndexes = shuffledItems(NEST_PERSON_SLOTS.map((_, index) => index)).slice(0, state.nestSceneBookmarkIds.length);
   }
   const members = state.nestSceneBookmarkIds.map(id => bookmarks.find(item => item.id === id)).filter(Boolean);
-  const memberMarkup = members.map((item, index) => nestPersonMarkup(item, NEST_PERSON_SLOTS[state.nestSceneSlotIndexes[index]])).join('');
   const selectedDecor = new Set(nestDecorSelection());
   const unlockedDecor = NEST_DECORATIONS.filter(item => bookmarks.length >= item.threshold);
   const wallpaper = unlockedDecor.find(item => item.kind === 'wallpaper' && selectedDecor.has(item.id));
-  const furnitureMarkup = unlockedDecor.filter(item => item.kind === 'furniture' && selectedDecor.has(item.id)).map(item => `<span class="nest-scene-furniture" style="left:${item.x}%;top:${item.y}%" aria-label="${item.label}">${item.icon}</span>`).join('');
+  const floorplan = nestFloorplanMarkup(members, selectedDecor, wallpaper);
+  const conversations = nestConversationMarkup(members);
   const decorOptions = NEST_DECORATIONS.map(item => {
     const unlocked = bookmarks.length >= item.threshold;
     const selected = selectedDecor.has(item.id);
     return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
   }).join('');
   const folders = [...state.folders].sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant')).map(folder => `<button type="button" class="nest-folder-door" data-folder="${esc(folder.id)}"><span class="nest-folder-door-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>${esc(folderPath(folder.id, state.folders))}</small></span><span class="nest-folder-door-count">${countFolderContents(folder.id)}</span></button>`).join('');
-  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>從收藏裡隨機來訪，今天出現的家人和位置都會固定到離開小窩為止。</p></div><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div><section class="nest-diorama ${wallpaper ? `wallpaper-${wallpaper.id}` : ''}" aria-label="收藏網頁家人住在小窩裡"><div class="nest-scene-label"><span>今天來訪的家人</span><span>${members.length} / ${bookmarks.length} 位</span></div>${nestHouseMarkup()}<div class="nest-scene-people">${memberMarkup}${furnitureMarkup}${members.length ? '' : '<div class="nest-scene-empty">先收藏幾個網頁，家人就會搬進小窩。</div>'}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section><section class="nest-folders-panel"><div class="nest-section-heading"><div><span class="nest-kicker">FOLDER ROOMS</span><h3>房間入口</h3><p>點選門牌就能進入資料夾；收藏網頁是小窩裡的家人。</p></div><span class="nest-unlock-count">${state.folders.length} 間</span></div><div class="nest-folder-doors">${folders || '<p class="nest-empty-folders">目前還沒有資料夾房間。</p>'}</div><button type="button" class="secondary-button nest-browse-all" data-view="all">瀏覽所有收藏　↗</button></section></section>`;
+  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會在房間裡隨機出現；同住資料夾或有共同標籤的家人會聊上幾句。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama ${wallpaper ? `wallpaper-${wallpaper.id}` : ''}" aria-label="收藏網頁家人所在的室內平面圖">${floorplan}</section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section><section class="nest-folders-panel"><div class="nest-section-heading"><div><span class="nest-kicker">FOLDER ROOMS</span><h3>資料夾房間</h3><p>點選資料夾門牌前往該分類；資料夾不會被當成家人。</p></div><span class="nest-unlock-count">${state.folders.length} 間</span></div><div class="nest-folder-doors">${folders || '<p class="nest-empty-folders">目前還沒有資料夾房間。</p>'}</div><button type="button" class="secondary-button nest-browse-all" data-view="all">瀏覽所有收藏　↗</button></section></section>`;
+  $('#contentArea').querySelector('[data-nest-refresh]')?.addEventListener('click', () => {
+    state.nestVisitToken += 1;
+    renderJourney();
+  });
   $('#contentArea').querySelectorAll('[data-nest-decor]').forEach(button => button.addEventListener('click', () => {
     toggleNestDecoration(button.dataset.nestDecor);
     renderJourney();
