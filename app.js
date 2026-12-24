@@ -1616,6 +1616,20 @@ const NEST_ROOM_WALK_PATHS = {
   upstairs: [{ x: -5.4, z: -3.7, y: 3.78 }, { x: -2.2, z: -3.6, y: 3.78 }, { x: 3.6, z: -2.7, y: 3.78, activity: 'sit' }, { x: -4.0, z: -2.6, y: 3.78, activity: 'sleep' }]
 };
 
+const NEST_ACTIVITY_SPOTS = [
+  { id: 'living-sofa', label: '沙發 · 坐下休息', icon: '🛋️', activity: 'sit', position: { x: -4.35, y: 0.06, z: 2.7 } },
+  { id: 'kitchen-stove', label: '廚房 · 料理', icon: '🍳', activity: 'cook', position: { x: 4.05, y: 0.06, z: 3.1 } },
+  { id: 'bedroom-bed', label: '臥室 · 睡覺', icon: '🛏️', activity: 'sleep', position: { x: -4.1, y: 0.06, z: -2.2 } },
+  { id: 'study-chair', label: '書房 · 坐下閱讀', icon: '📖', activity: 'sit', position: { x: 4.25, y: 0.06, z: -2.3 } },
+  { id: 'dining-table', label: '餐桌 · 用餐', icon: '🍽️', activity: 'sit', position: { x: 0, y: 0.06, z: 1.25 } },
+  { id: 'garden-left', label: '花園 · 澆水', icon: '🌱', activity: 'garden', expansion: 'garden', position: { x: -8.65, y: 0.06, z: 6.8 } },
+  { id: 'garden-right', label: '花園 · 澆水', icon: '🌱', activity: 'garden', expansion: 'garden', position: { x: 8.65, y: 0.06, z: 6.8 } },
+  { id: 'patio-table', label: '戶外餐桌 · 用餐', icon: '🥣', activity: 'sit', expansion: 'patio', position: { x: 10.7, y: 0.06, z: 1.3 } },
+  { id: 'pool-water', label: '游泳池 · 游泳', icon: '🏊', activity: 'swim', expansion: 'pool', position: { x: 0, y: -0.34, z: -8.8 } },
+  { id: 'upstairs-study', label: '二樓 · 閱讀', icon: '📚', activity: 'sit', expansion: 'second-floor', position: { x: 3.6, y: 3.78, z: -2.7 } },
+  { id: 'upstairs-bed', label: '二樓 · 睡覺', icon: '🛏️', activity: 'sleep', expansion: 'second-floor', position: { x: -4.0, y: 3.78, z: -2.6 } }
+];
+
 const NEST_EXPANSION_VISITOR_SLOTS = {
   garden: [
     { room: 'garden', x: -8.65, y: 6.8 },
@@ -2007,6 +2021,12 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
   label.innerHTML = `<span class="nest3d-person-info-card"><strong>${esc(item.title)}</strong><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>已開啟 ${Number(item.openCount) || 0} 次</span><button type="button" class="nest3d-person-open-link" data-open="${esc(item.id)}">開啟網頁　↗</button></span>`;
   label.addEventListener('click', event => {
     if (event.target.closest('[data-open]')) return;
+    if (label.dataset.ignorePointerClick || label.dataset.dragSuppressed) {
+      delete label.dataset.ignorePointerClick;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     event.stopPropagation();
     document.querySelectorAll('.nest3d-person-info-trigger.is-open').forEach(openLabel => {
       if (openLabel !== label) { openLabel.classList.remove('is-open'); openLabel.setAttribute('aria-expanded', 'false'); }
@@ -2019,11 +2039,13 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
     if (event.target !== label) return;
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); label.click(); }
   });
+  label.addEventListener('contextmenu', event => event.preventDefault());
   const overlay = parent.userData.labelOverlay;
   overlay.append(label);
   const bubble = document.createElement('div');
   bubble.className = 'nest3d-chat-bubble';
-  bubble.setAttribute('aria-hidden', 'true');
+  bubble.setAttribute('role', 'status');
+  bubble.setAttribute('aria-live', 'polite');
   overlay.append(bubble);
   return { person, label, bubble, talkButton: null, leftLeg, rightLeg, leftArm, rightArm, torso, head, hair, item };
 }
@@ -2040,7 +2062,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   }
   if (!host.isConnected || state.view !== 'journey') return;
 
-  host.innerHTML = '<div class="nest3d-overlay" aria-hidden="true"></div><div class="nest3d-canvas" role="img" aria-label="可旋轉的小窩 3D 房屋與庭院場景"></div><div class="nest3d-toolbar"><span>拖曳旋轉 · 滾輪縮放</span><div><span data-nest3d-time>依當地時間</span><button type="button" data-nest3d-roof>看房屋外觀</button><button type="button" data-nest3d-reset>重設視角</button></div></div>';
+  host.innerHTML = '<div class="nest3d-overlay"></div><div class="nest3d-canvas" role="img" aria-label="可旋轉的小窩 3D 房屋與庭院場景"></div><div class="nest3d-toolbar"><span class="nest3d-gesture-hint" title="電腦按住角色拖曳；手機長按後拖曳。拖到亮起的區域即可安排活動。">拖曳角色安排活動 · 空白處旋轉</span><div><span data-nest3d-time>依當地時間</span><button type="button" data-nest3d-roof>看房屋外觀</button><button type="button" data-nest3d-reset>重設視角</button></div></div>';
   const canvasHost = host.querySelector('.nest3d-canvas');
   const overlay = host.querySelector('.nest3d-overlay');
   const scene = new THREE.Scene();
@@ -2419,14 +2441,25 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     record.talkButton = trigger;
     overlay.append(trigger);
   });
+  const dropTargets = NEST_ACTIVITY_SPOTS.filter(spot => !spot.expansion || selectedExpansions.has(spot.expansion)).map(spot => {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = 'nest3d-drop-target';
+    element.setAttribute('aria-label', `放到${spot.label}`);
+    element.innerHTML = `<span>${spot.icon}</span><small>${spot.label}</small>`;
+    overlay.append(element);
+    return { ...spot, worldPosition: new THREE.Vector3(spot.position.x, spot.position.y, spot.position.z), element, screenX: 0, screenY: 0, visible: false };
+  });
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let roofVisible = false;
   let pointerDown = null;
   let dragged = false;
+  let personDragTimer = 0;
   let animationFrame = 0;
   let disposed = false;
+  const canvas = renderer.domElement;
   const resize = () => {
     if (!canvasHost.isConnected) return;
     const width = Math.max(canvasHost.clientWidth, 1);
@@ -2437,44 +2470,186 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvasHost);
+  const pointerToCanvas = event => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+  };
+  const personAtPointer = event => {
+    pointerToCanvas(event);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(clickTargets, false)[0];
+    let object = hit?.object;
+    while (object && !object.userData.bookmarkId) object = object.parent;
+    return object?.userData.bookmarkId ? peopleById.get(object.userData.bookmarkId) : null;
+  };
+  const togglePersonInfo = record => {
+    personRecords.filter(person => person.label).forEach(person => {
+      if (person !== record) { person.label.classList.remove('is-open'); person.label.setAttribute('aria-expanded', 'false'); }
+    });
+    const isOpen = !record.label.classList.contains('is-open');
+    record.label.classList.toggle('is-open', isOpen);
+    record.label.setAttribute('aria-expanded', String(isOpen));
+  };
+  const findDropTarget = (clientX, clientY) => {
+    let nearest = null;
+    let shortest = Infinity;
+    dropTargets.forEach(spot => {
+      if (!spot.visible) return;
+      const distance = Math.hypot(spot.screenX - clientX, spot.screenY - clientY);
+      if (distance < shortest) { shortest = distance; nearest = spot; }
+    });
+    const limit = Math.min(104, Math.max(58, canvasHost.clientWidth * 0.11));
+    return shortest <= limit ? nearest : null;
+  };
+  const updateDropTargetHighlight = (clientX, clientY) => {
+    const nearest = findDropTarget(clientX, clientY);
+    dropTargets.forEach(spot => spot.element.classList.toggle('nearby', spot === nearest));
+  };
+  const beginPersonDrag = record => {
+    if (!pointerDown || pointerDown.type !== 'person' || pointerDown.dragging) return;
+    pointerDown.dragging = true;
+    record.isDragging = true;
+    record.motion = null;
+    record.activity = null;
+    record.person.rotation.z = 0;
+    record.torso.position.y = 0.7;
+    record.head.position.y = 1.27;
+    record.hair.position.y = 1.42;
+    record.leftArm.rotation.x = record.rightArm.rotation.x = 0;
+    record.leftArm.rotation.z = record.rightArm.rotation.z = 0;
+    record.leftLeg.rotation.x = record.rightLeg.rotation.x = 0;
+    record.label.classList.remove('is-open');
+    record.label.setAttribute('aria-expanded', 'false');
+    record.label.dataset.dragSuppressed = 'true';
+    window.setTimeout(() => { delete record.label.dataset.dragSuppressed; }, 700);
+    if (conversationPairs.some((pair, index) => index === activePairIndex && (pair.firstId === record.item.id || pair.secondId === record.item.id))) activePairIndex = -1;
+    host.classList.add('nest3d-dragging');
+    host.querySelectorAll('.nest3d-drop-target').forEach(element => element.setAttribute('aria-hidden', 'false'));
+    record.person.position.y = record.floorY + 0.62;
+  };
+  const setPersonAtSpot = (record, spot) => {
+    const from = record.person.position;
+    record.manualPlacement = true;
+    record.motion = {
+      fromX: from.x, fromY: from.y, fromZ: from.z,
+      toX: spot.position.x, toY: spot.position.y, toZ: spot.position.z,
+      activity: spot.activity, manual: true, startedAt: performance.now(), duration: 720
+    };
+    record.activity = null;
+    record.activityUntil = Infinity;
+    record.nextMoveAt = Infinity;
+    record.person.rotation.y = Math.atan2(spot.position.x - from.x, spot.position.z - from.z);
+  };
+  const restorePersonAfterDrag = (record, origin) => {
+    record.person.position.set(origin.x, origin.y, origin.z);
+    record.person.rotation.y = origin.rotationY;
+    record.floorY = origin.floorY;
+    record.activity = origin.activity;
+    record.activityUntil = origin.activityUntil;
+    record.manualPlacement = origin.manualPlacement;
+    record.motion = null;
+    record.nextMoveAt = origin.manualPlacement ? Infinity : performance.now() + 950;
+  };
   const onPointerDown = event => {
-    pointerDown = { x: event.clientX, y: event.clientY, theta: cameraSpherical.theta, phi: cameraSpherical.phi };
+    if (event.target.closest?.('.nest3d-talk-button,.nest3d-drop-target,.nest3d-person-open-link,[data-nest3d-roof],[data-nest3d-reset]')) return;
+    const infoTrigger = event.target.closest?.('.nest3d-person-info-trigger');
+    const record = infoTrigger ? personRecords.find(person => person.label === infoTrigger) : event.target === canvas ? personAtPointer(event) : null;
+    if (event.target !== canvas && !infoTrigger) return;
+    pointerDown = {
+      type: record ? 'person' : 'camera',
+      source: infoTrigger ? 'info' : 'canvas',
+      record,
+      x: event.clientX,
+      y: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      theta: cameraSpherical.theta,
+      phi: cameraSpherical.phi,
+      dragging: false,
+      cancelled: false,
+      origin: record ? {
+        x: record.person.position.x,
+        y: record.person.position.y,
+        z: record.person.position.z,
+        floorY: record.floorY,
+        activity: record.activity,
+        activityUntil: record.activityUntil,
+        manualPlacement: Boolean(record.manualPlacement),
+        rotationY: record.person.rotation.y
+      } : null
+    };
     dragged = false;
-    renderer.domElement.setPointerCapture?.(event.pointerId);
+    host.setPointerCapture?.(event.pointerId);
+    if (record && event.pointerType === 'touch') {
+      personDragTimer = window.setTimeout(() => beginPersonDrag(record), 420);
+    }
   };
   const onPointerMove = event => {
     if (!pointerDown) return;
     const dx = event.clientX - pointerDown.x;
     const dy = event.clientY - pointerDown.y;
+    pointerDown.lastX = event.clientX;
+    pointerDown.lastY = event.clientY;
+    if (pointerDown.type === 'person') {
+      if (!pointerDown.dragging && event.pointerType !== 'touch' && Math.abs(dx) + Math.abs(dy) > 5) beginPersonDrag(pointerDown.record);
+      if (!pointerDown.dragging && event.pointerType === 'touch' && Math.abs(dx) + Math.abs(dy) > 10) {
+        window.clearTimeout(personDragTimer);
+        pointerDown.cancelled = true;
+      }
+      if (!pointerDown.dragging) return;
+      event.preventDefault();
+      pointerToCanvas(event);
+      raycaster.setFromCamera(pointer, camera);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -pointerDown.record.floorY);
+      const intersection = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(plane, intersection)) {
+        pointerDown.record.person.position.x = intersection.x;
+        pointerDown.record.person.position.z = intersection.z;
+        pointerDown.record.person.position.y = pointerDown.record.floorY + 0.62;
+      }
+      updateDropTargetHighlight(event.clientX, event.clientY);
+      return;
+    }
     if (Math.abs(dx) + Math.abs(dy) > 4) dragged = true;
     if (!dragged) return;
     cameraSpherical.theta = pointerDown.theta - dx * 0.008;
     cameraSpherical.phi = THREE.MathUtils.clamp(pointerDown.phi + dy * 0.006, 0.55, 1.3);
     setCamera();
   };
-  const onPointerUp = event => {
-    if (!pointerDown || dragged) { pointerDown = null; return; }
-    const rect = renderer.domElement.getBoundingClientRect();
-    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(clickTargets, false)[0];
-    if (hit) {
-      let targetObject = hit.object;
-      while (targetObject && !targetObject.userData.bookmarkId) targetObject = targetObject.parent;
-      if (targetObject?.userData.bookmarkId) {
-        const record = peopleById.get(targetObject.userData.bookmarkId);
-        if (record) {
-          personRecords.filter(person => person.label).forEach(person => {
-            if (person !== record) { person.label.classList.remove('is-open'); person.label.setAttribute('aria-expanded', 'false'); }
-          });
-          const isOpen = !record.label.classList.contains('is-open');
-          record.label.classList.toggle('is-open', isOpen);
-          record.label.setAttribute('aria-expanded', String(isOpen));
-        }
-      }
-    }
+  const onPointerUp = (event, cancelled = false) => {
+    if (!pointerDown) return;
+    window.clearTimeout(personDragTimer);
+    const gesture = pointerDown;
     pointerDown = null;
+    if (gesture.type === 'person') {
+      if (gesture.dragging) {
+        const spot = cancelled ? null : findDropTarget(event.clientX, event.clientY);
+        gesture.record.isDragging = false;
+        host.classList.remove('nest3d-dragging');
+        dropTargets.forEach(targetSpot => { targetSpot.element.classList.remove('nearby'); targetSpot.element.setAttribute('aria-hidden', 'true'); });
+        if (spot) setPersonAtSpot(gesture.record, spot);
+        else restorePersonAfterDrag(gesture.record, gesture.origin);
+        gesture.record.label.dataset.dragSuppressed = 'true';
+        window.setTimeout(() => { delete gesture.record.label.dataset.dragSuppressed; }, 700);
+        return;
+      }
+      if (!cancelled && !gesture.cancelled && gesture.source === 'info') {
+        gesture.record.label.dataset.ignorePointerClick = 'true';
+        window.setTimeout(() => { delete gesture.record.label.dataset.ignorePointerClick; }, 500);
+        togglePersonInfo(gesture.record);
+      } else if (gesture.cancelled && gesture.source === 'info') {
+        gesture.record.label.dataset.ignorePointerClick = 'true';
+        window.setTimeout(() => { delete gesture.record.label.dataset.ignorePointerClick; }, 500);
+      } else if (!cancelled && !gesture.cancelled && gesture.source === 'canvas') togglePersonInfo(gesture.record);
+      return;
+    }
+    if (cancelled || dragged) { dragged = false; return; }
+    if (gesture.type === 'camera') {
+      const record = personAtPointer(event);
+      if (record) togglePersonInfo(record);
+    }
   };
+  const onPointerCancel = event => onPointerUp(event, true);
   const onWheel = event => {
     event.preventDefault();
     cameraSpherical.radius = THREE.MathUtils.clamp(cameraSpherical.radius + event.deltaY * 0.012, 14, 31);
@@ -2497,11 +2672,10 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     cameraSpherical.phi = roofVisible ? 1.06 : 0.82;
     setCamera();
   };
-  const canvas = renderer.domElement;
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerUp);
+  host.addEventListener('pointerdown', onPointerDown);
+  host.addEventListener('pointermove', onPointerMove);
+  host.addEventListener('pointerup', onPointerUp);
+  host.addEventListener('pointercancel', onPointerCancel);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   host.querySelector('[data-nest3d-reset]').addEventListener('click', onReset);
   host.querySelector('[data-nest3d-roof]').addEventListener('click', onRoof);
@@ -2546,16 +2720,26 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
       const isTalking = participants.includes(record);
       record.bubble.classList.toggle('active', isTalking);
       if (reduceMotion) {
+        if (record.motion?.manual) {
+          record.person.position.set(record.motion.toX, record.motion.toY, record.motion.toZ);
+          record.floorY = record.motion.toY;
+          record.activity = record.motion.activity;
+          record.activityUntil = Infinity;
+          record.manualPlacement = true;
+          record.nextMoveAt = Infinity;
+        }
         record.motion = null;
         record.person.position.y = record.floorY;
-        record.activity = null;
+        if (!record.manualPlacement) record.activity = null;
         restoreStandingPose(record);
         return;
       }
       const idle = Math.sin(now * 0.0014 + record.phase);
       if (isTalking) {
-        record.motion = null;
-        record.activity = null;
+        if (!record.manualPlacement) {
+          record.motion = null;
+          record.activity = null;
+        }
         record.person.position.y = record.floorY + Math.sin(now * 0.003 + record.phase) * 0.035;
         record.person.rotation.z = 0;
         record.torso.position.y = 0.7;
@@ -2574,6 +2758,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
         record.nextMoveAt = now + 420;
         restoreStandingPose(record);
       }
+      if (record.isDragging) return;
       if (record.activity) {
         const sway = Math.sin(now * 0.004 + record.phase);
         if (record.activity === 'sit') {
@@ -2625,7 +2810,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
       record.rightArm.rotation.x = 0;
       record.leftArm.rotation.z = -0.12 + idle * 0.035;
       record.rightArm.rotation.z = 0.12 - idle * 0.035;
-      if (!record.motion && now >= record.nextMoveAt) {
+      if (!record.motion && !record.manualPlacement && now >= record.nextMoveAt) {
         const from = record.person.position;
         const destination = record.route[record.targetIndex];
         restoreStandingPose(record);
@@ -2651,9 +2836,9 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
           record.floorY = motion.toY;
           record.motion = null;
           record.activity = motion.activity;
-          record.activityUntil = now + 5200 + ((index * 613) % 4300);
+          record.activityUntil = motion.manual ? Infinity : now + 5200 + ((index * 613) % 4300);
           record.targetIndex = (record.targetIndex + 1) % record.route.length;
-          record.nextMoveAt = record.activityUntil;
+          record.nextMoveAt = motion.manual ? Infinity : record.activityUntil;
         }
       } else {
         record.leftLeg.rotation.x = 0;
@@ -2664,6 +2849,8 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   const projectOverlay = () => {
     const width = canvasHost.clientWidth;
     const height = canvasHost.clientHeight;
+    const canvasRect = canvas.getBoundingClientRect();
+    const isDraggingPerson = host.classList.contains('nest3d-dragging');
     personRecords.forEach(record => {
       const anchor = record.person.position.clone().add(new THREE.Vector3(0, 0.95, 0));
       const projected = anchor.project(camera);
@@ -2682,9 +2869,22 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
       if (record.talkButton) {
         record.talkButton.style.left = `${bubbleLeft}px`;
         record.talkButton.style.top = `${bubbleTop}px`;
-        record.talkButton.style.display = projected.z > 1 ? 'none' : '';
+        record.talkButton.style.display = projected.z > 1 || isDraggingPerson ? 'none' : '';
       }
     });
+    dropTargets.forEach(spot => {
+      const projected = spot.worldPosition.clone().add(new THREE.Vector3(0, 0.45, 0)).project(camera);
+      const x = (projected.x * 0.5 + 0.5) * width;
+      const y = (-projected.y * 0.5 + 0.5) * height;
+      spot.screenX = canvasRect.left + x;
+      spot.screenY = canvasRect.top + y;
+      const inView = projected.z <= 1 && projected.z >= -1 && x > 10 && x < width - 10 && y > 18 && y < height - 48;
+      spot.element.style.left = `${x}px`;
+      spot.element.style.top = `${y}px`;
+      spot.element.style.display = isDraggingPerson && inView ? 'grid' : 'none';
+      spot.visible = inView;
+    });
+    if (pointerDown?.dragging) updateDropTargetHighlight(pointerDown.lastX, pointerDown.lastY);
   };
   const animate = () => {
     if (disposed) return;
@@ -2698,12 +2898,13 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   state.nest3dCleanup = () => {
     disposed = true;
     cancelAnimationFrame(animationFrame);
+    window.clearTimeout(personDragTimer);
     window.clearInterval(skyTimer);
     resizeObserver.disconnect();
-    canvas.removeEventListener('pointerdown', onPointerDown);
-    canvas.removeEventListener('pointermove', onPointerMove);
-    canvas.removeEventListener('pointerup', onPointerUp);
-    canvas.removeEventListener('pointercancel', onPointerUp);
+    host.removeEventListener('pointerdown', onPointerDown);
+    host.removeEventListener('pointermove', onPointerMove);
+    host.removeEventListener('pointerup', onPointerUp);
+    host.removeEventListener('pointercancel', onPointerCancel);
     canvas.removeEventListener('wheel', onWheel);
     scene.traverse(object => {
       object.geometry?.dispose?.();
