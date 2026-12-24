@@ -1620,6 +1620,27 @@ function shuffledItems(items) {
   return result;
 }
 
+function chooseNestVisitors(bookmarks) {
+  const targetCount = Math.min(bookmarks.length, NEST_PERSON_SLOTS.length);
+  if (targetCount < 2) return shuffledItems(bookmarks).slice(0, targetCount);
+  const relatedGroups = new Map();
+  const addToGroup = (key, item) => {
+    if (!relatedGroups.has(key)) relatedGroups.set(key, []);
+    relatedGroups.get(key).push(item);
+  };
+  bookmarks.forEach(item => {
+    if (item.folderId && getFolder(item.folderId)) addToGroup(`folder:${item.folderId}`, item);
+    [...new Set((item.tags || []).map(tag => String(tag).trim().toLocaleLowerCase('zh-Hant')).filter(Boolean))].forEach(tag => addToGroup(`tag:${tag}`, item));
+  });
+  const availableGroups = [...relatedGroups.values()].filter(group => group.length > 1);
+  if (!availableGroups.length) return shuffledItems(bookmarks).slice(0, targetCount);
+  const pairGroup = availableGroups[Math.floor(Math.random() * availableGroups.length)];
+  const pair = shuffledItems(pairGroup).slice(0, 2);
+  const pairIds = new Set(pair.map(item => item.id));
+  const otherVisitors = shuffledItems(bookmarks.filter(item => !pairIds.has(item.id))).slice(0, targetCount - pair.length);
+  return shuffledItems([...pair, ...otherVisitors]);
+}
+
 function nestPersonMarkup(item, slot) {
   const host = normalizeUrlInput(item.url)?.hostname || item.url;
   const letter = host.replace(/^www\./i, '').charAt(0).toUpperCase() || '網';
@@ -1669,7 +1690,7 @@ function renderJourney() {
   const sceneKey = `${state.user?.uid || 'guest'}:${state.nestVisitToken}:${bookmarks.map(item => item.id).sort().join('|')}`;
   if (state.nestSceneCacheKey !== sceneKey) {
     state.nestSceneCacheKey = sceneKey;
-    state.nestSceneBookmarkIds = shuffledItems(bookmarks).slice(0, NEST_PERSON_SLOTS.length).map(item => item.id);
+    state.nestSceneBookmarkIds = chooseNestVisitors(bookmarks).map(item => item.id);
     state.nestSceneSlotIndexes = shuffledItems(NEST_PERSON_SLOTS.map((_, index) => index)).slice(0, state.nestSceneBookmarkIds.length);
   }
   const members = state.nestSceneBookmarkIds.map(id => bookmarks.find(item => item.id === id)).filter(Boolean);
@@ -1684,7 +1705,7 @@ function renderJourney() {
     return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
   }).join('');
   const folders = [...state.folders].sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant')).map(folder => `<button type="button" class="nest-folder-door" data-folder="${esc(folder.id)}"><span class="nest-folder-door-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>${esc(folderPath(folder.id, state.folders))}</small></span><span class="nest-folder-door-count">${countFolderContents(folder.id)}</span></button>`).join('');
-  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會在房間裡隨機出現；同住資料夾或有共同標籤的家人會聊上幾句。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama ${wallpaper ? `wallpaper-${wallpaper.id}` : ''}" aria-label="收藏網頁家人所在的室內平面圖">${floorplan}</section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section><section class="nest-folders-panel"><div class="nest-section-heading"><div><span class="nest-kicker">FOLDER ROOMS</span><h3>資料夾房間</h3><p>點選資料夾門牌前往該分類；資料夾不會被當成家人。</p></div><span class="nest-unlock-count">${state.folders.length} 間</span></div><div class="nest-folder-doors">${folders || '<p class="nest-empty-folders">目前還沒有資料夾房間。</p>'}</div><button type="button" class="secondary-button nest-browse-all" data-view="all">瀏覽所有收藏　↗</button></section></section>`;
+  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>每批隨機挑選家人，並盡量邀請一組有共同資料夾或標籤的家人，讓他們聊上幾句。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama ${wallpaper ? `wallpaper-${wallpaper.id}` : ''}" aria-label="收藏網頁家人所在的室內平面圖">${floorplan}</section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section><section class="nest-folders-panel"><div class="nest-section-heading"><div><span class="nest-kicker">FOLDER ROOMS</span><h3>資料夾房間</h3><p>點選資料夾門牌前往該分類；資料夾不會被當成家人。</p></div><span class="nest-unlock-count">${state.folders.length} 間</span></div><div class="nest-folder-doors">${folders || '<p class="nest-empty-folders">目前還沒有資料夾房間。</p>'}</div><button type="button" class="secondary-button nest-browse-all" data-view="all">瀏覽所有收藏　↗</button></section></section>`;
   $('#contentArea').querySelector('[data-nest-refresh]')?.addEventListener('click', () => {
     state.nestVisitToken += 1;
     renderJourney();
