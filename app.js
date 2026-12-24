@@ -1428,6 +1428,7 @@ function titleForView() {
   if (state.view === 'home') return ['首頁', '常用收藏與最近整理的網頁都在這裡。'];
   if (state.view === 'trash') return ['回收桶', `保留 ${TRASH_DAYS} 天，可還原或永久刪除。`];
   if (state.view === 'memories') return ['回憶網頁', '依上次開啟時間與收藏日期，重新想起曾經收好的網頁。'];
+  if (state.view === 'journey') return ['收藏旅程', '看看自己回訪過哪些收藏，下一枚旅程印記正在前方等你。'];
   if (state.view === 'faq') return ['常見問題', '快速查看收藏、資料夾與整理方式的說明。'];
   if (state.view === 'settings') return ['偏好設定', '管理分類、外觀與資料夾，設定回憶提醒或下載資料備份；偏好設定會儲存在目前瀏覽器。'];
   if (state.folderId && getFolder(state.folderId)) {
@@ -1439,9 +1440,9 @@ function titleForView() {
 
 function setPageHeader() {
   const [title, description] = titleForView();
-  const eyebrow = state.query ? 'SEARCH RESULTS' : state.view === 'all' && state.folderId && getFolder(state.folderId) ? 'FOLDER' : ({ home: 'PERSONAL WEB LIBRARY', all: 'ALL PAGES', trash: 'RECYCLE BIN', memories: 'MEMORIES', faq: 'FAQ', settings: 'PREFERENCES' }[state.view] || 'PERSONAL WEB LIBRARY');
+  const eyebrow = state.query ? 'SEARCH RESULTS' : state.view === 'all' && state.folderId && getFolder(state.folderId) ? 'FOLDER' : ({ home: 'PERSONAL WEB LIBRARY', all: 'ALL PAGES', trash: 'RECYCLE BIN', memories: 'MEMORIES', journey: 'COLLECTION JOURNEY', faq: 'FAQ', settings: 'PREFERENCES' }[state.view] || 'PERSONAL WEB LIBRARY');
   $('#pageEyebrow').textContent = eyebrow;
-  $('#pageIntro').classList.toggle('compact-intro', ['trash', 'memories', 'faq', 'settings'].includes(state.view));
+  $('#pageIntro').classList.toggle('compact-intro', ['trash', 'memories', 'journey', 'faq', 'settings'].includes(state.view));
   $('#breadcrumbCurrent').textContent = title;
   if (state.query) {
     $('#pageTitle').innerHTML = `搜尋結果，<em>都在這裡。</em>`;
@@ -1461,7 +1462,7 @@ function setPageHeader() {
   if (coverUrl) coverImage.src = coverUrl;
   else coverImage.removeAttribute('src');
   $('#welcomeBanner').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query));
-  $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories', 'faq'].includes(state.view));
+  $('#toolbar').classList.toggle('hidden', ['trash', 'settings', 'memories', 'journey', 'faq'].includes(state.view));
   $('#folderBack').classList.toggle('hidden', !state.folderId || state.view !== 'all' || Boolean(state.query));
   document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
   document.querySelectorAll('.mobile-nav-item[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === state.view && !state.query));
@@ -1572,6 +1573,36 @@ function foldersForQuery() {
   }).filter(Boolean).sort((a, b) => b.score - a.score || compareFolderOrder(a.folder, b.folder)).map(result => result.folder);
 }
 
+const COLLECTION_JOURNEY_MILESTONES = [{ count: 1, mark: '✦', title: '初次回訪' }, { count: 5, mark: '❋', title: '熟門熟路' }, { count: 10, mark: '✿', title: '小窩常客' }, { count: 25, mark: '✧', title: '拾頁旅人' }, { count: 50, mark: '✷', title: '時光收藏家' }];
+
+function collectionJourneyModel() {
+  const visitedCount = activeBookmarks().filter(item => Number(item.openCount) > 0 || item.lastOpenedAt).length;
+  const unlocked = COLLECTION_JOURNEY_MILESTONES.filter(milestone => visitedCount >= milestone.count);
+  const next = COLLECTION_JOURNEY_MILESTONES.find(milestone => visitedCount < milestone.count);
+  const previousTarget = unlocked.at(-1)?.count || 0;
+  const progress = next ? Math.min(100, ((visitedCount - previousTarget) / (next.count - previousTarget)) * 100) : 100;
+  const nextIndex = next ? COLLECTION_JOURNEY_MILESTONES.indexOf(next) : COLLECTION_JOURNEY_MILESTONES.length;
+  const routeProgress = next ? ((Math.max(0, nextIndex - 1) + progress / 100) / (COLLECTION_JOURNEY_MILESTONES.length - 1)) * 100 : 100;
+  const goalText = next ? `再回訪 ${next.count - visitedCount} 個不同收藏，就能點亮下一枚印記。` : '所有印記都已點亮，這段收藏旅程還在繼續。';
+  const progressValue = next ? Math.min(visitedCount, next.count) : visitedCount;
+  return { visitedCount, unlocked, next, progress, routeProgress, goalText, progressValue, milestones: COLLECTION_JOURNEY_MILESTONES };
+}
+
+function collectionJourneyRouteMarkup(model) {
+  const stops = model.milestones.map(milestone => {
+    const unlocked = model.visitedCount >= milestone.count;
+    const active = milestone === model.next;
+    const status = unlocked ? '已點亮' : active ? `還差 ${milestone.count - model.visitedCount} 個` : `${milestone.count} 個回訪`;
+    return `<div class="journey-stop ${unlocked ? 'unlocked' : ''} ${active ? 'current' : ''}" aria-label="${milestone.title}，${status}"><span class="journey-node" aria-hidden="true">${unlocked ? milestone.mark : active ? '✧' : '·'}</span><strong>${milestone.title}</strong><small>${status}</small></div>`;
+  }).join('');
+  return `<div class="journey-route" style="--journey-route-fill:${model.routeProgress * 0.8}%" aria-label="收藏旅程印記">${stops}</div>`;
+}
+
+function renderJourney() {
+  const model = collectionJourneyModel();
+  $('#contentArea').innerHTML = `<section class="journey-page"><div class="journey-page-hero"><div class="journey-heading"><div><button type="button" class="journey-page-back" data-view="home">← 回首頁</button><span class="journey-eyebrow">COLLECTION JOURNEY</span><h2>每一次回訪，都讓旅程更完整。</h2><p>看看自己已經走到哪一站，下一枚印記正在前方等你。</p></div><div class="journey-total"><strong>${model.visitedCount}</strong><span>個收藏<br>曾被你打開</span></div></div></div><section class="journey-map-panel"><div class="journey-map-heading"><div><span class="journey-eyebrow">你的收藏足跡</span><h2>旅程印記</h2></div><span class="journey-map-count">${model.unlocked.length} / ${model.milestones.length} 已點亮</span></div>${collectionJourneyRouteMarkup(model)}<div class="journey-footer"><div class="journey-goal"><span class="journey-goal-mark" aria-hidden="true">${model.next?.mark || '✷'}</span><div><strong>${model.next ? `下一站：${model.next.title}` : '旅程仍在繼續'}</strong><span>${model.goalText}</span></div></div><button type="button" class="secondary-button journey-action" data-view="all">瀏覽我的收藏　↗</button></div><div class="journey-segment-progress" role="progressbar" aria-label="前往下一枚印記的進度" aria-valuemin="0" aria-valuemax="${model.next?.count || model.visitedCount || 1}" aria-valuenow="${model.progressValue}"><span style="width:${model.progress}%"></span></div></section></section>`;
+}
+
 function renderHome() {
   const favorites = favoriteBookmarks();
   const favoriteFolderItems = favoriteFolders().map(folder => {
@@ -1597,23 +1628,8 @@ function renderHome() {
     return `<button class="quick-folder" data-folder="${esc(folder.id)}"><span class="quick-folder-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>打開收藏的網頁</small></span><small>${count} 個網頁</small></button>`;
   }).join('');
   const categories = folderItems ? `<section class="quick-categories"><div class="section-heading"><div><h2>快速前往分類</h2><p>依分類繼續整理與瀏覽</p></div><button class="text-link dark-link" data-view="settings">管理分類　↗</button></div><div class="quick-folder-list">${folderItems}</div></section>` : '';
-  const journeyMilestones = [{ count: 1, mark: '✦', title: '初次回訪' }, { count: 5, mark: '❋', title: '熟門熟路' }, { count: 10, mark: '✿', title: '小窩常客' }, { count: 25, mark: '✧', title: '拾頁旅人' }, { count: 50, mark: '✷', title: '時光收藏家' }];
-  const journeyVisitedCount = activeBookmarks().filter(item => Number(item.openCount) > 0 || item.lastOpenedAt).length;
-  const journeyUnlocked = journeyMilestones.filter(milestone => journeyVisitedCount >= milestone.count);
-  const journeyNext = journeyMilestones.find(milestone => journeyVisitedCount < milestone.count);
-  const journeyPreviousTarget = journeyUnlocked.at(-1)?.count || 0;
-  const journeyProgress = journeyNext ? Math.min(100, ((journeyVisitedCount - journeyPreviousTarget) / (journeyNext.count - journeyPreviousTarget)) * 100) : 100;
-  const journeyNextIndex = journeyNext ? journeyMilestones.indexOf(journeyNext) : journeyMilestones.length;
-  const journeyRouteProgress = journeyNext ? ((Math.max(0, journeyNextIndex - 1) + journeyProgress / 100) / (journeyMilestones.length - 1)) * 100 : 100;
-  const journeyGoalText = journeyNext ? `再回訪 ${journeyNext.count - journeyVisitedCount} 個不同收藏，就能點亮下一枚印記。` : '所有印記都已點亮，這段收藏旅程還在繼續。';
-  const journeyProgressValue = journeyNext ? Math.min(journeyVisitedCount, journeyNext.count) : journeyVisitedCount;
-  const journeyStops = journeyMilestones.map((milestone, index) => {
-    const unlocked = journeyVisitedCount >= milestone.count;
-    const active = milestone === journeyNext;
-    const status = unlocked ? '已點亮' : active ? `還差 ${milestone.count - journeyVisitedCount} 個` : `${milestone.count} 個回訪`;
-    return `<div class="journey-stop ${unlocked ? 'unlocked' : ''} ${active ? 'current' : ''}" aria-label="${milestone.title}，${status}"><span class="journey-node" aria-hidden="true">${unlocked ? milestone.mark : active ? '✧' : '·'}</span><strong>${milestone.title}</strong><small>${status}</small></div>`;
-  }).join('');
-  const journeyMarkup = `<section class="collection-journey"><div class="journey-heading"><div><span class="journey-eyebrow">你的收藏足跡</span><h2>收藏旅程</h2></div><div class="journey-total"><strong>${journeyVisitedCount}</strong><span>個收藏曾被你打開</span></div></div><div class="journey-route" style="--journey-route-fill:${journeyRouteProgress * 0.8}%" aria-label="收藏旅程印記">${journeyStops}</div><div class="journey-footer"><div class="journey-goal"><span class="journey-goal-mark" aria-hidden="true">${journeyNext?.mark || '✷'}</span><div><strong>${journeyNext ? `下一站：${journeyNext.title}` : '旅程仍在繼續'}</strong><span>${journeyGoalText}</span></div></div><button type="button" class="secondary-button journey-action" data-view="all">繼續探索　↗</button></div><div class="journey-segment-progress" role="progressbar" aria-label="前往下一枚印記的進度" aria-valuemin="0" aria-valuemax="${journeyNext?.count || journeyVisitedCount || 1}" aria-valuenow="${journeyProgressValue}"><span style="width:${journeyProgress}%"></span></div></section>`;
+  const journey = collectionJourneyModel();
+  const journeyMarkup = `<button type="button" class="journey-launch" data-view="journey"><span class="journey-launch-mark" aria-hidden="true">✧</span><span class="journey-launch-copy"><small>COLLECTION JOURNEY · 收藏旅程</small><strong>${journey.visitedCount} 個收藏留有回訪足跡</strong><span>${journey.next ? `下一站是「${journey.next.title}」，還差 ${journey.next.count - journey.visitedCount} 個` : '所有印記都已點亮，旅程還在繼續'}</span></span><span class="journey-launch-meter" aria-hidden="true"><i style="width:${journey.routeProgress}%"></i></span><span class="journey-launch-link">查看旅程　↗</span></button>`;
   $('#contentArea').innerHTML = `<div class="favorites-overline"><strong>${favorites.length} 個常用網頁 · ${favoriteFolders().length} 個常用資料夾</strong><span>${state.reorderingFavorites ? '拖曳卡片或使用箭頭按鈕調整順序' : '點擊項目即可快速開啟　↗'}</span></div><section class="home-section"><div class="section-heading"><div class="section-title-wrap"><span class="section-stamp">★</span><div class="favorites-title-copy"><h2>常用收藏</h2><small class="favorites-limit">網頁最多 ${MAX_FAVORITES} 個；資料夾最多 ${MAX_FAVORITE_FOLDERS} 個</small></div></div></div><section class="favorite-subsection favorite-folder-subsection"><div class="favorite-subheading"><h3>常用資料夾</h3><span>${favoriteFolders().length} / ${MAX_FAVORITE_FOLDERS}</span></div><div class="favorite-folder-grid">${favoriteFolderGrid}</div></section><section class="favorite-subsection favorite-bookmark-subsection"><div class="favorite-subheading"><h3>常用網頁</h3><span>${favorites.length} / ${MAX_FAVORITES}</span><button class="secondary-button" data-action="toggle-reorder">${state.reorderingFavorites ? '完成排序' : '調整排序'}</button></div>${favoriteGrid}</section></section>${journeyMarkup}<div class="home-lower-grid ${categories ? "with-categories" : "without-categories"}"><section class="recent-section recent-opened-section"><div class="section-heading"><div><h2>最近開啟</h2><p>回到最近查看過的收藏</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentOpenedMarkup}</section><section class="recent-section"><div class="section-heading"><div><h2>最近收藏</h2><p>快速回到剛收進來的網頁</p></div><button class="text-link dark-link" data-view="all">查看全部　↗</button></div>${recentMarkup}</section>${categories}</div>`;
   const grid = $('#favoritesGrid');
   grid?.addEventListener('dragstart', event => {
@@ -1948,6 +1964,7 @@ function render() {
   setPageHeader();
   if (state.query) renderBookmarks();
   else if (state.view === 'home') renderHome();
+  else if (state.view === 'journey') renderJourney();
   else if (state.view === 'trash') renderTrash();
   else if (state.view === 'memories') renderMemories();
   else if (state.view === 'faq') renderFaq();
@@ -1997,11 +2014,11 @@ function recordAppNavigation(previous, next, method = 'push') {
 
 function restoreAppNavigation(snapshot, restoreScroll = true) {
   if (!snapshot || snapshot.uid !== state.user?.uid) return false;
-  const validViews = ['home', 'all', 'trash', 'memories', 'faq', 'settings'];
+  const validViews = ['home', 'all', 'trash', 'memories', 'journey', 'faq', 'settings'];
   state.view = validViews.includes(snapshot.view) ? snapshot.view : 'home';
   state.folderId = state.view === 'all' && state.folders.some(folder => folder.id === snapshot.folderId) ? snapshot.folderId : null;
   state.query = String(snapshot.query || '');
-  if (state.query && ['trash', 'memories', 'settings', 'faq'].includes(state.view)) state.view = 'all';
+  if (state.query && ['trash', 'memories', 'journey', 'settings', 'faq'].includes(state.view)) state.view = 'all';
   const fields = snapshot.searchFields;
   if (fields && typeof fields === 'object') {
     state.searchFields = Object.fromEntries(['title', 'url', 'folder', 'subfolder', 'tag', 'notes'].map(key => [key, fields[key] !== false]));
