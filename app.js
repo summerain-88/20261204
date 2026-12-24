@@ -1636,6 +1636,16 @@ function nestFloorplanMarkup(members, selectedDecor, wallpaper) {
 
 function nestConversationMarkup(members) {
   const conversations = [];
+  const folderLines = [
+    (name) => [`我們都收在「${name}」，要不要一起回去看看？`, '好呀！順便把最近找到的好連結分享給你。'],
+    (name) => [`「${name}」最近又熱鬧起來了呢。`, '對呀，和你一起整理，之後找起來更快！'],
+    (name) => [`要不要一起逛逛「${name}」裡的新收藏？`, '走吧！說不定會找到下一個喜歡的網頁。']
+  ];
+  const tagLines = [
+    (tag) => [`你也收藏了「${tag}」相關的網頁嗎？`, `有呀！我也想把「${tag}」的收藏慢慢看完。`],
+    (tag) => [`「${tag}」這個標籤下又有新收藏了！`, '我看到了，等等一起分享最近發現的好內容。'],
+    (tag) => [`最近找到一頁和「${tag}」有關的，你看過了嗎？`, '還沒呢，謝謝推薦！我先把它收進待看清單。']
+  ];
   for (let firstIndex = 0; firstIndex < members.length; firstIndex += 1) {
     for (let secondIndex = firstIndex + 1; secondIndex < members.length; secondIndex += 1) {
       const first = members[firstIndex];
@@ -1645,10 +1655,10 @@ function nestConversationMarkup(members) {
       const sharedTag = firstTags.find(tag => (second.tags || []).some(other => String(other).trim().toLocaleLowerCase('zh-Hant') === tag.toLocaleLowerCase('zh-Hant')));
       if (!sameFolder && !sharedTag) continue;
       const context = sameFolder ? `同住資料夾「${sameFolder.name}」` : `共同標籤「${sharedTag}」`;
-      const firstLine = sameFolder ? `我們都收在「${sameFolder.name}」，要不要一起回去看看？` : `你也收藏了「${sharedTag}」相關的網頁嗎？`;
-      const secondLine = sameFolder ? '好呀！順便把最近找到的好連結分享給你。' : `有呀！我也想把「${sharedTag}」的收藏慢慢看完。`;
+      const dialogueSet = sameFolder ? folderLines : tagLines;
+      const [firstLine, secondLine] = dialogueSet[conversations.length % dialogueSet.length](sameFolder ? sameFolder.name : sharedTag);
       conversations.push(`<article class="nest-conversation"><span class="nest-conversation-context">${esc(context)}</span><div class="nest-dialogue"><p><strong>${esc(first.title)}</strong><span>${esc(firstLine)}</span></p><p><strong>${esc(second.title)}</strong><span>${esc(secondLine)}</span></p></div></article>`);
-      if (conversations.length >= 3) return conversations.join('');
+      if (conversations.length >= 2) return conversations.join('');
     }
   }
   return conversations.length ? conversations.join('') : '<p class="nest-no-conversation">今天來訪的家人各自在房間裡休息；等到同資料夾或有共同標籤的家人碰面，這裡就會出現他們的閒聊。</p>';
