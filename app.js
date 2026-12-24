@@ -1583,11 +1583,25 @@ const NEST_EXPANSIONS = [
 ];
 const NEST_DECORATIONS = [
   { id: 'potted-plant', threshold: 1, label: '窗邊小盆栽', icon: '🪴', kind: 'furniture', room: 'living', x: 78, y: 50 },
-  { id: 'reading-lamp', threshold: 5, label: '閱讀燈', icon: '🪔', kind: 'furniture', room: 'study', x: 22, y: 48 },
+  { id: 'reading-lamp', openThreshold: 10, label: '閱讀燈', icon: '🪔', kind: 'furniture', room: 'study', x: 22, y: 48 },
   { id: 'book-shelf', threshold: 10, label: '迷你書架', icon: '📚', kind: 'furniture', room: 'study', x: 80, y: 48 },
-  { id: 'soft-rug', threshold: 20, label: '柔軟地毯', icon: '🧶', kind: 'furniture', room: 'living', x: 49, y: 77 },
+  { id: 'soft-rug', openThreshold: 50, label: '柔軟地毯', icon: '🧶', kind: 'furniture', room: 'living', x: 49, y: 77 },
   { id: 'lavender-wallpaper', threshold: 25, label: '薰衣草壁紙', icon: '🪻', kind: 'wallpaper' },
-  { id: 'sunny-wallpaper', threshold: 50, label: '晴日壁紙', icon: '☀️', kind: 'wallpaper' }
+  { id: 'sunny-wallpaper', openThreshold: 100, label: '晴日壁紙', icon: '☀️', kind: 'wallpaper' },
+  { id: 'wall-clock', openThreshold: 8, label: '木質掛鐘', icon: '🕰️', kind: 'furniture', room: 'living', x: 48, y: 19 },
+  { id: 'sofa-cushions', threshold: 8, label: '沙發抱枕', icon: '🛋️', kind: 'furniture', room: 'living', x: 48, y: 68 },
+  { id: 'coffee-table-books', openThreshold: 18, label: '咖啡桌讀物', icon: '📕', kind: 'furniture', room: 'living', x: 47, y: 78 },
+  { id: 'floor-lamp', threshold: 15, label: '落地燈', icon: '💡', kind: 'furniture', room: 'living', x: 18, y: 56 },
+  { id: 'tea-set', openThreshold: 30, label: '午後茶具', icon: '🫖', kind: 'furniture', room: 'living', x: 63, y: 78 },
+  { id: 'kitchen-herbs', threshold: 12, label: '廚房香草盆', icon: '🌿', kind: 'furniture', room: 'kitchen', x: 26, y: 40 },
+  { id: 'hanging-pan', openThreshold: 35, label: '牆上的小鍋', icon: '🍳', kind: 'furniture', room: 'kitchen', x: 78, y: 22 },
+  { id: 'fruit-bowl', threshold: 18, label: '餐桌水果碗', icon: '🍎', kind: 'furniture', room: 'dining', x: 64, y: 50 },
+  { id: 'bedside-lamp', openThreshold: 40, label: '床頭小燈', icon: '🛏️', kind: 'furniture', room: 'bedroom', x: 22, y: 67 },
+  { id: 'bed-plush', threshold: 15, label: '柔軟玩偶', icon: '🧸', kind: 'furniture', room: 'bedroom', x: 75, y: 52 },
+  { id: 'bedroom-rug', openThreshold: 60, label: '臥室地毯', icon: '🟫', kind: 'furniture', room: 'bedroom', x: 49, y: 78 },
+  { id: 'study-globe', threshold: 20, label: '書桌地球儀', icon: '🌍', kind: 'furniture', room: 'study', x: 68, y: 56 },
+  { id: 'desk-plant', openThreshold: 80, label: '書房綠意', icon: '🪴', kind: 'furniture', room: 'study', x: 24, y: 58 },
+  { id: 'dining-vase', threshold: 25, label: '餐桌鮮花', icon: '💐', kind: 'furniture', room: 'dining', x: 36, y: 50 }
 ];
 const NEST_PERSON_SLOTS = [{ room: 'living', x: 53, y: 58 }, { room: 'kitchen', x: 51, y: 58 }, { room: 'bedroom', x: 52, y: 59 }, { room: 'study', x: 53, y: 59 }, { room: 'dining', x: 52, y: 59 }];
 const NEST_ROOMS = [
@@ -1656,10 +1670,14 @@ function nestPersonSlotsForExpansions(expansions) {
   ];
 }
 
+function isNestDecorationUnlocked(item, bookmarks = activeBookmarks(), openCount = bookmarks.reduce((total, bookmark) => total + (Number(bookmark.openCount) || 0), 0)) {
+  return (!item.threshold || bookmarks.length >= item.threshold) && (!item.openThreshold || openCount >= item.openThreshold);
+}
+
 function nestDecorSelection() {
   try {
     const value = JSON.parse(localStorage.getItem(`${NEST_DECOR_STORAGE_KEY}-${state.user?.uid || 'guest'}`) || '[]');
-    return Array.isArray(value) ? value.filter(id => NEST_DECORATIONS.some(item => item.id === id)) : [];
+    return Array.isArray(value) ? value.filter(id => NEST_DECORATIONS.some(item => item.id === id && isNestDecorationUnlocked(item))) : [];
   } catch { return []; }
 }
 
@@ -1683,7 +1701,8 @@ function toggleNestExpansion(id) {
 
 function toggleNestDecoration(id) {
   const item = NEST_DECORATIONS.find(candidate => candidate.id === id);
-  if (!item || activeBookmarks().length < item.threshold) return;
+  const bookmarks = activeBookmarks();
+  if (!item || !isNestDecorationUnlocked(item, bookmarks)) return;
   const selected = new Set(nestDecorSelection());
   if (item.kind === 'wallpaper') {
     NEST_DECORATIONS.filter(candidate => candidate.kind === 'wallpaper').forEach(candidate => selected.delete(candidate.id));
@@ -2393,6 +2412,79 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     [0x7291a0, 0xc98270, 0x879b6f, 0xb59872].forEach((color, index) => prop([0.12, 0.44 + (index % 2) * 0.08, 0.24], [5.1 + index * 0.19, 0.58 + (index % 2) * 0.38, -3.88], color));
   }
   if (selectedDecor.has('soft-rug')) prop([3.0, 0.04, 2.1], [-4.25, 0.18, 1.96], 0xd3a896, { castShadow: false });
+  if (selectedDecor.has('wall-clock')) {
+    const face = addCylinder(0.32, 0.32, 0.07, [-4.35, 2.02, 4.88], 0xe6d8bd);
+    face.rotation.x = Math.PI / 2;
+    prop([0.025, 0.2, 0.025], [-4.35, 2.08, 4.82], 0x594d41);
+    prop([0.14, 0.025, 0.025], [-4.28, 2.02, 4.82], 0x594d41);
+  }
+  if (selectedDecor.has('sofa-cushions')) {
+    roundProp(0.27, [-5.1, 0.81, 3.45], 0xc48d85, [1, 0.48, 0.82]);
+    roundProp(0.27, [-3.6, 0.81, 3.45], 0x9bacc3, [1, 0.48, 0.82]);
+  }
+  if (selectedDecor.has('coffee-table-books')) {
+    prop([0.42, 0.055, 0.29], [-4.5, 0.62, 1.24], 0xa9574d);
+    prop([0.38, 0.05, 0.27], [-4.47, 0.68, 1.24], 0xe0c58d);
+    prop([0.025, 0.052, 0.27], [-4.47, 0.68, 1.24], 0x76513c);
+  }
+  if (selectedDecor.has('floor-lamp')) {
+    addCylinder(0.2, 0.2, 0.07, [-6.1, 0.2, 1.45], 0x756657);
+    addCylinder(0.035, 0.035, 1.0, [-6.1, 0.72, 1.45], 0x9b835e);
+    addCylinder(0.12, 0.28, 0.3, [-6.1, 1.37, 1.45], 0xe8cb88);
+  }
+  if (selectedDecor.has('tea-set')) {
+    addCylinder(0.14, 0.12, 0.18, [-3.75, 0.72, 1.24], 0xd8c8ad);
+    addCylinder(0.07, 0.06, 0.11, [-3.3, 0.68, 1.28], 0xf0e6d7);
+    addCylinder(0.07, 0.06, 0.11, [-3.3, 0.68, 1.58], 0xf0e6d7);
+    addSphere(0.035, [-3.3, 0.75, 1.28], 0x856d52);
+    addSphere(0.035, [-3.3, 0.75, 1.58], 0x856d52);
+  }
+  if (selectedDecor.has('kitchen-herbs')) {
+    addCylinder(0.14, 0.18, 0.2, [2.45, 1.12, 3.65], 0xb97859);
+    addCylinder(0.025, 0.03, 0.46, [2.45, 1.43, 3.65], 0x617c50);
+    addSphere(0.19, [2.35, 1.54, 3.65], 0x789667, [0.65, 1.0, 0.7]);
+    addSphere(0.18, [2.57, 1.57, 3.65], 0x91a971, [0.7, 1.0, 0.7]);
+  }
+  if (selectedDecor.has('hanging-pan')) {
+    const pan = addCylinder(0.29, 0.29, 0.09, [5.65, 1.76, 4.88], 0x636b70);
+    pan.rotation.x = Math.PI / 2;
+    const handle = prop([0.38, 0.055, 0.055], [5.98, 1.76, 4.82], 0x6b5745);
+    handle.rotation.y = Math.PI / 2;
+  }
+  if (selectedDecor.has('fruit-bowl')) {
+    addCylinder(0.25, 0.17, 0.12, [0.55, 1.14, 0.16], 0xd1aa79);
+    [[0.43, 1.27, 0.12, 0xd86850], [0.62, 1.27, 0.12, 0xe5bc59], [0.54, 1.29, 0.29, 0x81a468]].forEach(([x, y, z, color]) => addSphere(0.12, [x, y, z], color, [0.9, 1.0, 0.9]));
+  }
+  if (selectedDecor.has('bedside-lamp')) {
+    addCylinder(0.16, 0.16, 0.06, [-1.0, 0.79, -3.6], 0x796957);
+    addCylinder(0.035, 0.035, 0.34, [-1.0, 0.98, -3.6], 0x9b835e);
+    addCylinder(0.1, 0.24, 0.25, [-1.0, 1.27, -3.6], 0xe9d39a);
+  }
+  if (selectedDecor.has('bed-plush')) {
+    addSphere(0.23, [-3.25, 0.91, -2.75], 0xc98578, [1.05, 0.85, 0.9]);
+    addSphere(0.1, [-3.4, 1.08, -2.78], 0xc98578, [0.75, 1.0, 0.65]);
+    addSphere(0.1, [-3.1, 1.08, -2.78], 0xc98578, [0.75, 1.0, 0.65]);
+  }
+  if (selectedDecor.has('bedroom-rug')) prop([3.15, 0.04, 2.0], [-4.05, 0.17, -4.25], 0xb8a2bc, { castShadow: false });
+  if (selectedDecor.has('study-globe')) {
+    addCylinder(0.17, 0.2, 0.08, [5.05, 1.16, -3.66], 0x8c6a4b);
+    addCylinder(0.035, 0.035, 0.22, [5.05, 1.29, -3.66], 0x9c7956);
+    addSphere(0.22, [5.05, 1.5, -3.66], 0x78a7a3, [1, 1, 1]);
+    prop([0.34, 0.035, 0.035], [5.05, 1.5, -3.66], 0x9d805e);
+  }
+  if (selectedDecor.has('desk-plant')) {
+    addCylinder(0.13, 0.17, 0.17, [3.15, 1.17, -3.66], 0xb97859);
+    addCylinder(0.025, 0.03, 0.4, [3.15, 1.44, -3.66], 0x617c50);
+    addSphere(0.17, [3.03, 1.53, -3.66], 0x789667, [0.7, 1.0, 0.75]);
+    addSphere(0.17, [3.26, 1.56, -3.66], 0x91a971, [0.7, 1.0, 0.75]);
+  }
+  if (selectedDecor.has('dining-vase')) {
+    addCylinder(0.12, 0.17, 0.24, [-0.52, 1.22, 0.25], 0x9d7890);
+    [-0.66, -0.52, -0.38].forEach((x, index) => {
+      addCylinder(0.012, 0.016, 0.4, [x, 1.52, 0.25], 0x68835a);
+      addSphere(0.09, [x, 1.72 + (index % 2) * 0.05, 0.25], [0xe29b9e, 0xf0ce81, 0xc1a6d6][index]);
+    });
+  }
 
   if (selectedExpansions.has('patio')) {
     yardProp([5.15, 0.18, 5.0], [9.45, -0.55, 0], 0xbda17c);
@@ -3118,7 +3210,8 @@ function renderJourney() {
     state.nestSceneSlotIndexes = shuffledItems(visitorSlots.map((_, index) => index)).slice(0, state.nestSceneBookmarkIds.length);
   }
   const members = state.nestSceneBookmarkIds.map(id => bookmarks.find(item => item.id === id)).filter(Boolean);
-  const unlockedDecor = NEST_DECORATIONS.filter(item => bookmarks.length >= item.threshold);
+  const totalOpenCount = bookmarks.reduce((total, bookmark) => total + (Number(bookmark.openCount) || 0), 0);
+  const unlockedDecor = NEST_DECORATIONS.filter(item => isNestDecorationUnlocked(item, bookmarks, totalOpenCount));
   const unlockedExpansions = NEST_EXPANSIONS.filter(item => bookmarks.length >= item.threshold);
   const wallpaper = unlockedDecor.find(item => item.kind === 'wallpaper' && selectedDecor.has(item.id));
   const conversationPairs = nestConversationPairs(members);
@@ -3128,11 +3221,12 @@ function renderJourney() {
     return `<button type="button" class="nest-expansion-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-expansion="${item.id}" title="${esc(item.description)}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-expansion-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已擴建 · 點擊移除' : '已解鎖 · 點擊擴建' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
   }).join('');
   const decorOptions = NEST_DECORATIONS.map(item => {
-    const unlocked = bookmarks.length >= item.threshold;
+    const unlocked = unlockedDecor.includes(item);
     const selected = selectedDecor.has(item.id);
-    return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
+    const requirement = item.threshold ? `收藏 ${item.threshold} 個解鎖` : `累計開啟 ${item.openThreshold} 次解鎖`;
+    return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" title="${unlocked ? `${item.label} · 點擊${selected ? '收起' : '布置'}` : requirement}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : requirement}</small></span></button>`;
   }).join('');
-  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；天空依裝置當地時間變化。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋與庭院場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-expansion-panel nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">GROW YOUR HOME</span><h3>房屋擴建</h3><p>收藏達到條件後，解鎖更多生活空間；點擊已解鎖的區域即可擴建。</p></div><span class="nest-unlock-count">已擴建 ${selectedExpansions.size} / ${unlockedExpansions.length}</span></div><div class="nest-expansion-grid">${expansionOptions}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>家具與裝飾</h3><p>收藏越多，可解鎖越多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">擴建與布置選擇僅儲存在此瀏覽器，不會新增 Firebase 資料。</small></section></section>`;
+  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；天空依裝置當地時間變化。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋與庭院場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-expansion-panel nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">GROW YOUR HOME</span><h3>房屋擴建</h3><p>收藏達到條件後，解鎖更多生活空間；點擊已解鎖的區域即可擴建。</p></div><span class="nest-unlock-count">已擴建 ${selectedExpansions.size} / ${unlockedExpansions.length}</span></div><div class="nest-expansion-grid">${expansionOptions}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>家具與裝飾</h3><p>部分依收藏數解鎖，部分依網頁累計開啟次數解鎖。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">擴建與布置選擇僅儲存在此瀏覽器，不會新增 Firebase 資料。</small></section></section>`;
   renderNest3D(members, selectedDecor, wallpaper, conversationPairs, selectedExpansions, visitorSlots);
   $('#contentArea').querySelector('[data-nest-refresh]')?.addEventListener('click', () => {
     state.nestVisitToken += 1;
