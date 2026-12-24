@@ -911,7 +911,7 @@
 .nest-house-rug{fill:#dfb7a4;stroke:#c59782;stroke-width:2}
 .nest-house-door{fill:#b67f5e;stroke:#936345;stroke-width:2;stroke-linejoin:round}
 .nest-house-knob{fill:#f6d482}
-.nest-house-roof{fill:#bf806d;stroke:#986354;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.nest-house-roof{fill:none;stroke:#986354;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
 .nest-house-roof-edge{fill:none;stroke:#d29a82;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .nest-house-chimney{fill:#c99580;stroke:#986354;stroke-width:4;stroke-linejoin:round}
 .nest-house-plant{fill:none;stroke:#6b9a71;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
