@@ -10,7 +10,7 @@ function setMobileMenuOpen(open) {
   $('#mobileMenu').setAttribute('aria-label', open ? '關閉導覽選單' : '開啟導覽選單');
   $('#mobileMenuBackdrop')?.classList.toggle('hidden', !open);
 }
-const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null, nestVisitToken: 0, nestSceneCacheKey: '', nestSceneBookmarkIds: [], nestSceneSlotIndexes: [] };
+const state = { user: null, folders: [], bookmarks: [], view: 'home', folderId: null, query: '', searchFields: { title: true, url: true, folder: true, subfolder: true, tag: true, notes: true }, sortBy: 'tag', folderSortBy: 'custom', reorderingFavorites: false, selectionMode: false, selectedBookmarkIds: new Set(), selectedFolderIds: new Set(), visibleBookmarkIds: [], visibleFolderIds: [], toastTimer: null, toastUndoAction: null, nestVisitToken: 0, nestSceneCacheKey: '', nestSceneBookmarkIds: [], nestSceneSlotIndexes: [], nest3dCleanup: null };
 const DAY = 86400000;
 const MAX_FAVORITE_FOLDERS = 5;
 const WEATHER_LOCATION_KEY = 'shiye-weather-location-v1';
@@ -1590,6 +1590,13 @@ const NEST_ROOMS = [
   { id: 'study', label: '書房', prop: 'desk' },
   { id: 'dining', label: '餐廳', prop: 'table' }
 ];
+const NEST_ROOM_WORLD_POSITIONS = {
+  living: { x: -4.25, z: 2.15 },
+  kitchen: { x: 4.2, z: 2.15 },
+  bedroom: { x: -4.2, z: -2.1 },
+  study: { x: 4.2, z: -2.1 },
+  dining: { x: 0, z: 0 }
+};
 
 function nestDecorSelection() {
   try {
@@ -1655,6 +1662,350 @@ function nestFloorplanMarkup(members, selectedDecor, wallpaper) {
   }).join('')}<span class="nest-plan-door door-left" aria-hidden="true"></span><span class="nest-plan-door door-right" aria-hidden="true"></span></div><div class="nest-plan-scale"><span>入口</span><span>資料夾入口列於下方</span><span class="nest-scale-line"></span></div></div>`;
 }
 
+let nestThreeModulePromise = null;
+function loadNestThree() {
+  if (!nestThreeModulePromise) {
+    nestThreeModulePromise = import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js').catch(error => {
+      nestThreeModulePromise = null;
+      throw error;
+    });
+  }
+  return nestThreeModulePromise;
+}
+
+function buildNest3DBox(THREE, parent, size, position, color, options = {}) {
+  const geometry = new THREE.BoxGeometry(size[0], size[1], size[2]);
+  const material = new THREE.MeshStandardMaterial({ color, roughness: options.roughness ?? 0.82, metalness: options.metalness ?? 0 });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(position[0], position[1], position[2]);
+  mesh.castShadow = options.castShadow !== false;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function nest3DWindow(THREE, parent, x, y, z, side = 'back') {
+  const frame = side === 'back'
+    ? buildNest3DBox(THREE, parent, [1.8, 1.25, 0.12], [x, y, z], 0xb79b78)
+    : buildNest3DBox(THREE, parent, [0.12, 1.25, 1.8], [x, y, z], 0xb79b78);
+  const glass = side === 'back'
+    ? buildNest3DBox(THREE, parent, [1.55, 1.02, 0.08], [x, y, z + 0.02], 0xa8d6e4, { roughness: 0.28, metalness: 0.05 })
+    : buildNest3DBox(THREE, parent, [0.08, 1.02, 1.55], [x - 0.02, y, z], 0xa8d6e4, { roughness: 0.28, metalness: 0.05 });
+  glass.material.transparent = true;
+  glass.material.opacity = 0.82;
+  if (side === 'back') {
+    buildNest3DBox(THREE, parent, [0.07, 1.05, 0.12], [x, y, z + 0.08], 0xf1eadb, { castShadow: false });
+    buildNest3DBox(THREE, parent, [1.65, 0.07, 0.12], [x, y, z + 0.08], 0xf1eadb, { castShadow: false });
+  } else {
+    buildNest3DBox(THREE, parent, [0.12, 1.05, 0.07], [x - 0.08, y, z], 0xf1eadb, { castShadow: false });
+    buildNest3DBox(THREE, parent, [0.12, 0.07, 1.65], [x - 0.08, y, z], 0xf1eadb, { castShadow: false });
+  }
+  return frame;
+}
+
+function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
+  const colors = [0x6f988e, 0x907faa, 0xc77f73, 0x738bb0];
+  const person = new THREE.Group();
+  person.position.set(roomPosition.x, 0.06, roomPosition.z);
+  person.userData.bookmarkId = item.id;
+  parent.add(person);
+  const host = normalizeUrlInput(item.url)?.hostname || item.url;
+  let hash = 0;
+  for (const character of host) hash = (Math.imul(hash, 31) + character.codePointAt(0)) | 0;
+  const tone = Math.abs(hash) % colors.length;
+  const skin = [0xe7bd9c, 0xf0c6a2, 0xdba985, 0xf0d0ae][tone];
+  const shirt = colors[tone];
+  const sphere = (radius, color, pos, scale = [1, 1, 1]) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.scale.set(scale[0], scale[1], scale[2]);
+    mesh.castShadow = true;
+    person.add(mesh);
+    return mesh;
+  };
+  const cylinder = (radiusTop, radiusBottom, height, color, pos, radialSegments = 10) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, radialSegments), new THREE.MeshStandardMaterial({ color, roughness: 0.84 }));
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.castShadow = true;
+    person.add(mesh);
+    return mesh;
+  };
+  cylinder(0.28, 0.34, 0.62, shirt, [0, 0.7, 0]);
+  cylinder(0.105, 0.12, 0.45, 0x555565, [-0.13, 0.19, 0]);
+  cylinder(0.105, 0.12, 0.45, 0x555565, [0.13, 0.19, 0]);
+  sphere(0.245, skin, [0, 1.27, 0]);
+  sphere(0.25, [0x553f38, 0x3e3540, 0x534436, 0x4b3d35][tone], [0, 1.42, -0.035], [1.02, 0.58, 1.02]);
+  sphere(0.03, 0x443d37, [-0.08, 1.29, 0.2], [0.8, 0.8, 0.45]);
+  sphere(0.03, 0x443d37, [0.08, 1.29, 0.2], [0.8, 0.8, 0.45]);
+  const label = document.createElement('button');
+  label.type = 'button';
+  label.className = 'nest3d-member-label';
+  label.dataset.open = item.id;
+  label.title = `開啟 ${item.title}`;
+  label.innerHTML = `<i>${esc(host.replace(/^www\./i, '').charAt(0).toUpperCase() || '網')}</i><span>${esc(item.title)}</span>`;
+  const overlay = parent.userData.labelOverlay;
+  overlay.append(label);
+  return { person, label, item };
+}
+
+async function renderNest3D(members, selectedDecor, wallpaper) {
+  const host = $('#nest3dScene');
+  if (!host) return;
+  host.innerHTML = '<div class="nest3d-loading">正在準備小窩 3D 場景…</div>';
+  let THREE;
+  try { THREE = await loadNestThree(); }
+  catch {
+    if (host.isConnected) host.innerHTML = '<div class="nest3d-error"><strong>3D 場景暫時無法載入</strong><span>請確認網路連線後重新整理此頁面。</span></div>';
+    return;
+  }
+  if (!host.isConnected || state.view !== 'journey') return;
+
+  host.innerHTML = '<div class="nest3d-overlay" aria-hidden="true"></div><div class="nest3d-canvas" role="img" aria-label="可旋轉的小窩 3D 房屋場景"></div><div class="nest3d-toolbar"><span>拖曳旋轉 · 滾輪縮放</span><button type="button" data-nest3d-reset>重設視角</button></div>';
+  const canvasHost = host.querySelector('.nest3d-canvas');
+  const overlay = host.querySelector('.nest3d-overlay');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe8e3d9);
+  scene.fog = new THREE.Fog(0xe8e3d9, 26, 50);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 90);
+  const target = new THREE.Vector3(0, 0.55, 0);
+  const cameraSpherical = new THREE.Spherical(22, 0.82, 0.68);
+  const setCamera = () => {
+    camera.position.setFromSpherical(cameraSpherical).add(target);
+    camera.lookAt(target);
+  };
+  setCamera();
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' }); }
+  catch {
+    host.innerHTML = '<div class="nest3d-error"><strong>這個瀏覽器目前無法顯示 3D 場景</strong><span>請更新瀏覽器後再試一次。</span></div>';
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  renderer.setSize(Math.max(canvasHost.clientWidth, 1), Math.max(canvasHost.clientHeight, 1));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  canvasHost.append(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xfff5e7, 0x758078, 2.0));
+  const sunlight = new THREE.DirectionalLight(0xfff1d8, 3.0);
+  sunlight.position.set(-7, 15, 10);
+  sunlight.castShadow = true;
+  sunlight.shadow.mapSize.set(1024, 1024);
+  sunlight.shadow.camera.left = -12;
+  sunlight.shadow.camera.right = 12;
+  sunlight.shadow.camera.top = 12;
+  sunlight.shadow.camera.bottom = -12;
+  scene.add(sunlight);
+  const house = new THREE.Group();
+  house.userData.labelOverlay = overlay;
+  scene.add(house);
+  const wallColor = wallpaper?.id === 'lavender-wallpaper' ? 0xd9cde4 : wallpaper?.id === 'sunny-wallpaper' ? 0xe8d5a7 : 0xeee7d8;
+  const floorColors = wallpaper?.id === 'lavender-wallpaper' ? [0xded3e4, 0xe9dfee] : wallpaper?.id === 'sunny-wallpaper' ? [0xe8ddb9, 0xf0e4c4] : [0xd6c5a4, 0xe2d3b8];
+  buildNest3DBox(THREE, house, [14.7, 0.55, 10.7], [0, -0.31, 0], 0x8c8173);
+  buildNest3DBox(THREE, house, [14.3, 0.18, 10.3], [0, 0.02, 0], 0xb79f7d, { castShadow: false });
+  const floorZone = (x, z, color) => buildNest3DBox(THREE, house, [6.9, 0.045, 4.85], [x, 0.132, z], color, { castShadow: false });
+  floorZone(-3.55, 2.55, floorColors[0]);
+  floorZone(3.55, 2.55, floorColors[1]);
+  floorZone(-3.55, -2.55, floorColors[1]);
+  floorZone(3.55, -2.55, floorColors[0]);
+  buildNest3DBox(THREE, house, [14.5, 3.5, 0.22], [0, 1.77, -5.08], wallColor);
+  buildNest3DBox(THREE, house, [0.22, 3.5, 10.3], [-7.18, 1.77, 0], wallColor);
+  buildNest3DBox(THREE, house, [0.22, 3.5, 10.3], [7.18, 1.77, 0], wallColor);
+  buildNest3DBox(THREE, house, [0.16, 2.55, 3.85], [0, 1.3, -3.08], 0xe3d8c8);
+  buildNest3DBox(THREE, house, [0.16, 2.55, 3.85], [0, 1.3, 3.08], 0xe3d8c8);
+  [[-5.85, 1.25], [-3.15, 1.25], [0.15, 1.25], [2.85, 1.25], [4.15, 1.25], [6.25, 1.25]].forEach(([x, length]) => buildNest3DBox(THREE, house, [length, 2.45, 0.16], [x, 1.25, 0], 0xe3d8c8));
+  nest3DWindow(THREE, house, -3.7, 2.15, -4.93, 'back');
+  nest3DWindow(THREE, house, 3.7, 2.15, -4.93, 'back');
+  nest3DWindow(THREE, house, -7.02, 2.1, 1.9, 'side');
+
+  const prop = (size, position, color, options = {}) => buildNest3DBox(THREE, house, size, position, color, options);
+  // Living room sofa, cushions and coffee table.
+  prop([2.8, 0.48, 0.92], [-4.35, 0.48, 3.55], 0x6c9184);
+  prop([2.8, 0.88, 0.26], [-4.35, 0.98, 3.92], 0x789d8d);
+  prop([0.27, 0.68, 0.9], [-5.62, 0.64, 3.55], 0x789d8d);
+  prop([0.27, 0.68, 0.9], [-3.08, 0.64, 3.55], 0x789d8d);
+  prop([1.75, 0.12, 0.8], [-4.15, 0.52, 1.25], 0xb98d67);
+  prop([0.12, 0.48, 0.12], [-4.85, 0.25, 1.52], 0x8d6b4d);
+  prop([0.12, 0.48, 0.12], [-3.45, 0.25, 1.52], 0x8d6b4d);
+  // Kitchen counters and island.
+  prop([4.5, 0.82, 0.8], [4.35, 0.52, 3.92], 0xd7c5a7);
+  prop([4.65, 0.12, 0.92], [4.35, 0.98, 3.92], 0xf1e7d6);
+  prop([2.0, 0.88, 0.8], [3.45, 0.52, 1.62], 0xb78e6d);
+  prop([2.12, 0.12, 0.92], [3.45, 0.99, 1.62], 0xe9d4b6);
+  // Bedroom bed, mattress, pillows and nightstand.
+  prop([2.8, 0.38, 2.15], [-4.1, 0.3, -2.2], 0x9b82a7);
+  prop([2.65, 0.23, 2.0], [-4.1, 0.6, -2.2], 0xe5dce9);
+  prop([0.85, 0.14, 0.48], [-4.75, 0.79, -2.92], 0xfffbf4);
+  prop([0.85, 0.14, 0.48], [-3.45, 0.79, -2.92], 0xfffbf4);
+  prop([0.78, 0.65, 0.72], [-1.0, 0.36, -3.6], 0xb99170);
+  // Study desk, chair and a small bookcase.
+  prop([2.55, 0.18, 0.85], [4.25, 1.02, -3.7], 0xb8875f);
+  prop([0.82, 0.58, 0.72], [4.25, 0.38, -2.3], 0x739087);
+  prop([0.72, 1.8, 0.55], [6.0, 0.96, -3.7], 0x9a7458);
+  [-0.55, 0.02, 0.59].forEach((offset, index) => prop([0.46, 0.1, 0.28], [6.0, 0.45 + index * 0.45, -3.38], [0x728aa3, 0xc88771, 0x82996d][index]));
+  // Dining table and chairs.
+  prop([2.25, 0.2, 1.35], [0, 0.98, 0], 0xb78e63);
+  prop([0.15, 0.92, 0.15], [-0.88, 0.5, -0.48], 0x886546);
+  prop([0.15, 0.92, 0.15], [0.88, 0.5, -0.48], 0x886546);
+  prop([0.15, 0.92, 0.15], [-0.88, 0.5, 0.48], 0x886546);
+  prop([0.15, 0.92, 0.15], [0.88, 0.5, 0.48], 0x886546);
+  // Optional unlocked decorations.
+  const addCylinder = (radiusTop, radiusBottom, height, position, color) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 12), new THREE.MeshStandardMaterial({ color, roughness: 0.84 }));
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.castShadow = true;
+    house.add(mesh);
+    return mesh;
+  };
+  const addSphere = (radius, position, color, scale = [1, 1, 1]) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.scale.set(scale[0], scale[1], scale[2]);
+    mesh.castShadow = true;
+    house.add(mesh);
+    return mesh;
+  };
+  if (selectedDecor.has('potted-plant')) {
+    addCylinder(0.24, 0.31, 0.38, [-1.0, 0.34, 3.2], 0xc48a68);
+    addCylinder(0.03, 0.04, 0.95, [-1.0, 0.96, 3.2], 0x69875c);
+    addSphere(0.36, [-1.25, 1.22, 3.2], 0x7da06c, [0.7, 1.2, 0.65]);
+    addSphere(0.34, [-0.72, 1.34, 3.2], 0x91ae76, [0.7, 1.15, 0.65]);
+  }
+  if (selectedDecor.has('reading-lamp')) {
+    addCylinder(0.25, 0.25, 0.09, [2.85, 0.18, -3.2], 0x6d5f50);
+    addCylinder(0.045, 0.045, 0.75, [2.85, 0.59, -3.2], 0x9c875c);
+    addCylinder(0.1, 0.32, 0.34, [2.85, 1.08, -3.2], 0xe6c97e);
+  }
+  if (selectedDecor.has('book-shelf')) {
+    prop([0.95, 1.75, 0.35], [5.4, 0.92, -4.1], 0x946d50);
+    [0x7291a0, 0xc98270, 0x879b6f, 0xb59872].forEach((color, index) => prop([0.12, 0.44 + (index % 2) * 0.08, 0.24], [5.1 + index * 0.19, 0.58 + (index % 2) * 0.38, -3.88], color));
+  }
+  if (selectedDecor.has('soft-rug')) prop([3.0, 0.04, 2.1], [-4.25, 0.18, 1.96], 0xd3a896, { castShadow: false });
+
+  const personRecords = [];
+  const clickTargets = [];
+  members.forEach((item, index) => {
+    const slot = NEST_PERSON_SLOTS[state.nestSceneSlotIndexes[index]];
+    const base = NEST_ROOM_WORLD_POSITIONS[slot.room] || NEST_ROOM_WORLD_POSITIONS.dining;
+    const offset = slot.room === 'dining' ? { x: 0, z: 1.35 } : { x: 0, z: 0.25 };
+    const position = { x: base.x + offset.x, z: base.z + offset.z };
+    const person = buildNest3DPerson(THREE, house, item, position);
+    personRecords.push({ person: person.person, label: person.label, item });
+    person.person.traverse(child => { if (child.isMesh) clickTargets.push(child); });
+  });
+  NEST_ROOMS.forEach(room => {
+    const position = NEST_ROOM_WORLD_POSITIONS[room.id];
+    const label = document.createElement('span');
+    label.className = 'nest3d-room-label';
+    label.textContent = room.label;
+    overlay.append(label);
+    personRecords.push({ roomLabel: label, worldPosition: new THREE.Vector3(position.x, 2.95, position.z) });
+  });
+
+  const center = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  center.visible = false;
+  scene.add(house, center);
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let pointerDown = null;
+  let dragged = false;
+  let animationFrame = 0;
+  let disposed = false;
+  const resize = () => {
+    if (!canvasHost.isConnected) return;
+    const width = Math.max(canvasHost.clientWidth, 1);
+    const height = Math.max(canvasHost.clientHeight, 1);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+  };
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvasHost);
+  const onPointerDown = event => {
+    pointerDown = { x: event.clientX, y: event.clientY, theta: cameraSpherical.theta, phi: cameraSpherical.phi };
+    dragged = false;
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+  };
+  const onPointerMove = event => {
+    if (!pointerDown) return;
+    const dx = event.clientX - pointerDown.x;
+    const dy = event.clientY - pointerDown.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) dragged = true;
+    if (!dragged) return;
+    cameraSpherical.theta = pointerDown.theta - dx * 0.008;
+    cameraSpherical.phi = THREE.MathUtils.clamp(pointerDown.phi + dy * 0.006, 0.55, 1.3);
+    setCamera();
+  };
+  const onPointerUp = event => {
+    if (!pointerDown || dragged) { pointerDown = null; return; }
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(clickTargets, false)[0];
+    if (hit) {
+      let targetObject = hit.object;
+      while (targetObject && !targetObject.userData.bookmarkId) targetObject = targetObject.parent;
+      if (targetObject?.userData.bookmarkId) openBookmark(targetObject.userData.bookmarkId);
+    }
+    pointerDown = null;
+  };
+  const onWheel = event => {
+    event.preventDefault();
+    cameraSpherical.radius = THREE.MathUtils.clamp(cameraSpherical.radius + event.deltaY * 0.012, 14, 31);
+    setCamera();
+  };
+  const onReset = () => { cameraSpherical.set(22, 0.82, 0.68); setCamera(); };
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  host.querySelector('[data-nest3d-reset]').addEventListener('click', onReset);
+  const projectOverlay = () => {
+    const width = canvasHost.clientWidth;
+    const height = canvasHost.clientHeight;
+    personRecords.forEach(record => {
+      const anchor = record.person ? record.person.position.clone().add(new THREE.Vector3(0, 1.72, 0)) : record.worldPosition;
+      const projected = anchor.project(camera);
+      const left = (projected.x * 0.5 + 0.5) * width;
+      const top = (-projected.y * 0.5 + 0.5) * height;
+      const element = record.label || record.roomLabel;
+      element.style.left = `${left}px`;
+      element.style.top = `${top}px`;
+      element.style.display = projected.z > 1 ? 'none' : '';
+    });
+  };
+  const animate = () => {
+    if (disposed) return;
+    animationFrame = requestAnimationFrame(animate);
+    personRecords.filter(record => record.person).forEach((record, index) => {
+      record.person.position.y = 0.06 + Math.sin(performance.now() * 0.0015 + index) * 0.025;
+    });
+    projectOverlay();
+    renderer.render(scene, camera);
+  };
+  animate();
+  state.nest3dCleanup = () => {
+    disposed = true;
+    cancelAnimationFrame(animationFrame);
+    resizeObserver.disconnect();
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointercancel', onPointerUp);
+    canvas.removeEventListener('wheel', onWheel);
+    scene.traverse(object => {
+      object.geometry?.dispose?.();
+      if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
+      else object.material?.dispose?.();
+    });
+    renderer.dispose();
+  };
+}
+
 function nestConversationMarkup(members) {
   const conversations = [];
   const folderLines = [
@@ -1686,6 +2037,8 @@ function nestConversationMarkup(members) {
 }
 
 function renderJourney() {
+  state.nest3dCleanup?.();
+  state.nest3dCleanup = null;
   const bookmarks = activeBookmarks();
   const sceneKey = `${state.user?.uid || 'guest'}:${state.nestVisitToken}:${bookmarks.map(item => item.id).sort().join('|')}`;
   if (state.nestSceneCacheKey !== sceneKey) {
@@ -1697,7 +2050,6 @@ function renderJourney() {
   const selectedDecor = new Set(nestDecorSelection());
   const unlockedDecor = NEST_DECORATIONS.filter(item => bookmarks.length >= item.threshold);
   const wallpaper = unlockedDecor.find(item => item.kind === 'wallpaper' && selectedDecor.has(item.id));
-  const floorplan = nestFloorplanMarkup(members, selectedDecor, wallpaper);
   const conversations = nestConversationMarkup(members);
   const decorOptions = NEST_DECORATIONS.map(item => {
     const unlocked = bookmarks.length >= item.threshold;
@@ -1705,7 +2057,8 @@ function renderJourney() {
     return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
   }).join('');
   const folders = [...state.folders].sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant')).map(folder => `<button type="button" class="nest-folder-door" data-folder="${esc(folder.id)}"><span class="nest-folder-door-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>${esc(folderPath(folder.id, state.folders))}</small></span><span class="nest-folder-door-count">${countFolderContents(folder.id)}</span></button>`).join('');
-  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>每批隨機挑選家人，並盡量邀請一組有共同資料夾或標籤的家人，讓他們聊上幾句。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama ${wallpaper ? `wallpaper-${wallpaper.id}` : ''}" aria-label="收藏網頁家人所在的室內平面圖">${floorplan}</section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section><section class="nest-folders-panel"><div class="nest-section-heading"><div><span class="nest-kicker">FOLDER ROOMS</span><h3>資料夾房間</h3><p>點選資料夾門牌前往該分類；資料夾不會被當成家人。</p></div><span class="nest-unlock-count">${state.folders.length} 間</span></div><div class="nest-folder-doors">${folders || '<p class="nest-empty-folders">目前還沒有資料夾房間。</p>'}</div><button type="button" class="secondary-button nest-browse-all" data-view="all">瀏覽所有收藏　↗</button></section></section>`;
+  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；拖曳畫面旋轉，滾輪調整遠近。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section><section class="nest-folders-panel"><div class="nest-section-heading"><div><span class="nest-kicker">FOLDER ROOMS</span><h3>資料夾房間</h3><p>點選資料夾門牌前往該分類；資料夾不會被當成家人。</p></div><span class="nest-unlock-count">${state.folders.length} 間</span></div><div class="nest-folder-doors">${folders || '<p class="nest-empty-folders">目前還沒有資料夾房間。</p>'}</div><button type="button" class="secondary-button nest-browse-all" data-view="all">瀏覽所有收藏　↗</button></section></section>`;
+  renderNest3D(members, selectedDecor, wallpaper);
   $('#contentArea').querySelector('[data-nest-refresh]')?.addEventListener('click', () => {
     state.nestVisitToken += 1;
     renderJourney();
@@ -2073,6 +2426,10 @@ function renderFaq() {
 }
 
 function render() {
+  if (state.view !== 'journey' && state.nest3dCleanup) {
+    state.nest3dCleanup();
+    state.nest3dCleanup = null;
+  }
   if (!state.user) return;
   setPageHeader();
   if (state.query) renderBookmarks();
