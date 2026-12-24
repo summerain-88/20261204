@@ -1597,6 +1597,13 @@ const NEST_ROOM_WORLD_POSITIONS = {
   study: { x: 4.2, z: -2.1 },
   dining: { x: 0, z: 0 }
 };
+const NEST_ROOM_WALK_PATHS = {
+  living: [{ x: -6.35, z: 0.3 }, { x: -2.15, z: 0.3 }, { x: -6.35, z: 2.25 }, { x: -2.05, z: 2.2 }, { x: -6.3, z: 4.5 }, { x: -2.0, z: 4.45 }],
+  kitchen: [{ x: 2.35, z: 0.35 }, { x: 5.0, z: 0.35 }, { x: 2.35, z: 2.6 }, { x: 5.05, z: 2.55 }, { x: 6.6, z: 1.25 }],
+  bedroom: [{ x: -6.55, z: -4.3 }, { x: -1.95, z: -4.35 }, { x: -6.55, z: -2.0 }, { x: -1.85, z: -0.55 }, { x: -6.5, z: -0.55 }],
+  study: [{ x: 2.05, z: -4.35 }, { x: 6.6, z: -4.35 }, { x: 2.0, z: -1.15 }, { x: 6.6, z: -1.1 }, { x: 2.0, z: -2.15 }],
+  dining: [{ x: -2.65, z: -2.15 }, { x: 2.65, z: -2.15 }, { x: -2.65, z: 2.15 }, { x: 2.65, z: 2.15 }, { x: 0, z: 2.3 }]
+};
 
 function nestDecorSelection() {
   try {
@@ -1917,8 +1924,20 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
     return mesh;
   };
   cylinder(0.28, 0.34, 0.62, shirt, [0, 0.7, 0]);
-  cylinder(0.105, 0.12, 0.45, 0x555565, [-0.13, 0.19, 0]);
-  cylinder(0.105, 0.12, 0.45, 0x555565, [0.13, 0.19, 0]);
+  const makeLimb = (x, y, color, length, radius, z = 0) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, length, 9), new THREE.MeshStandardMaterial({ color, roughness: 0.84 }));
+    mesh.position.y = -length / 2;
+    mesh.castShadow = true;
+    pivot.add(mesh);
+    person.add(pivot);
+    return pivot;
+  };
+  const leftLeg = makeLimb(-0.13, 0.42, 0x555565, 0.45, 0.12);
+  const rightLeg = makeLimb(0.13, 0.42, 0x555565, 0.45, 0.12);
+  const leftArm = makeLimb(-0.3, 0.93, skin, 0.42, 0.085);
+  const rightArm = makeLimb(0.3, 0.93, skin, 0.42, 0.085);
   sphere(0.245, skin, [0, 1.27, 0]);
   sphere(0.25, [0x553f38, 0x3e3540, 0x534436, 0x4b3d35][tone], [0, 1.42, -0.035], [1.02, 0.58, 1.02]);
   sphere(0.03, 0x443d37, [-0.08, 1.29, 0.2], [0.8, 0.8, 0.45]);
@@ -1931,10 +1950,14 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
   label.innerHTML = `<i>${esc(host.replace(/^www\./i, '').charAt(0).toUpperCase() || '網')}</i><span>${esc(item.title)}</span>`;
   const overlay = parent.userData.labelOverlay;
   overlay.append(label);
-  return { person, label, item };
+  const bubble = document.createElement('div');
+  bubble.className = 'nest3d-chat-bubble';
+  bubble.setAttribute('aria-hidden', 'true');
+  overlay.append(bubble);
+  return { person, label, bubble, leftLeg, rightLeg, leftArm, rightArm, item };
 }
 
-async function renderNest3D(members, selectedDecor, wallpaper) {
+async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs = []) {
   const host = $('#nest3dScene');
   if (!host) return;
   host.innerHTML = '<div class="nest3d-loading">正在準備小窩 3D 場景…</div>';
@@ -2165,14 +2188,27 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
 
   const personRecords = [];
   const clickTargets = [];
+  const peopleById = new Map();
   members.forEach((item, index) => {
     const slot = NEST_PERSON_SLOTS[state.nestSceneSlotIndexes[index]];
-    const base = NEST_ROOM_WORLD_POSITIONS[slot.room] || NEST_ROOM_WORLD_POSITIONS.dining;
-    const offset = slot.room === 'dining' ? { x: 0, z: 1.35 } : { x: 0, z: 0.25 };
-    const position = { x: base.x + offset.x, z: base.z + offset.z };
-    const person = buildNest3DPerson(THREE, house, item, position);
-    personRecords.push({ person: person.person, label: person.label, item });
-    person.person.traverse(child => { if (child.isMesh) clickTargets.push(child); });
+    const route = NEST_ROOM_WALK_PATHS[slot.room] || NEST_ROOM_WALK_PATHS.dining;
+    const hash = Array.from(String(item.id)).reduce((value, character) => (Math.imul(value, 31) + character.codePointAt(0)) | 0, 0);
+    const startIndex = Math.abs(hash) % route.length;
+    const start = route[startIndex];
+    const built = buildNest3DPerson(THREE, house, item, start);
+    const record = {
+      ...built,
+      item,
+      room: slot.room,
+      route,
+      targetIndex: (startIndex + 1) % route.length,
+      motion: null,
+      nextMoveAt: performance.now() + 1800 + index * 1700,
+      phase: index * 1.7
+    };
+    personRecords.push(record);
+    peopleById.set(item.id, record);
+    built.person.traverse(child => { if (child.isMesh) clickTargets.push(child); });
   });
   NEST_ROOMS.forEach(room => {
     const position = NEST_ROOM_WORLD_POSITIONS[room.id];
@@ -2258,26 +2294,119 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   canvas.addEventListener('wheel', onWheel, { passive: false });
   host.querySelector('[data-nest3d-reset]').addEventListener('click', onReset);
   host.querySelector('[data-nest3d-roof]').addEventListener('click', onRoof);
+  const conversationCards = [...host.closest('.nest-page').querySelectorAll('.nest-conversation')];
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  let activePairIndex = -1;
+  let displayedPairIndex = -2;
+  let nextChatChangeAt = performance.now() + 2200;
+  const updateSocialMoment = now => {
+    if (conversationPairs.length && now >= nextChatChangeAt) {
+      if (activePairIndex >= 0) {
+        activePairIndex = -1;
+        nextChatChangeAt = now + 2400;
+      } else {
+        activePairIndex = (activePairIndex + 1) % conversationPairs.length;
+        nextChatChangeAt = now + 7200;
+      }
+      conversationCards.forEach((card, index) => card.classList.toggle('is-talking', index === activePairIndex));
+    }
+    const pair = conversationPairs[activePairIndex];
+    const participants = pair ? [peopleById.get(pair.firstId), peopleById.get(pair.secondId)].filter(Boolean) : [];
+    if (displayedPairIndex !== activePairIndex) {
+      personRecords.filter(record => record.bubble).forEach(record => { record.bubble.textContent = ''; });
+      if (participants.length === 2) {
+        participants[0].bubble.textContent = pair.firstLine;
+        participants[1].bubble.textContent = pair.secondLine;
+      }
+      displayedPairIndex = activePairIndex;
+    }
+    if (participants.length === 2) {
+      participants.forEach((record, index) => {
+        const other = participants[1 - index].person.position;
+        record.person.rotation.y = Math.atan2(other.x - record.person.position.x, other.z - record.person.position.z);
+      });
+    }
+    personRecords.filter(record => record.person).forEach((record, index) => {
+      const isTalking = participants.includes(record);
+      record.bubble.classList.toggle('active', isTalking);
+      if (reduceMotion) {
+        record.motion = null;
+        record.person.position.y = 0.06;
+        record.leftArm.rotation.z = 0;
+        record.rightArm.rotation.z = 0;
+        record.leftLeg.rotation.x = 0;
+        record.rightLeg.rotation.x = 0;
+        return;
+      }
+      const idle = Math.sin(now * 0.0014 + record.phase);
+      if (isTalking) {
+        record.motion = null;
+        record.person.position.y = 0.06 + Math.sin(now * 0.003 + record.phase) * 0.035;
+        record.leftArm.rotation.z = -0.2 + Math.sin(now * 0.005 + record.phase) * 0.38;
+        record.rightArm.rotation.z = 0.2 - Math.sin(now * 0.005 + record.phase) * 0.38;
+        record.leftLeg.rotation.x = 0;
+        record.rightLeg.rotation.x = 0;
+        return;
+      }
+      record.leftArm.rotation.z = -0.12 + idle * 0.035;
+      record.rightArm.rotation.z = 0.12 - idle * 0.035;
+      if (!record.motion && now >= record.nextMoveAt) {
+        const from = record.person.position;
+        const destination = record.route[record.targetIndex];
+        record.motion = { fromX: from.x, fromZ: from.z, toX: destination.x, toZ: destination.z, startedAt: now, duration: 3300 + (index % 3) * 550 };
+        record.person.rotation.y = Math.atan2(destination.x - from.x, destination.z - from.z);
+      }
+      if (record.motion) {
+        const motion = record.motion;
+        const progress = Math.min(1, (now - motion.startedAt) / motion.duration);
+        const eased = progress * progress * (3 - 2 * progress);
+        record.person.position.x = motion.fromX + (motion.toX - motion.fromX) * eased;
+        record.person.position.z = motion.fromZ + (motion.toZ - motion.fromZ) * eased;
+        record.person.position.y = 0.06 + Math.sin(now * 0.003 + record.phase) * 0.035;
+        const stride = progress * Math.PI * 7 + record.phase;
+        record.leftLeg.rotation.x = Math.sin(stride) * 0.32;
+        record.rightLeg.rotation.x = -Math.sin(stride) * 0.32;
+        record.leftArm.rotation.z = -0.12 - Math.sin(stride) * 0.18;
+        record.rightArm.rotation.z = 0.12 + Math.sin(stride) * 0.18;
+        if (progress >= 1) {
+          record.person.position.x = motion.toX;
+          record.person.position.z = motion.toZ;
+          record.motion = null;
+          record.targetIndex = (record.targetIndex + 1) % record.route.length;
+          record.nextMoveAt = now + 1200 + ((index * 977) % 1700);
+        }
+      } else {
+        record.person.position.y = 0.06 + idle * 0.022;
+        record.leftLeg.rotation.x = 0;
+        record.rightLeg.rotation.x = 0;
+      }
+    });
+  };
   const projectOverlay = () => {
     const width = canvasHost.clientWidth;
     const height = canvasHost.clientHeight;
     personRecords.forEach(record => {
       const anchor = record.person ? record.person.position.clone().add(new THREE.Vector3(0, 1.72, 0)) : record.worldPosition;
       const projected = anchor.project(camera);
-      const left = (projected.x * 0.5 + 0.5) * width;
+      const rawLeft = (projected.x * 0.5 + 0.5) * width;
+      const left = Math.max(62, Math.min(width - 62, rawLeft));
       const top = (-projected.y * 0.5 + 0.5) * height;
       const element = record.label || record.roomLabel;
       element.style.left = `${left}px`;
       element.style.top = `${top}px`;
       element.style.display = projected.z > 1 ? 'none' : '';
+      if (record.bubble) {
+        const bubblePoint = record.person.position.clone().add(new THREE.Vector3(0, 2.25, 0)).project(camera);
+        record.bubble.style.left = `${left}px`;
+        record.bubble.style.top = `${(-bubblePoint.y * 0.5 + 0.5) * height}px`;
+        record.bubble.style.display = projected.z > 1 ? 'none' : '';
+      }
     });
   };
   const animate = () => {
     if (disposed) return;
     animationFrame = requestAnimationFrame(animate);
-    personRecords.filter(record => record.person).forEach((record, index) => {
-      record.person.position.y = 0.06 + Math.sin(performance.now() * 0.0015 + index) * 0.025;
-    });
+    updateSocialMoment(performance.now());
     projectOverlay();
     renderer.render(scene, camera);
   };
@@ -2303,7 +2432,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   };
 }
 
-function nestConversationMarkup(members) {
+function nestConversationMarkup(members, onPair = () => {}) {
   const conversations = [];
   const folderLines = [
     (name) => [`我們都收在「${name}」，要不要一起回去看看？`, '好呀！順便把最近找到的好連結分享給你。'],
@@ -2326,7 +2455,9 @@ function nestConversationMarkup(members) {
       const context = sameFolder ? `同住資料夾「${sameFolder.name}」` : `共同標籤「${sharedTag}」`;
       const dialogueSet = sameFolder ? folderLines : tagLines;
       const [firstLine, secondLine] = dialogueSet[conversations.length % dialogueSet.length](sameFolder ? sameFolder.name : sharedTag);
-      conversations.push(`<article class="nest-conversation"><span class="nest-conversation-context">${esc(context)}</span><div class="nest-dialogue"><p><strong>${esc(first.title)}</strong><span>${esc(firstLine)}</span></p><p><strong>${esc(second.title)}</strong><span>${esc(secondLine)}</span></p></div></article>`);
+      const pairIndex = conversations.length;
+      onPair({ firstId: first.id, secondId: second.id, firstLine, secondLine });
+      conversations.push(`<article class="nest-conversation" data-conversation-index="${pairIndex}"><span class="nest-conversation-context">${esc(context)}</span><div class="nest-dialogue"><p><strong>${esc(first.title)}</strong><span>${esc(firstLine)}</span></p><p><strong>${esc(second.title)}</strong><span>${esc(secondLine)}</span></p></div></article>`);
       if (conversations.length >= 2) return conversations.join('');
     }
   }
@@ -2347,14 +2478,15 @@ function renderJourney() {
   const selectedDecor = new Set(nestDecorSelection());
   const unlockedDecor = NEST_DECORATIONS.filter(item => bookmarks.length >= item.threshold);
   const wallpaper = unlockedDecor.find(item => item.kind === 'wallpaper' && selectedDecor.has(item.id));
-  const conversations = nestConversationMarkup(members);
+  const conversationPairs = [];
+  const conversations = nestConversationMarkup(members, pair => conversationPairs.push(pair));
   const decorOptions = NEST_DECORATIONS.map(item => {
     const unlocked = bookmarks.length >= item.threshold;
     const selected = selectedDecor.has(item.id);
     return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
   }).join('');
   $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；天空依裝置當地時間變化。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋與庭院場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section></section>`;
-  renderNest3D(members, selectedDecor, wallpaper);
+  renderNest3D(members, selectedDecor, wallpaper, conversationPairs);
   $('#contentArea').querySelector('[data-nest-refresh]')?.addEventListener('click', () => {
     state.nestVisitToken += 1;
     renderJourney();
