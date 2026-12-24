@@ -1028,11 +1028,20 @@
 .nest3d-canvas canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .nest3d-canvas canvas:active{cursor:grabbing}
 .nest3d-overlay{position:absolute;z-index:2;inset:0;pointer-events:none}
-.nest3d-member-label{position:absolute;max-width:min(180px,34%);padding:5px 9px;overflow:hidden;border:1px solid #fff;border-radius:99px;background:#fffef2ed;color:#53473b;font-size:calc(8px * var(--font-scale, 1));font-weight:650;line-height:1.2;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 3px 9px #493b2c30;transform:translate(-50%,-110%);pointer-events:auto;cursor:pointer}
+.nest3d-person-info-trigger{position:absolute;z-index:4;width:50px;height:68px;padding:0;overflow:visible;border:0;border-radius:0;background:transparent;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer}
+.nest3d-person-info-trigger:focus-visible{outline:2px solid #d09a68;outline-offset:1px;border-radius:8px}
+.nest3d-person-info-card{position:absolute;bottom:calc(100% - 2px);left:50%;width:178px;max-width:calc(100vw - 28px);padding:8px 10px;display:grid;gap:3px;border:1px solid #fff;border-radius:10px;background:#fffef2f2;color:#66594b;font-size:calc(8px * var(--font-scale, 1));line-height:1.35;text-align:left;box-shadow:0 4px 12px #493b2c30;opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,4px);transition:opacity .16s ease,transform .16s ease,visibility .16s}
+.nest3d-person-info-card strong{overflow:hidden;color:#443b33;font-size:calc(9px * var(--font-scale, 1));text-overflow:ellipsis;white-space:nowrap}
+.nest3d-person-info-card>span{color:#776d61;white-space:nowrap}
+.nest3d-person-info-trigger:hover .nest3d-person-info-card,.nest3d-person-info-trigger:focus-visible .nest3d-person-info-card,.nest3d-person-info-trigger.is-open .nest3d-person-info-card{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
+.nest3d-person-open-link{justify-self:start;margin-top:3px;padding:3px 6px;border:1px solid #ded3c2;border-radius:6px;background:#fff;color:#66513e;font-size:calc(8px * var(--font-scale, 1));cursor:pointer}
+.nest3d-person-open-link:hover{background:#f5eddf}
+.nest3d-talk-button{position:absolute;z-index:6;width:27px;height:27px;padding:4px;display:grid;place-items:center;border:1px solid #fff;border-radius:50%;background:#fffdf0f2;color:#826e57;box-shadow:0 3px 8px #493b2c30;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;transition:background .15s,color .15s,scale .15s}
+.nest3d-talk-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nest3d-talk-button:hover,.nest3d-talk-button.active{background:#e8d6bc;color:#5c4934;scale:1.08}
 .nest3d-chat-bubble{position:absolute;z-index:2;width:min(148px,42%);padding:7px 9px;border:1px solid #ffffffd9;border-radius:12px 12px 12px 3px;background:#fffdf2f2;color:#51483f;font-size:calc(8px * var(--font-scale, 1));line-height:1.35;text-align:center;box-shadow:0 4px 12px #493b2c30;opacity:0;visibility:hidden;transform:translate(-50%,-76%) scale(.92);transition:opacity .22s ease,transform .22s ease,visibility .22s;pointer-events:none}
 .nest3d-chat-bubble:after{position:absolute;bottom:-6px;left:50%;width:10px;height:10px;border-right:1px solid #ffffffd9;border-bottom:1px solid #ffffffd9;background:#fffdf2f2;content:"";transform:translateX(-50%) rotate(45deg)}
 .nest3d-chat-bubble.active{opacity:1;visibility:visible;transform:translate(-50%,-100%) scale(1)}
-.nest3d-room-label{position:absolute;padding:3px 7px;border:1px solid #fff9;border-radius:5px;background:#fffdf0b8;color:#514c43;font-size:calc(8px * var(--font-scale, 1));font-weight:700;white-space:nowrap;text-shadow:0 1px 2px #fff;transform:translate(-50%,-50%);pointer-events:none}
 .nest3d-toolbar{position:absolute;z-index:3;right:10px;bottom:10px;left:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
 .nest3d-toolbar span,.nest3d-toolbar button{padding:5px 9px;border:1px solid #fff9;border-radius:99px;background:#fffdf0df;color:#665b4d;font-size:calc(8px * var(--font-scale, 1));box-shadow:0 2px 7px #493b2c16;backdrop-filter:blur(4px)}
 .nest3d-toolbar>div{display:flex;gap:6px;pointer-events:auto}
@@ -1041,15 +1050,16 @@
 .nest3d-error strong{color:#594f44;font-size:calc(13px * var(--font-scale, 1))}
 .nest3d-error span{color:#81796e}
 :root[data-theme="dark"] .nest-diorama{border-color:#514456;background:#27262b}
-:root[data-theme="dark"] .nest3d-member-label{border-color:#554e5e;background:#29262feb;color:#f1eee9}
+:root[data-theme="dark"] .nest3d-person-info-card,:root[data-theme="dark"] .nest3d-talk-button{border-color:#554e5e;background:#29262feb;color:#f1eee9}
+:root[data-theme="dark"] .nest3d-person-info-card strong,:root[data-theme="dark"] .nest3d-person-info-card>span{color:#f1eee9}
+:root[data-theme="dark"] .nest3d-person-open-link{border-color:#554e5e;background:#39343e;color:#f1eee9}
 :root[data-theme="dark"] .nest3d-chat-bubble{border-color:#554e5e;background:#29262ff2;color:#f1eee9}
 :root[data-theme="dark"] .nest3d-chat-bubble:after{border-color:#554e5e;background:#29262f}
-:root[data-theme="dark"] .nest3d-room-label{border-color:#524b58;background:#28252dbb;color:#f0ece5;text-shadow:0 1px 2px #201e22}
 :root[data-theme="dark"] .nest3d-toolbar span,:root[data-theme="dark"] .nest3d-toolbar button{border-color:#57505d;background:#29262fe8;color:#f0ece5}
 :root[data-theme="dark"] .nest3d-error strong{color:var(--dark-text)}
 :root[data-theme="dark"] .nest3d-error span,:root[data-theme="dark"] .nest3d-loading{color:var(--dark-muted)}
 @media(max-width:850px){.nest-diorama{min-height:320px}}
-@media(max-width:600px){.nest-page-heading h2{max-width:250px}.nest-page-heading p{max-width:245px}.nest-page-actions{align-items:flex-end;flex-direction:column;gap:3px}.nest-refresh-visitors{min-height:25px;padding:0 6px;font-size:calc(7px * var(--font-scale, 1))}.nest-diorama{aspect-ratio:1.3;min-height:300px;border-radius:14px}.nest3d-room-label{padding:2px 5px;font-size:calc(7px * var(--font-scale, 1))}.nest3d-member-label{max-width:36%;padding:4px 7px;font-size:calc(7px * var(--font-scale, 1))}.nest3d-toolbar{right:6px;bottom:6px;left:6px}.nest3d-toolbar span,.nest3d-toolbar button{padding:4px 7px;font-size:calc(7px * var(--font-scale, 1))}}
+@media(max-width:600px){.nest-page-heading h2{max-width:250px}.nest-page-heading p{max-width:245px}.nest-page-actions{align-items:flex-end;flex-direction:column;gap:3px}.nest-refresh-visitors{min-height:25px;padding:0 6px;font-size:calc(7px * var(--font-scale, 1))}.nest-diorama{aspect-ratio:1.3;min-height:300px;border-radius:14px}.nest3d-person-info-trigger{width:54px;height:70px}.nest3d-person-info-card{width:166px;padding:7px 8px;font-size:calc(7px * var(--font-scale, 1))}.nest3d-person-info-card strong,.nest3d-person-open-link{font-size:calc(8px * var(--font-scale, 1))}.nest3d-talk-button{width:25px;height:25px;padding:3px}.nest3d-talk-button svg{width:16px;height:16px}.nest3d-toolbar{right:6px;bottom:6px;left:6px}.nest3d-toolbar span,.nest3d-toolbar button{padding:4px 7px;font-size:calc(7px * var(--font-scale, 1))}}
 @media(max-width:600px){.nest3d-chat-bubble{width:min(126px,40%);padding:6px 7px;font-size:calc(7px * var(--font-scale, 1))}}
 @media(prefers-reduced-motion:reduce){.nest3d-chat-bubble{transition:none}}
 @media(max-width:850px){.nest-expansion-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

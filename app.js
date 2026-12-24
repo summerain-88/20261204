@@ -1635,13 +1635,6 @@ const NEST_EXPANSION_VISITOR_SLOTS = {
   ]
 };
 
-const NEST_EXPANSION_ROOM_LABELS = [
-  { id: 'garden', label: '花園', position: { x: -8.6, y: 1.45, z: 7.6 } },
-  { id: 'patio', label: '戶外餐區', position: { x: 9.45, y: 2.9, z: 0 } },
-  { id: 'pool', label: '泳池', position: { x: 0, y: 1.1, z: -9 } },
-  { id: 'upstairs', label: '二樓', position: { x: 0, y: 6.1, z: -3.2 } }
-];
-
 function nestPersonSlotsForExpansions(expansions) {
   return [
     ...NEST_PERSON_SLOTS.map(slot => ({ ...slot, floorY: 0.06 })),
@@ -2004,19 +1997,35 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
   const hair = sphere(0.25, [0x553f38, 0x3e3540, 0x534436, 0x4b3d35][tone], [0, 1.42, -0.035], [1.02, 0.58, 1.02]);
   sphere(0.03, 0x443d37, [-0.08, 1.29, 0.2], [0.8, 0.8, 0.45]);
   sphere(0.03, 0x443d37, [0.08, 1.29, 0.2], [0.8, 0.8, 0.45]);
-  const label = document.createElement('button');
-  label.type = 'button';
-  label.className = 'nest3d-member-label';
-  label.dataset.open = item.id;
-  label.title = `開啟 ${item.title}`;
-  label.textContent = item.title;
+  const label = document.createElement('div');
+  label.className = 'nest3d-person-info-trigger';
+  label.setAttribute('aria-label', `${item.title}，點選查看收藏資訊`);
+  label.setAttribute('aria-expanded', 'false');
+  label.title = '點選查看網頁資訊';
+  label.setAttribute('role', 'button');
+  label.tabIndex = 0;
+  label.innerHTML = `<span class="nest3d-person-info-card"><strong>${esc(item.title)}</strong><span>收藏於 ${esc(formatDate(item.createdAt))}</span><span>已開啟 ${Number(item.openCount) || 0} 次</span><button type="button" class="nest3d-person-open-link" data-open="${esc(item.id)}">開啟網頁　↗</button></span>`;
+  label.addEventListener('click', event => {
+    if (event.target.closest('[data-open]')) return;
+    event.stopPropagation();
+    document.querySelectorAll('.nest3d-person-info-trigger.is-open').forEach(openLabel => {
+      if (openLabel !== label) { openLabel.classList.remove('is-open'); openLabel.setAttribute('aria-expanded', 'false'); }
+    });
+    const isOpen = !label.classList.contains('is-open');
+    label.classList.toggle('is-open', isOpen);
+    label.setAttribute('aria-expanded', String(isOpen));
+  });
+  label.addEventListener('keydown', event => {
+    if (event.target !== label) return;
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); label.click(); }
+  });
   const overlay = parent.userData.labelOverlay;
   overlay.append(label);
   const bubble = document.createElement('div');
   bubble.className = 'nest3d-chat-bubble';
   bubble.setAttribute('aria-hidden', 'true');
   overlay.append(bubble);
-  return { person, label, bubble, leftLeg, rightLeg, leftArm, rightArm, torso, head, hair, item };
+  return { person, label, bubble, talkButton: null, leftLeg, rightLeg, leftArm, rightArm, torso, head, hair, item };
 }
 
 async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs = [], selectedExpansions = new Set(), visitorSlots = NEST_PERSON_SLOTS) {
@@ -2357,6 +2366,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   const personRecords = [];
   const clickTargets = [];
   const peopleById = new Map();
+  let activePairIndex = -1;
   members.forEach((item, index) => {
     const slot = visitorSlots[state.nestSceneSlotIndexes[index]] || NEST_PERSON_SLOTS[index % NEST_PERSON_SLOTS.length];
     const route = NEST_ROOM_WALK_PATHS[slot.room] || NEST_ROOM_WALK_PATHS.dining;
@@ -2382,13 +2392,32 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     peopleById.set(item.id, record);
     built.person.traverse(child => { if (child.isMesh) clickTargets.push(child); });
   });
-  [...NEST_ROOMS.map(room => ({ id: room.id, label: room.label, position: NEST_ROOM_WORLD_POSITIONS[room.id] })), ...NEST_EXPANSION_ROOM_LABELS.filter(room => selectedExpansions.has(room.id === 'upstairs' ? 'second-floor' : room.id))].forEach(room => {
-    const position = room.position;
-    const label = document.createElement('span');
-    label.className = 'nest3d-room-label';
-    label.textContent = room.label;
-    overlay.append(label);
-    personRecords.push({ roomLabel: label, worldPosition: new THREE.Vector3(position.x, 2.95, position.z) });
+  const dialogueIndexesByPerson = new Map();
+  conversationPairs.forEach((pair, pairIndex) => [pair.firstId, pair.secondId].forEach(id => {
+    if (!dialogueIndexesByPerson.has(id)) dialogueIndexesByPerson.set(id, []);
+    dialogueIndexesByPerson.get(id).push(pairIndex);
+  }));
+  dialogueIndexesByPerson.forEach((pairIndexes, bookmarkId) => {
+    const record = peopleById.get(bookmarkId);
+    if (!record) return;
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'nest3d-talk-button';
+    trigger.setAttribute('aria-label', `查看「${record.item.title}」的對話`);
+    trigger.setAttribute('aria-pressed', 'false');
+    trigger.title = '點擊查看對話';
+    trigger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-7l-4.5 3v-3H5A2.5 2.5 0 0 1 2.5 14V8A2.5 2.5 0 0 1 5 5.5Z"/><circle cx="8" cy="11" r=".8"/><circle cx="12" cy="11" r=".8"/><circle cx="16" cy="11" r=".8"/></svg>';
+    trigger.addEventListener('click', event => {
+      event.stopPropagation();
+      const currentPosition = pairIndexes.indexOf(activePairIndex);
+      activePairIndex = currentPosition < 0
+        ? pairIndexes[0]
+        : pairIndexes.length > 1
+          ? pairIndexes[(currentPosition + 1) % pairIndexes.length]
+          : -1;
+    });
+    record.talkButton = trigger;
+    overlay.append(trigger);
   });
 
   const raycaster = new THREE.Raycaster();
@@ -2432,7 +2461,17 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     if (hit) {
       let targetObject = hit.object;
       while (targetObject && !targetObject.userData.bookmarkId) targetObject = targetObject.parent;
-      if (targetObject?.userData.bookmarkId) openBookmark(targetObject.userData.bookmarkId);
+      if (targetObject?.userData.bookmarkId) {
+        const record = peopleById.get(targetObject.userData.bookmarkId);
+        if (record) {
+          personRecords.filter(person => person.label).forEach(person => {
+            if (person !== record) { person.label.classList.remove('is-open'); person.label.setAttribute('aria-expanded', 'false'); }
+          });
+          const isOpen = !record.label.classList.contains('is-open');
+          record.label.classList.toggle('is-open', isOpen);
+          record.label.setAttribute('aria-expanded', String(isOpen));
+        }
+      }
     }
     pointerDown = null;
   };
@@ -2467,21 +2506,15 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   host.querySelector('[data-nest3d-reset]').addEventListener('click', onReset);
   host.querySelector('[data-nest3d-roof]').addEventListener('click', onRoof);
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  let activePairIndex = -1;
   let displayedPairIndex = -2;
-  let nextChatChangeAt = performance.now() + 2200;
   const updateSocialMoment = now => {
-    if (conversationPairs.length && now >= nextChatChangeAt) {
-      if (activePairIndex >= 0) {
-        activePairIndex = -1;
-        nextChatChangeAt = now + 2400;
-      } else {
-        activePairIndex = (activePairIndex + 1) % conversationPairs.length;
-        nextChatChangeAt = now + 7200;
-      }
-    }
     const pair = conversationPairs[activePairIndex];
     const participants = pair ? [peopleById.get(pair.firstId), peopleById.get(pair.secondId)].filter(Boolean) : [];
+    personRecords.filter(record => record.talkButton).forEach(record => {
+      const active = pair ? participants.includes(record) : false;
+      record.talkButton.classList.toggle('active', active);
+      record.talkButton.setAttribute('aria-pressed', String(active));
+    });
     if (displayedPairIndex !== activePairIndex) {
       personRecords.filter(record => record.bubble).forEach(record => { record.bubble.textContent = ''; });
       if (participants.length === 2) {
@@ -2632,20 +2665,24 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     const width = canvasHost.clientWidth;
     const height = canvasHost.clientHeight;
     personRecords.forEach(record => {
-      const anchor = record.person ? record.person.position.clone().add(new THREE.Vector3(0, 1.72, 0)) : record.worldPosition;
+      const anchor = record.person.position.clone().add(new THREE.Vector3(0, 0.95, 0));
       const projected = anchor.project(camera);
       const rawLeft = (projected.x * 0.5 + 0.5) * width;
-      const left = Math.max(62, Math.min(width - 62, rawLeft));
+      const left = Math.max(92, Math.min(width - 92, rawLeft));
       const top = (-projected.y * 0.5 + 0.5) * height;
-      const element = record.label || record.roomLabel;
-      element.style.left = `${left}px`;
-      element.style.top = `${top}px`;
-      element.style.display = projected.z > 1 ? 'none' : '';
-      if (record.bubble) {
-        const bubblePoint = record.person.position.clone().add(new THREE.Vector3(0, 2.25, 0)).project(camera);
-        record.bubble.style.left = `${left}px`;
-        record.bubble.style.top = `${(-bubblePoint.y * 0.5 + 0.5) * height}px`;
-        record.bubble.style.display = projected.z > 1 ? 'none' : '';
+      record.label.style.left = `${left}px`;
+      record.label.style.top = `${top}px`;
+      record.label.style.display = projected.z > 1 ? 'none' : '';
+      const bubblePoint = record.person.position.clone().add(new THREE.Vector3(0, 2.05, 0)).project(camera);
+      const bubbleLeft = Math.max(30, Math.min(width - 30, (bubblePoint.x * 0.5 + 0.5) * width + 23));
+      const bubbleTop = (-bubblePoint.y * 0.5 + 0.5) * height;
+      record.bubble.style.left = `${left}px`;
+      record.bubble.style.top = `${bubbleTop}px`;
+      record.bubble.style.display = projected.z > 1 ? 'none' : '';
+      if (record.talkButton) {
+        record.talkButton.style.left = `${bubbleLeft}px`;
+        record.talkButton.style.top = `${bubbleTop}px`;
+        record.talkButton.style.display = projected.z > 1 ? 'none' : '';
       }
     });
   };
