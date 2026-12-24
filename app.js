@@ -2435,14 +2435,20 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
 function nestConversationMarkup(members, onPair = () => {}) {
   const conversations = [];
   const folderLines = [
-    (name) => [`我們都收在「${name}」，要不要一起回去看看？`, '好呀！順便把最近找到的好連結分享給你。'],
-    (name) => [`「${name}」最近又熱鬧起來了呢。`, '對呀，和你一起整理，之後找起來更快！'],
-    (name) => [`要不要一起逛逛「${name}」裡的新收藏？`, '走吧！說不定會找到下一個喜歡的網頁。']
+    (name) => [`欸，你也住「${name}」喔？難怪看你眼熟。`, '常在同個資料夾出沒，當然是鄰居啦。'],
+    (name) => [`「${name}」最近又多了幾個新鄰居。`, '快帶我去看看是哪幾位！'],
+    (name) => [`你上次放進「${name}」的那頁，我還沒看完耶。`, '不急，我也還在慢慢逛。'],
+    (name) => [`「${name}」今天好熱鬧喔。`, '還不是你一直帶新連結回來。'],
+    (name) => [`你今天也來「${name}」晃晃？`, '嗯，想看看有沒有新發現。'],
+    (name) => [`我們又在「${name}」碰面啦。`, '這麼常遇到，早就是老鄰居了。']
   ];
   const tagLines = [
-    (tag) => [`你也收藏了「${tag}」相關的網頁嗎？`, `有呀！我也想把「${tag}」的收藏慢慢看完。`],
-    (tag) => [`「${tag}」這個標籤下又有新收藏了！`, '我看到了，等等一起分享最近發現的好內容。'],
-    (tag) => [`最近找到一頁和「${tag}」有關的，你看過了嗎？`, '還沒呢，謝謝推薦！我先把它收進待看清單。']
+    (tag) => [`你也在逛「${tag}」喔？`, '對呀，看到喜歡的就想收起來。'],
+    (tag) => [`「${tag}」最近好像又有新東西。`, '先別急，慢慢看總會看完的。'],
+    (tag) => [`你覺得哪一頁值得先看？`, '我選不出來，先看最新那個吧。'],
+    (tag) => [`欸，又在「${tag}」遇到你啦。`, '看來我們常逛同一圈。'],
+    (tag) => [`這個「${tag}」主題真的看不完耶。`, '那就慢慢看，今天先休息一下。'],
+    (tag) => [`你最近也找到新的「${tag}」收藏嗎？`, '有啊，晚點再跟你分享。']
   ];
   for (let firstIndex = 0; firstIndex < members.length; firstIndex += 1) {
     for (let secondIndex = firstIndex + 1; secondIndex < members.length; secondIndex += 1) {
@@ -2454,7 +2460,10 @@ function nestConversationMarkup(members, onPair = () => {}) {
       if (!sameFolder && !sharedTag) continue;
       const context = sameFolder ? `同住資料夾「${sameFolder.name}」` : `共同標籤「${sharedTag}」`;
       const dialogueSet = sameFolder ? folderLines : tagLines;
-      const [firstLine, secondLine] = dialogueSet[conversations.length % dialogueSet.length](sameFolder ? sameFolder.name : sharedTag);
+      const dateKey = new Date().toLocaleDateString('en-CA');
+      const dialogueKey = `${dateKey}:${first.id}:${second.id}:${context}`;
+      const dialogueHash = Array.from(dialogueKey).reduce((value, character) => (Math.imul(value, 31) + character.codePointAt(0)) | 0, 0);
+      const [firstLine, secondLine] = dialogueSet[Math.abs(dialogueHash) % dialogueSet.length](sameFolder ? sameFolder.name : sharedTag);
       const pairIndex = conversations.length;
       onPair({ firstId: first.id, secondId: second.id, firstLine, secondLine });
       conversations.push(`<article class="nest-conversation" data-conversation-index="${pairIndex}"><span class="nest-conversation-context">${esc(context)}</span><div class="nest-dialogue"><p><strong>${esc(first.title)}</strong><span>${esc(firstLine)}</span></p><p><strong>${esc(second.title)}</strong><span>${esc(secondLine)}</span></p></div></article>`);
