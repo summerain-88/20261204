@@ -815,3 +815,78 @@
 @media(max-width:850px){.journey-launch{grid-template-columns:auto minmax(0,1fr) auto}.journey-launch-meter{grid-column:2;grid-row:2}.journey-launch-link{grid-column:3;grid-row:1/3}}
 @media(max-width:650px){.journey-launch{min-height:78px;margin-top:14px;padding:12px;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;border-radius:12px}.journey-launch-mark{width:35px;height:35px;border-radius:11px;font-size:calc(18px * var(--font-scale, 1))}.journey-launch-copy small{font-size:calc(7px * var(--font-scale, 1))}.journey-launch-copy strong{font-size:calc(10px * var(--font-scale, 1))}.journey-launch-copy>span{font-size:calc(8px * var(--font-scale, 1))}.journey-launch-meter{grid-column:2;grid-row:2}.journey-launch-link{grid-column:3;grid-row:1/3;font-size:calc(8px * var(--font-scale, 1))}.journey-page{gap:11px}.journey-page-hero{padding:20px 15px;border-radius:14px}.journey-page-hero .journey-heading{gap:8px}.journey-page-hero .journey-heading h2{max-width:260px;font-size:calc(17px * var(--font-scale, 1))}.journey-page-hero .journey-heading p{max-width:260px;font-size:calc(9px * var(--font-scale, 1))}.journey-page-hero .journey-total{gap:5px;padding:8px 9px;font-size:calc(8px * var(--font-scale, 1))}.journey-page-hero .journey-total strong{font-size:calc(23px * var(--font-scale, 1))}.journey-map-panel{padding:16px 11px 13px;border-radius:13px}.journey-map-heading h2{font-size:calc(14px * var(--font-scale, 1))}.journey-map-count{padding:4px 7px;font-size:calc(8px * var(--font-scale, 1))}.journey-map-panel .journey-route{margin:23px 0 18px;padding-bottom:3px}.journey-map-panel .journey-footer{align-items:flex-start;gap:8px}.journey-map-panel .journey-goal>div>span{line-height:1.35}}
 @media(prefers-reduced-motion:reduce){.journey-launch{transition:none}}
+
+.welcome-banner>div:first-child{position:relative;z-index:2;max-width:calc(100% - 220px)}
+.nest-banner-link{min-height:42px;margin-top:12px;padding:6px 11px;display:inline-flex;align-items:center;gap:9px;border:1px solid color-mix(in srgb,var(--accent) 23%,#fff);border-radius:11px;background:color-mix(in srgb,#fff 78%,var(--accent-soft));color:var(--ink);text-align:left;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease}
+.nest-banner-link:hover{transform:translateY(-1px);box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 12%,transparent)}
+.nest-banner-mark{width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:var(--accent);color:#fff;font-size:calc(17px * var(--font-scale, 1))}
+.nest-banner-link>span:nth-child(2){display:grid;gap:1px}
+.nest-banner-link strong{color:var(--accent-ink);font-size:calc(10px * var(--font-scale, 1))}
+.nest-banner-link small{color:var(--muted);font-size:calc(8px * var(--font-scale, 1))}
+.nest-banner-arrow{margin-left:5px;color:var(--accent-ink);font-size:calc(13px * var(--font-scale, 1))}
+.nest-page{display:grid;gap:17px;margin-top:2px}
+.nest-welcome{position:relative;min-height:188px;padding:26px 30px;display:flex;align-items:center;justify-content:space-between;gap:16px;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--line));border-radius:18px;background:radial-gradient(circle at 87% 8%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 30%),linear-gradient(112deg,var(--accent-soft),#fff 78%)}
+.nest-welcome-copy{position:relative;z-index:1;max-width:66%}
+.nest-kicker{color:var(--accent-ink);font-size:calc(9px * var(--font-scale, 1));font-weight:700;letter-spacing:.1em}
+.nest-welcome h2{margin:5px 0 3px;color:var(--ink);font-size:calc(21px * var(--font-scale, 1));line-height:1.35}
+.nest-welcome p{margin:0;color:var(--muted);font-size:calc(10px * var(--font-scale, 1))}
+.nest-household-counts{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.nest-household-counts span{padding:5px 9px;border:1px solid color-mix(in srgb,var(--accent) 16%,transparent);border-radius:99px;background:color-mix(in srgb,#fff 67%,transparent);color:var(--muted);font-size:calc(9px * var(--font-scale, 1))}
+.nest-household-counts strong{margin-right:3px;color:var(--accent-ink);font-size:calc(12px * var(--font-scale, 1))}
+.nest-back-home{margin-top:11px;padding:0;border:0;background:transparent;color:var(--accent-ink);font-size:calc(9px * var(--font-scale, 1));font-weight:650;cursor:pointer}
+.nest-back-home:hover{text-decoration:underline}
+.nest-house-art{position:relative;z-index:1;width:min(34%,230px);min-width:155px;align-self:stretch;display:grid;place-items:center}
+.nest-house-art svg{width:100%;max-height:174px;overflow:visible}
+.nest-house-roof,.nest-house-ground{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.nest-house-body{fill:color-mix(in srgb,var(--accent-soft) 70%,#fff);stroke:color-mix(in srgb,var(--accent) 68%,#fff);stroke-width:3;stroke-linejoin:round}
+.nest-house-window{fill:color-mix(in srgb,var(--accent) 17%,#fff);stroke:color-mix(in srgb,var(--accent) 58%,#fff);stroke-width:2}
+.nest-house-door{fill:color-mix(in srgb,var(--accent) 24%,#fff);stroke:color-mix(in srgb,var(--accent) 60%,#fff);stroke-width:2}
+.nest-house-knob{fill:var(--accent-ink)}
+.nest-house-sprout{fill:none;stroke:color-mix(in srgb,var(--accent) 60%,#9aa77a);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.nest-art-spark{position:absolute;color:var(--accent);font-size:calc(19px * var(--font-scale, 1))}
+.nest-art-spark-a{top:12%;left:13%}.nest-art-spark-b{right:5%;bottom:23%;font-size:calc(15px * var(--font-scale, 1))}
+.nest-room{min-width:0;padding:15px;border:1px solid color-mix(in srgb,var(--accent) 15%,var(--line));border-radius:14px;background:linear-gradient(145deg,#fff,color-mix(in srgb,var(--accent-soft) 45%,#fff));box-shadow:0 4px 15px rgba(35,65,51,.025)}
+.nest-living-room{border-top:3px solid color-mix(in srgb,var(--accent) 52%,#d8c7ab)}
+.nest-room-heading{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:10px}
+.nest-room-title{min-width:0;display:flex;align-items:center;gap:9px}
+.nest-room-title>span:last-child{min-width:0;display:grid;gap:1px}
+.nest-room-title strong{overflow:hidden;color:var(--ink);font-size:calc(12px * var(--font-scale, 1));text-overflow:ellipsis;white-space:nowrap}
+.nest-room-title small,.nest-room-note{color:var(--muted);font-size:calc(8px * var(--font-scale, 1))}
+.nest-room-folder,.nest-living-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:var(--accent-soft);color:var(--accent);font-size:calc(17px * var(--font-scale, 1))}
+.nest-room-folder.folder-icon-default svg{width:21px;height:21px;fill:var(--accent)}
+.nest-room-open{min-height:27px;padding:0 7px;flex:none;border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line));border-radius:7px;background:color-mix(in srgb,#fff 75%,var(--accent-soft));color:var(--accent-ink);font-size:calc(8px * var(--font-scale, 1));cursor:pointer}
+.nest-room-open:hover{background:var(--accent-soft)}
+.nest-resident-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.nest-resident{width:100%;min-width:0;min-height:53px;padding:7px;display:flex;align-items:center;gap:8px;border:1px solid color-mix(in srgb,var(--accent) 8%,var(--line));border-radius:10px;background:color-mix(in srgb,#fff 86%,var(--accent-soft));text-align:left;cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.nest-resident:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 32%,var(--line));box-shadow:0 3px 9px color-mix(in srgb,var(--accent) 9%,transparent)}
+.nest-resident-mark.site-mark{width:31px;height:31px;border-radius:10px;font-size:calc(12px * var(--font-scale, 1))}
+.nest-resident-copy{min-width:0;flex:1;display:grid;gap:1px}
+.nest-resident-copy strong,.nest-resident-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nest-resident-copy strong{color:var(--ink);font-size:calc(9px * var(--font-scale, 1));font-weight:650}
+.nest-resident-copy small{color:var(--muted);font-size:calc(7px * var(--font-scale, 1))}
+.nest-resident-arrow{flex:none;color:var(--accent-ink);font-size:calc(10px * var(--font-scale, 1))}
+.nest-empty-room{min-height:49px;margin:0;padding:11px;display:flex;align-items:center;gap:7px;border:1px dashed color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:9px;color:var(--muted);font-size:calc(9px * var(--font-scale, 1))}
+.nest-empty-room span{color:var(--accent);font-size:calc(14px * var(--font-scale, 1))}
+.nest-rooms-heading{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:4px 1px -7px}
+.nest-rooms-heading h2{margin:2px 0 0;color:var(--ink);font-size:calc(16px * var(--font-scale, 1))}
+.nest-rooms-heading>span{color:var(--muted);font-size:calc(9px * var(--font-scale, 1))}
+.nest-room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:11px}
+.nest-subrooms{display:grid;gap:8px;margin-top:9px;padding:8px 0 0 10px;border-top:1px dashed color-mix(in srgb,var(--accent) 18%,var(--line))}
+.nest-subroom{padding:11px;border-radius:11px;background:color-mix(in srgb,var(--accent-soft) 60%,#fff);box-shadow:none}
+.nest-no-rooms{grid-column:1/-1}
+.nest-page-footer{display:flex;justify-content:center;padding:2px 0 6px}
+:root[data-theme="dark"] .nest-banner-link{border-color:color-mix(in srgb,var(--accent) 30%,#46564b);background:var(--dark-panel);color:var(--dark-text)}
+:root[data-theme="dark"] .nest-banner-link strong,:root[data-theme="dark"] .nest-banner-arrow,:root[data-theme="dark"] .nest-back-home{color:var(--accent)}
+:root[data-theme="dark"] .nest-banner-link small{color:var(--dark-muted)}
+:root[data-theme="dark"] .nest-welcome{border-color:color-mix(in srgb,var(--accent) 28%,#46564b);background:radial-gradient(circle at 87% 8%,color-mix(in srgb,var(--accent) 17%,transparent),transparent 30%),linear-gradient(112deg,color-mix(in srgb,var(--accent) 13%,var(--dark-panel)),var(--dark-panel) 78%)}
+:root[data-theme="dark"] .nest-welcome h2,:root[data-theme="dark"] .nest-room-title strong,:root[data-theme="dark"] .nest-resident-copy strong,:root[data-theme="dark"] .nest-rooms-heading h2{color:var(--dark-text)}
+:root[data-theme="dark"] .nest-welcome p,:root[data-theme="dark"] .nest-room-title small,:root[data-theme="dark"] .nest-room-note,:root[data-theme="dark"] .nest-resident-copy small,:root[data-theme="dark"] .nest-empty-room,:root[data-theme="dark"] .nest-rooms-heading>span{color:var(--dark-muted)}
+:root[data-theme="dark"] .nest-household-counts span{border-color:#46564b;background:var(--dark-panel);color:var(--dark-muted)}
+:root[data-theme="dark"] .nest-room{border-color:#39483e;background:linear-gradient(145deg,var(--dark-panel),var(--dark-panel-alt))}
+:root[data-theme="dark"] .nest-resident,:root[data-theme="dark"] .nest-room-open{border-color:#3a4a3f;background:var(--dark-panel-alt);color:var(--dark-text)}
+:root[data-theme="dark"] .nest-room-open:hover{background:color-mix(in srgb,var(--accent) 18%,var(--dark-panel-alt))}
+:root[data-theme="dark"] .nest-subroom{background:color-mix(in srgb,var(--accent) 8%,var(--dark-panel-alt))}
+@media(max-width:850px){.welcome-banner>div:first-child{max-width:calc(100% - 175px)}.nest-room-list{grid-template-columns:1fr}}
+@media(max-width:650px){.welcome-banner>div:first-child{max-width:100%}.welcome-banner{padding-bottom:16px}.welcome-banner .banner-art{opacity:.23}.nest-banner-link{margin-top:10px;min-height:39px;padding:5px 8px;gap:7px}.nest-banner-mark{width:27px;height:27px}.nest-banner-link strong{font-size:calc(9px * var(--font-scale, 1))}.nest-banner-link small{font-size:calc(7px * var(--font-scale, 1))}.nest-page{gap:11px}.nest-welcome{min-height:154px;padding:18px 13px;border-radius:14px}.nest-welcome-copy{max-width:72%}.nest-welcome h2{font-size:calc(16px * var(--font-scale, 1))}.nest-welcome p{font-size:calc(8px * var(--font-scale, 1))}.nest-household-counts{margin-top:9px;gap:5px}.nest-household-counts span{padding:4px 7px;font-size:calc(7px * var(--font-scale, 1))}.nest-household-counts strong{font-size:calc(10px * var(--font-scale, 1))}.nest-back-home{margin-top:8px;font-size:calc(8px * var(--font-scale, 1))}.nest-house-art{position:absolute;right:2px;bottom:0;width:39%;min-width:120px;height:100%;opacity:.72}.nest-house-art svg{max-height:142px}.nest-room{padding:11px}.nest-room-title{gap:7px}.nest-room-folder,.nest-living-icon{width:30px;height:30px;border-radius:9px}.nest-resident-grid{grid-template-columns:minmax(0,1fr);gap:5px}.nest-resident{min-height:47px;padding:6px}.nest-resident-mark.site-mark{width:29px;height:29px}.nest-room-heading{margin-bottom:8px}.nest-rooms-heading h2{font-size:calc(14px * var(--font-scale, 1))}.nest-subrooms{padding-left:7px}}
+@media(max-width:370px){.nest-welcome-copy{max-width:77%}.nest-welcome h2{max-width:220px;font-size:calc(14px * var(--font-scale, 1))}.nest-house-art{right:-7px;width:34%;min-width:105px}.nest-room-open{padding:0 5px;font-size:calc(7px * var(--font-scale, 1))}}
+@media(prefers-reduced-motion:reduce){.nest-banner-link,.nest-resident{transition:none}}
