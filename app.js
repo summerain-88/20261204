@@ -1760,6 +1760,116 @@ function buildNest3DRoof(THREE, parent) {
   return roof;
 }
 
+function createNestSky(THREE, scene, fog, hemisphere, sunlight, timeLabel) {
+  const stops = [
+    { minute: 0, top: '#101a33', horizon: '#4a526f', light: '#a2adc7', intensity: 0.35 },
+    { minute: 270, top: '#202e4a', horizon: '#946b7a', light: '#edb08d', intensity: 0.7 },
+    { minute: 360, top: '#5b8db0', horizon: '#f2b18a', light: '#ffd19b', intensity: 1.55 },
+    { minute: 510, top: '#78b7dd', horizon: '#d6edf4', light: '#fff4dc', intensity: 2.65 },
+    { minute: 960, top: '#78b7dd', horizon: '#d6edf4', light: '#fff4dc', intensity: 2.65 },
+    { minute: 1080, top: '#5a638c', horizon: '#f39b78', light: '#ffbd83', intensity: 1.65 },
+    { minute: 1170, top: '#242747', horizon: '#775c79', light: '#d39a9a', intensity: 0.65 },
+    { minute: 1440, top: '#101a33', horizon: '#4a526f', light: '#a2adc7', intensity: 0.35 }
+  ];
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 384;
+  const context = canvas.getContext('2d');
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  scene.background = texture;
+
+  const drawCloud = (x, y, scale, color, alpha) => {
+    context.save();
+    context.globalAlpha = alpha;
+    context.fillStyle = color;
+    context.beginPath();
+    context.ellipse(x, y, 43 * scale, 12 * scale, 0, 0, Math.PI * 2);
+    context.ellipse(x - 23 * scale, y + 1 * scale, 20 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    context.ellipse(x + 3 * scale, y - 9 * scale, 25 * scale, 17 * scale, 0, 0, Math.PI * 2);
+    context.ellipse(x + 28 * scale, y - 1 * scale, 24 * scale, 12 * scale, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  };
+  const update = () => {
+    const now = new Date();
+    const minute = now.getHours() * 60 + now.getMinutes();
+    let left = stops[0];
+    let right = stops[1];
+    for (let index = 0; index < stops.length - 1; index += 1) {
+      if (minute >= stops[index].minute && minute <= stops[index + 1].minute) {
+        left = stops[index];
+        right = stops[index + 1];
+        break;
+      }
+    }
+    const mix = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), (minute - left.minute) / Math.max(1, right.minute - left.minute));
+    const topColor = mix(left.top, right.top);
+    const horizonColor = mix(left.horizon, right.horizon);
+    const skyGradient = context.createLinearGradient(0, 0, 0, canvas.height);
+    skyGradient.addColorStop(0, `#${topColor.getHexString()}`);
+    skyGradient.addColorStop(1, `#${horizonColor.getHexString()}`);
+    context.fillStyle = skyGradient;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    const hour = minute / 60;
+    const daylight = Math.max(0, Math.min(1, (hour - 5.25) / 1.2, (19.1 - hour) / 1.2));
+    const dayProgress = Math.max(0, Math.min(1, (hour - 5.35) / 13.3));
+    if (daylight > 0) {
+      const x = 75 + dayProgress * 618;
+      const y = 218 - Math.sin(dayProgress * Math.PI) * 112;
+      const glow = context.createRadialGradient(x, y, 6, x, y, 55);
+      glow.addColorStop(0, `rgba(255,238,190,${0.48 * daylight})`);
+      glow.addColorStop(1, 'rgba(255,238,190,0)');
+      context.fillStyle = glow;
+      context.fillRect(x - 60, y - 60, 120, 120);
+      context.beginPath();
+      context.arc(x, y, 19, 0, Math.PI * 2);
+      context.fillStyle = `rgba(255,244,208,${0.96 * daylight})`;
+      context.fill();
+    }
+
+    const night = 1 - daylight;
+    if (night > 0.05) {
+      for (let index = 0; index < 54; index += 1) {
+        const x = (index * 137 + 41) % canvas.width;
+        const y = (index * 71 + 23) % 188;
+        const radius = index % 9 === 0 ? 2 : 1.15;
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.fillStyle = `rgba(255,248,225,${night * (0.32 + (index % 4) * 0.13)})`;
+        context.fill();
+      }
+      const moonX = 610 - dayProgress * 330;
+      context.beginPath();
+      context.arc(moonX, 89, 18, 0, Math.PI * 2);
+      context.fillStyle = `rgba(247,239,205,${night * 0.92})`;
+      context.fill();
+      context.beginPath();
+      context.arc(moonX + 8, 82, 16, 0, Math.PI * 2);
+      context.fillStyle = `rgba(${topColor.r * 255},${topColor.g * 255},${topColor.b * 255},${night * 0.95})`;
+      context.fill();
+    }
+
+    const cloudColor = hour > 18.5 || hour < 5.2 ? '#d9d7ea' : hour < 8 || hour > 16 ? '#ffe5db' : '#ffffff';
+    const cloudAlpha = hour > 18.5 || hour < 5.2 ? 0.13 : 0.31;
+    drawCloud(145, 142, 0.72, cloudColor, cloudAlpha);
+    drawCloud(385, 187, 0.54, cloudColor, cloudAlpha * 0.85);
+    drawCloud(650, 131, 0.78, cloudColor, cloudAlpha * 0.72);
+    texture.needsUpdate = true;
+    fog.color.copy(horizonColor);
+    sunlight.color.set(left.light).lerp(new THREE.Color(right.light), (minute - left.minute) / Math.max(1, right.minute - left.minute));
+    sunlight.intensity = left.intensity + (right.intensity - left.intensity) * ((minute - left.minute) / Math.max(1, right.minute - left.minute));
+    sunlight.position.set(Math.sin((hour - 12) / 12 * Math.PI) * 11, 5 + daylight * 10, Math.cos((hour - 12) / 12 * Math.PI) * 10);
+    hemisphere.intensity = 0.7 + sunlight.intensity * 0.48;
+    const period = hour < 5 ? '深夜' : hour < 8 ? '清晨' : hour < 16 ? '白天' : hour < 19 ? '黃昏' : '夜晚';
+    timeLabel.textContent = `當地時間 · ${period}`;
+    timeLabel.title = `依裝置時間更新，現在 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  };
+  update();
+  return { texture, update };
+}
+
 function nest3DWindow(THREE, parent, x, y, z, side = 'back') {
   const frame = side === 'back'
     ? buildNest3DBox(THREE, parent, [1.8, 1.25, 0.12], [x, y, z], 0xb79b78)
@@ -1836,7 +1946,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   }
   if (!host.isConnected || state.view !== 'journey') return;
 
-  host.innerHTML = '<div class="nest3d-overlay" aria-hidden="true"></div><div class="nest3d-canvas" role="img" aria-label="可旋轉的小窩 3D 房屋場景"></div><div class="nest3d-toolbar"><span>拖曳旋轉 · 滾輪縮放</span><div><button type="button" data-nest3d-roof>看房屋外觀</button><button type="button" data-nest3d-reset>重設視角</button></div></div>';
+  host.innerHTML = '<div class="nest3d-overlay" aria-hidden="true"></div><div class="nest3d-canvas" role="img" aria-label="可旋轉的小窩 3D 房屋與庭院場景"></div><div class="nest3d-toolbar"><span>拖曳旋轉 · 滾輪縮放</span><div><span data-nest3d-time>依當地時間</span><button type="button" data-nest3d-roof>看房屋外觀</button><button type="button" data-nest3d-reset>重設視角</button></div></div>';
   const canvasHost = host.querySelector('.nest3d-canvas');
   const overlay = host.querySelector('.nest3d-overlay');
   const scene = new THREE.Scene();
@@ -1844,7 +1954,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   scene.fog = new THREE.Fog(0xe8e3d9, 26, 50);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 90);
   const target = new THREE.Vector3(0, 0.55, 0);
-  const cameraSpherical = new THREE.Spherical(22, 0.82, 0.68);
+  const cameraSpherical = new THREE.Spherical(24, 0.82, 0.68);
   const setCamera = () => {
     camera.position.setFromSpherical(cameraSpherical).add(target);
     camera.lookAt(target);
@@ -1864,7 +1974,8 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   canvasHost.append(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xfff5e7, 0x758078, 2.0));
+  const hemisphere = new THREE.HemisphereLight(0xfff5e7, 0x758078, 2.0);
+  scene.add(hemisphere);
   const sunlight = new THREE.DirectionalLight(0xfff1d8, 3.0);
   sunlight.position.set(-7, 15, 10);
   sunlight.castShadow = true;
@@ -1874,11 +1985,44 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   sunlight.shadow.camera.top = 12;
   sunlight.shadow.camera.bottom = -12;
   scene.add(sunlight);
+  const sky = createNestSky(THREE, scene, scene.fog, hemisphere, sunlight, host.querySelector('[data-nest3d-time]'));
   const house = new THREE.Group();
   house.userData.labelOverlay = overlay;
   scene.add(house);
   const wallColor = wallpaper?.id === 'lavender-wallpaper' ? 0xd9cde4 : wallpaper?.id === 'sunny-wallpaper' ? 0xe8d5a7 : 0xeee7d8;
   const floorColors = wallpaper?.id === 'lavender-wallpaper' ? [0xded3e4, 0xe9dfee] : wallpaper?.id === 'sunny-wallpaper' ? [0xe8ddb9, 0xf0e4c4] : [0xd6c5a4, 0xe2d3b8];
+  // A small lawn, stepping-stone path, planters, and low-poly trees make the cutaway read as a home plot.
+  buildNest3DBox(THREE, house, [28, 0.16, 25], [0, -0.7, 0], 0x789668, { castShadow: false });
+  const yardProp = (size, position, color, options = {}) => buildNest3DBox(THREE, house, size, position, color, options);
+  const yardPlant = (x, z, leafColor) => {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.21, 1.55, 9), new THREE.MeshStandardMaterial({ color: 0x795b42, roughness: 0.92 }));
+    trunk.position.set(x, 0.08, z);
+    trunk.castShadow = true;
+    house.add(trunk);
+    [[0, 1.2, 0, 1.12], [-0.48, 1.85, 0.18, 0.86], [0.48, 1.78, -0.12, 0.82]].forEach(([dx, y, dz, radius]) => {
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 1), new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.9, flatShading: true }));
+      crown.position.set(x + dx, y, z + dz);
+      crown.castShadow = true;
+      crown.receiveShadow = true;
+      house.add(crown);
+    });
+  };
+  yardPlant(-11.2, -6.5, 0x668552);
+  yardPlant(11.2, -6.2, 0x75905a);
+  yardPlant(-11.0, 8.5, 0x718c57);
+  yardPlant(11.0, 8.5, 0x64824f);
+  [6.9, 7.9, 8.9, 9.9].forEach((z, index) => yardProp([1.65, 0.08, 0.82], [0, -0.58, z], index % 2 ? 0xc9c2b2 : 0xd4cbbb, { roughness: 0.95 }));
+  [-1, 1].forEach(side => {
+    yardProp([2.6, 0.22, 1.6], [side * 8.7, -0.54, 7.6], 0x705b48);
+    yardProp([2.42, 0.1, 1.42], [side * 8.7, -0.38, 7.6], 0x493f35);
+    for (let index = 0; index < 5; index += 1) {
+      const x = side * (7.8 + index * 0.43);
+      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.2, 9, 7), new THREE.MeshStandardMaterial({ color: [0xd9a3a7, 0xf0d28d, 0xc7b0dc][index % 3], roughness: 0.82 }));
+      flower.position.set(x, -0.02, 7.35 + (index % 2) * 0.42);
+      flower.castShadow = true;
+      house.add(flower);
+    }
+  });
   buildNest3DBox(THREE, house, [14.7, 0.55, 10.7], [0, -0.31, 0], 0x8c8173);
   const floorTexture = createNestFloorTexture(THREE);
   buildNest3DBox(THREE, house, [14.3, 0.18, 10.3], [0, 0.02, 0], 0xb79f7d, { castShadow: false });
@@ -2093,7 +2237,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
     roofVisible = false;
     roof.visible = false;
     target.y = 0.55;
-    cameraSpherical.set(22, 0.82, 0.68);
+    cameraSpherical.set(24, 0.82, 0.68);
     host.querySelector('[data-nest3d-roof]').textContent = '看房屋外觀';
     setCamera();
   };
@@ -2102,7 +2246,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
     roof.visible = roofVisible;
     event.currentTarget.textContent = roofVisible ? '回到室內' : '看房屋外觀';
     target.y = roofVisible ? 1.8 : 0.55;
-    cameraSpherical.radius = roofVisible ? 25 : 22;
+    cameraSpherical.radius = roofVisible ? 27 : 24;
     cameraSpherical.phi = roofVisible ? 1.06 : 0.82;
     setCamera();
   };
@@ -2138,9 +2282,11 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
     renderer.render(scene, camera);
   };
   animate();
+  const skyTimer = window.setInterval(sky.update, 60_000);
   state.nest3dCleanup = () => {
     disposed = true;
     cancelAnimationFrame(animationFrame);
+    window.clearInterval(skyTimer);
     resizeObserver.disconnect();
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointermove', onPointerMove);
@@ -2152,6 +2298,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
       if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
       else object.material?.dispose?.();
     });
+    sky.texture.dispose();
     renderer.dispose();
   };
 }
@@ -2206,8 +2353,7 @@ function renderJourney() {
     const selected = selectedDecor.has(item.id);
     return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
   }).join('');
-  const folders = [...state.folders].sort((a, b) => folderPath(a.id, state.folders).localeCompare(folderPath(b.id, state.folders), 'zh-Hant')).map(folder => `<button type="button" class="nest-folder-door" data-folder="${esc(folder.id)}"><span class="nest-folder-door-icon${folderIconClass(getFolderIconId(folder))}" aria-hidden="true">${folderIconForFolder(folder)}</span><span><strong>${esc(folder.name)}</strong><small>${esc(folderPath(folder.id, state.folders))}</small></span><span class="nest-folder-door-count">${countFolderContents(folder.id)}</span></button>`).join('');
-  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；拖曳畫面旋轉，滾輪調整遠近。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section><section class="nest-folders-panel"><div class="nest-section-heading"><div><span class="nest-kicker">FOLDER ROOMS</span><h3>資料夾房間</h3><p>點選資料夾門牌前往該分類；資料夾不會被當成家人。</p></div><span class="nest-unlock-count">${state.folders.length} 間</span></div><div class="nest-folder-doors">${folders || '<p class="nest-empty-folders">目前還沒有資料夾房間。</p>'}</div><button type="button" class="secondary-button nest-browse-all" data-view="all">瀏覽所有收藏　↗</button></section></section>`;
+  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；天空依裝置當地時間變化。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋與庭院場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section></section>`;
   renderNest3D(members, selectedDecor, wallpaper);
   $('#contentArea').querySelector('[data-nest-refresh]')?.addEventListener('click', () => {
     state.nestVisitToken += 1;
