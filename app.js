@@ -1574,6 +1574,13 @@ function foldersForQuery() {
 }
 
 const NEST_DECOR_STORAGE_KEY = 'shiye-nest-decor-v1';
+const NEST_EXPANSION_STORAGE_KEY = 'shiye-nest-expansions-v1';
+const NEST_EXPANSIONS = [
+  { id: 'garden', threshold: 5, label: '花園', icon: '🌷', description: '在庭院開一小片花圃。' },
+  { id: 'patio', threshold: 15, label: '戶外餐區', icon: '🍽️', description: '加上一座露天桌椅平台。' },
+  { id: 'pool', threshold: 30, label: '游泳池', icon: '🏊', description: '在庭院後方擴建泳池。' },
+  { id: 'second-floor', threshold: 50, label: '二樓', icon: '🏠', description: '為小窩加上一層新空間。' }
+];
 const NEST_DECORATIONS = [
   { id: 'potted-plant', threshold: 1, label: '窗邊小盆栽', icon: '🪴', kind: 'furniture', room: 'living', x: 78, y: 50 },
   { id: 'reading-lamp', threshold: 5, label: '閱讀燈', icon: '🪔', kind: 'furniture', room: 'study', x: 22, y: 48 },
@@ -1610,6 +1617,24 @@ function nestDecorSelection() {
     const value = JSON.parse(localStorage.getItem(`${NEST_DECOR_STORAGE_KEY}-${state.user?.uid || 'guest'}`) || '[]');
     return Array.isArray(value) ? value.filter(id => NEST_DECORATIONS.some(item => item.id === id)) : [];
   } catch { return []; }
+}
+
+function nestExpansionSelection() {
+  try {
+    const value = JSON.parse(localStorage.getItem(`${NEST_EXPANSION_STORAGE_KEY}-${state.user?.uid || 'guest'}`) || '[]');
+    const unlockedIds = new Set(NEST_EXPANSIONS.filter(item => activeBookmarks().length >= item.threshold).map(item => item.id));
+    return Array.isArray(value) ? value.filter(id => NEST_EXPANSIONS.some(item => item.id === id) && unlockedIds.has(id)) : [];
+  } catch { return []; }
+}
+
+function toggleNestExpansion(id) {
+  const item = NEST_EXPANSIONS.find(candidate => candidate.id === id);
+  if (!item || activeBookmarks().length < item.threshold) return;
+  const selected = new Set(nestExpansionSelection());
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  try { localStorage.setItem(`${NEST_EXPANSION_STORAGE_KEY}-${state.user?.uid || 'guest'}`, JSON.stringify([...selected])); }
+  catch { toast('無法在此瀏覽器儲存小窩擴建。', 'error'); }
 }
 
 function toggleNestDecoration(id) {
@@ -1682,7 +1707,7 @@ function loadNestThree() {
 
 function buildNest3DBox(THREE, parent, size, position, color, options = {}) {
   const geometry = new THREE.BoxGeometry(size[0], size[1], size[2]);
-  const material = new THREE.MeshStandardMaterial({ color, map: options.map || null, roughness: options.roughness ?? 0.82, metalness: options.metalness ?? 0 });
+  const material = new THREE.MeshStandardMaterial({ color, map: options.map || null, roughness: options.roughness ?? 0.82, metalness: options.metalness ?? 0, transparent: options.transparent ?? false, opacity: options.opacity ?? 1 });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(position[0], position[1], position[2]);
   mesh.castShadow = options.castShadow !== false;
@@ -1957,7 +1982,7 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
   return { person, label, bubble, leftLeg, rightLeg, leftArm, rightArm, item };
 }
 
-async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs = []) {
+async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs = [], selectedExpansions = new Set()) {
   const host = $('#nest3dScene');
   if (!host) return;
   host.innerHTML = '<div class="nest3d-loading">正在準備小窩 3D 場景…</div>';
@@ -2035,7 +2060,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   yardPlant(-11.0, 8.5, 0x718c57);
   yardPlant(11.0, 8.5, 0x64824f);
   [6.9, 7.9, 8.9, 9.9].forEach((z, index) => yardProp([1.65, 0.08, 0.82], [0, -0.58, z], index % 2 ? 0xc9c2b2 : 0xd4cbbb, { roughness: 0.95 }));
-  [-1, 1].forEach(side => {
+  if (selectedExpansions.has('garden')) [-1, 1].forEach(side => {
     yardProp([2.6, 0.22, 1.6], [side * 8.7, -0.54, 7.6], 0x705b48);
     yardProp([2.42, 0.1, 1.42], [side * 8.7, -0.38, 7.6], 0x493f35);
     for (let index = 0; index < 5; index += 1) {
@@ -2186,6 +2211,53 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   }
   if (selectedDecor.has('soft-rug')) prop([3.0, 0.04, 2.1], [-4.25, 0.18, 1.96], 0xd3a896, { castShadow: false });
 
+  if (selectedExpansions.has('patio')) {
+    yardProp([4.8, 0.16, 4.8], [9.45, -0.55, 0], 0xb99c79);
+    yardProp([1.8, 0.18, 1.45], [9.45, 0.04, 0], 0xc49a70);
+    [[7.45, -2.1], [11.45, -2.1], [7.45, 2.1], [11.45, 2.1]].forEach(([x, z]) => yardProp([0.14, 2.5, 0.14], [x, 1.25, z], 0x8f7052));
+    yardProp([4.2, 0.16, 0.18], [9.45, 2.48, -2.1], 0x8f7052);
+    yardProp([4.2, 0.16, 0.18], [9.45, 2.48, 2.1], 0x8f7052);
+    yardProp([0.18, 0.16, 4.2], [7.45, 2.48, 0], 0x8f7052);
+    yardProp([0.18, 0.16, 4.2], [11.45, 2.48, 0], 0x8f7052);
+    [-0.62, 0.62].forEach(x => [-0.45, 0.45].forEach(z => yardProp([0.09, 0.68, 0.09], [9.45 + x, 0.39, z], 0x806448)));
+    yardProp([1.85, 0.16, 1.3], [9.45, 0.78, 0], 0x9b7956);
+    [-1.25, 1.25].forEach(x => {
+      yardProp([0.72, 0.12, 0.72], [9.45 + x, 0.28, 0], 0x7b9387);
+      yardProp([0.72, 0.9, 0.12], [9.45 + x, 0.72, -0.34], 0x7b9387);
+    });
+  }
+  if (selectedExpansions.has('pool')) {
+    yardProp([6.3, 0.18, 4.5], [0, -0.54, -9.0], 0xe0d8c7);
+    yardProp([5.72, 0.08, 3.92], [0, -0.42, -9.0], 0x58aebc, { roughness: 0.24, metalness: 0.08, transparent: true, opacity: 0.88 });
+    yardProp([5.85, 0.12, 0.16], [0, -0.35, -11.0], 0xeee5d5);
+    yardProp([5.85, 0.12, 0.16], [0, -0.35, -7.0], 0xeee5d5);
+    yardProp([0.16, 0.12, 3.85], [-2.9, -0.35, -9.0], 0xeee5d5);
+    yardProp([0.16, 0.12, 3.85], [2.9, -0.35, -9.0], 0xeee5d5);
+    cylinderProp(0.045, 0.045, 1.25, [3.15, 0.0, -9.0], 0xa8a9a2, 10);
+    cylinderProp(0.045, 0.045, 1.25, [3.48, 0.0, -9.0], 0xa8a9a2, 10);
+    yardProp([0.45, 0.08, 0.18], [3.32, 0.61, -9.0], 0xa8a9a2);
+  }
+  if (selectedExpansions.has('second-floor')) {
+    prop([14.1, 0.22, 2.85], [0, 3.65, -3.6], 0xc8b493);
+    prop([9.15, 0.22, 2.15], [-2.475, 3.65, -1.075], 0xc8b493);
+    prop([3.55, 0.22, 2.15], [5.225, 3.65, -1.075], 0xc8b493);
+    prop([14.1, 3.0, 0.2], [0, 5.25, -5.02], wallColor);
+    prop([0.2, 3.0, 5.0], [-7.0, 5.25, -2.55], wallColor);
+    prop([0.2, 3.0, 5.0], [7.0, 5.25, -2.55], wallColor);
+    prop([0.16, 2.3, 2.0], [0, 4.9, -1.05], 0xe3d8c8);
+    nest3DWindow(THREE, house, -3.7, 5.45, -4.88, 'back');
+    nest3DWindow(THREE, house, 3.7, 5.45, -4.88, 'back');
+    // A compact stair run along the right wall connects the two levels.
+    for (let step = 0; step < 10; step += 1) {
+      const height = 0.35 + step * 0.36;
+      prop([0.9, height, 0.42], [2.75, height / 2, 1.55 - step * 0.38], 0x9c7c5d);
+    }
+    prop([2.8, 0.34, 2.15], [-4.0, 3.95, -2.6], 0x8398a5);
+    prop([2.65, 0.2, 1.95], [-4.0, 4.2, -2.6], 0xe7e2d5);
+    prop([1.9, 0.16, 0.8], [3.9, 4.12, -3.8], 0xb8875f);
+    prop([0.8, 0.55, 0.08], [3.9, 4.48, -4.1], 0x55555a);
+  }
+
   const personRecords = [];
   const clickTargets = [];
   const peopleById = new Map();
@@ -2294,7 +2366,6 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   canvas.addEventListener('wheel', onWheel, { passive: false });
   host.querySelector('[data-nest3d-reset]').addEventListener('click', onReset);
   host.querySelector('[data-nest3d-roof]').addEventListener('click', onRoof);
-  const conversationCards = [...host.closest('.nest-page').querySelectorAll('.nest-conversation')];
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   let activePairIndex = -1;
   let displayedPairIndex = -2;
@@ -2308,7 +2379,6 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
         activePairIndex = (activePairIndex + 1) % conversationPairs.length;
         nextChatChangeAt = now + 7200;
       }
-      conversationCards.forEach((card, index) => card.classList.toggle('is-talking', index === activePairIndex));
     }
     const pair = conversationPairs[activePairIndex];
     const participants = pair ? [peopleById.get(pair.firstId), peopleById.get(pair.secondId)].filter(Boolean) : [];
@@ -2432,8 +2502,8 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   };
 }
 
-function nestConversationMarkup(members, onPair = () => {}) {
-  const conversations = [];
+function nestConversationPairs(members) {
+  const pairs = [];
   const folderLines = [
     (name) => [`欸，你也住「${name}」喔？難怪看你眼熟。`, '常在同個資料夾出沒，當然是鄰居啦。'],
     (name) => [`「${name}」最近又多了幾個新鄰居。`, '快帶我去看看是哪幾位！'],
@@ -2464,13 +2534,11 @@ function nestConversationMarkup(members, onPair = () => {}) {
       const dialogueKey = `${dateKey}:${first.id}:${second.id}:${context}`;
       const dialogueHash = Array.from(dialogueKey).reduce((value, character) => (Math.imul(value, 31) + character.codePointAt(0)) | 0, 0);
       const [firstLine, secondLine] = dialogueSet[Math.abs(dialogueHash) % dialogueSet.length](sameFolder ? sameFolder.name : sharedTag);
-      const pairIndex = conversations.length;
-      onPair({ firstId: first.id, secondId: second.id, firstLine, secondLine });
-      conversations.push(`<article class="nest-conversation" data-conversation-index="${pairIndex}"><span class="nest-conversation-context">${esc(context)}</span><div class="nest-dialogue"><p><strong>${esc(first.title)}</strong><span>${esc(firstLine)}</span></p><p><strong>${esc(second.title)}</strong><span>${esc(secondLine)}</span></p></div></article>`);
-      if (conversations.length >= 2) return conversations.join('');
+      pairs.push({ firstId: first.id, secondId: second.id, firstLine, secondLine });
+      if (pairs.length >= 2) return pairs;
     }
   }
-  return conversations.length ? conversations.join('') : '<p class="nest-no-conversation">今天來訪的家人各自在房間裡休息；等到同資料夾或有共同標籤的家人碰面，這裡就會出現他們的閒聊。</p>';
+  return pairs;
 }
 
 function renderJourney() {
@@ -2485,23 +2553,33 @@ function renderJourney() {
   }
   const members = state.nestSceneBookmarkIds.map(id => bookmarks.find(item => item.id === id)).filter(Boolean);
   const selectedDecor = new Set(nestDecorSelection());
+  const selectedExpansions = new Set(nestExpansionSelection());
   const unlockedDecor = NEST_DECORATIONS.filter(item => bookmarks.length >= item.threshold);
+  const unlockedExpansions = NEST_EXPANSIONS.filter(item => bookmarks.length >= item.threshold);
   const wallpaper = unlockedDecor.find(item => item.kind === 'wallpaper' && selectedDecor.has(item.id));
-  const conversationPairs = [];
-  const conversations = nestConversationMarkup(members, pair => conversationPairs.push(pair));
+  const conversationPairs = nestConversationPairs(members);
+  const expansionOptions = NEST_EXPANSIONS.map(item => {
+    const unlocked = bookmarks.length >= item.threshold;
+    const selected = selectedExpansions.has(item.id);
+    return `<button type="button" class="nest-expansion-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-expansion="${item.id}" title="${esc(item.description)}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-expansion-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已擴建 · 點擊移除' : '已解鎖 · 點擊擴建' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
+  }).join('');
   const decorOptions = NEST_DECORATIONS.map(item => {
     const unlocked = bookmarks.length >= item.threshold;
     const selected = selectedDecor.has(item.id);
     return `<button type="button" class="nest-decor-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}" data-nest-decor="${item.id}" ${unlocked ? `aria-pressed="${selected}"` : 'disabled'}><span class="nest-decor-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span><span><strong>${item.label}</strong><small>${unlocked ? selected ? '已布置 · 點擊收起' : '已解鎖 · 點擊布置' : `收藏 ${item.threshold} 個解鎖`}</small></span></button>`;
   }).join('');
-  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；天空依裝置當地時間變化。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋與庭院場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-conversation-panel"><div class="nest-conversation-heading"><div><span class="nest-kicker">LITTLE CHATS</span><h3>家人們的閒聊</h3><p>依照同一資料夾或共同標籤，為今天來訪的網頁配對情境對話。</p></div><span class="nest-chat-count">${members.length} 位來訪</span></div><div class="nest-conversation-list">${conversations}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>布置小窩</h3><p>收藏越多，就能解鎖更多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">布置選擇只儲存在這部瀏覽器，不會新增 Firebase 資料。</small></section></section>`;
-  renderNest3D(members, selectedDecor, wallpaper, conversationPairs);
+  $('#contentArea').innerHTML = `<section class="nest-page"><div class="nest-page-heading"><div><span class="nest-kicker">MY WEB HOME</span><h2>小窩今天有 ${members.length} 位家人來串門。</h2><p>家人會隨機出現在 3D 小窩裡；天空依裝置當地時間變化。</p></div><div class="nest-page-actions"><button type="button" class="secondary-button nest-refresh-visitors" data-nest-refresh>換一批家人</button><button type="button" class="nest-back-home" data-view="home">← 回到首頁</button></div></div><section class="nest-diorama" aria-label="可旋轉的小窩 3D 房屋與庭院場景"><div class="nest3d-scene" id="nest3dScene"><div class="nest3d-loading">正在準備小窩 3D 場景…</div></div></section><section class="nest-expansion-panel nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">GROW YOUR HOME</span><h3>房屋擴建</h3><p>收藏達到條件後，解鎖更多生活空間；點擊已解鎖的區域即可擴建。</p></div><span class="nest-unlock-count">已擴建 ${selectedExpansions.size} / ${unlockedExpansions.length}</span></div><div class="nest-expansion-grid">${expansionOptions}</div></section><section class="nest-decor-panel"><div class="nest-section-heading"><div><span class="nest-kicker">MAKE IT YOURS</span><h3>家具與裝飾</h3><p>收藏越多，可解鎖越多家具與壁紙。</p></div><span class="nest-unlock-count">已解鎖 ${unlockedDecor.length} / ${NEST_DECORATIONS.length}</span></div><div class="nest-decor-grid">${decorOptions}</div><small class="nest-local-note">擴建與布置選擇僅儲存在此瀏覽器，不會新增 Firebase 資料。</small></section></section>`;
+  renderNest3D(members, selectedDecor, wallpaper, conversationPairs, selectedExpansions);
   $('#contentArea').querySelector('[data-nest-refresh]')?.addEventListener('click', () => {
     state.nestVisitToken += 1;
     renderJourney();
   });
   $('#contentArea').querySelectorAll('[data-nest-decor]').forEach(button => button.addEventListener('click', () => {
     toggleNestDecoration(button.dataset.nestDecor);
+    renderJourney();
+  }));
+  $('#contentArea').querySelectorAll('[data-nest-expansion]').forEach(button => button.addEventListener('click', () => {
+    toggleNestExpansion(button.dataset.nestExpansion);
     renderJourney();
   }));
 }
