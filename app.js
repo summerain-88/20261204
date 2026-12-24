@@ -1605,29 +1605,29 @@ const NEST_ROOM_WORLD_POSITIONS = {
   dining: { x: 0, z: 0 }
 };
 const NEST_ROOM_WALK_PATHS = {
-  living: [{ x: -6.35, z: 0.3 }, { x: -2.15, z: 0.3 }, { x: -6.35, z: 2.25 }, { x: -2.05, z: 2.2 }, { x: -6.3, z: 4.5 }, { x: -2.0, z: 4.45 }, { x: -4.35, z: 2.7, activity: 'sit' }],
-  kitchen: [{ x: 2.35, z: 0.35 }, { x: 5.0, z: 0.35 }, { x: 2.35, z: 2.6 }, { x: 5.05, z: 2.55 }, { x: 6.6, z: 1.25 }, { x: 4.05, z: 3.1, activity: 'cook' }],
-  bedroom: [{ x: -6.55, z: -4.3 }, { x: -1.95, z: -4.35 }, { x: -6.55, z: -2.0 }, { x: -1.85, z: -0.55 }, { x: -6.5, z: -0.55 }, { x: -4.1, z: -2.2, activity: 'sleep' }],
-  study: [{ x: 2.05, z: -4.35 }, { x: 6.6, z: -4.35 }, { x: 2.0, z: -1.15 }, { x: 6.6, z: -1.1 }, { x: 2.0, z: -2.15 }, { x: 4.25, z: -2.3, activity: 'sit' }],
-  dining: [{ x: -2.65, z: -2.15 }, { x: 2.65, z: -2.15 }, { x: -2.65, z: 2.15 }, { x: 2.65, z: 2.15 }, { x: 0, z: 2.3 }, { x: 0, z: 1.25, activity: 'sit' }],
-  garden: [{ x: -9.6, z: 6.2 }, { x: -7.8, z: 8.2 }, { x: -8.65, z: 6.8, activity: 'garden' }, { x: 9.6, z: 6.2 }, { x: 7.8, z: 8.2 }, { x: 8.65, z: 6.8, activity: 'garden' }],
-  patio: [{ x: 8.0, z: -1.5 }, { x: 10.9, z: -1.3 }, { x: 8.2, z: 1.4 }, { x: 10.7, z: 1.3, activity: 'sit' }],
-  pool: [{ x: 0, z: -4.1, y: 0.06 }, { x: 0, z: -5.9, y: -0.34 }, { x: -2.4, z: -7.3, y: -0.34 }, { x: 2.4, z: -7.3, y: -0.34 }, { x: 0, z: -8.8, y: -0.34, activity: 'swim' }, { x: 0, z: -9.4, y: -0.34 }],
-  upstairs: [{ x: -5.4, z: -3.7, y: 3.78 }, { x: -2.2, z: -3.6, y: 3.78 }, { x: 3.6, z: -2.7, y: 3.78, activity: 'sit' }, { x: -4.0, z: -2.6, y: 3.78, activity: 'sleep' }]
+  living: [{ x: -4.35, z: 2.25 }, { x: -3.65, z: 2.25 }, { x: -3.65, z: -4.35 }, { x: -6.35, z: -4.35 }, { x: -6.35, z: -0.35 }, { x: -6.35, z: 2.25 }, { x: -4.35, z: 3.36, y: 0.48, activity: 'sit', facing: Math.PI }],
+  kitchen: [{ x: 4.05, z: 2.6 }, { x: 2.35, z: 2.6 }, { x: 2.35, z: 0.35 }, { x: 5.0, z: 0.35 }, { x: 6.82, z: 0.35 }, { x: 6.82, z: 2.9 }, { x: 4.05, z: 3.08, y: 0.06, activity: 'cook', facing: 0 }],
+  bedroom: [{ x: -4.1, z: -0.92 }, { x: -4.1, z: -2.2, y: 1.04, activity: 'sleep', facing: Math.PI / 2 }, { x: -4.1, z: -0.92 }, { x: -1.95, z: -0.55 }, { x: -1.85, z: -4.35 }, { x: -6.55, z: -4.3 }, { x: -6.55, z: -0.55 }],
+  study: [{ x: 4.25, z: -1.15 }, { x: 6.6, z: -1.15 }, { x: 6.6, z: -4.55 }, { x: 2.05, z: -4.55 }, { x: 2.0, z: -2.15 }, { x: 4.25, z: -2.3, y: 0.43, activity: 'read', facing: Math.PI }],
+  dining: [{ x: -2.65, z: -2.15 }, { x: 2.65, z: -2.15 }, { x: 2.65, z: 2.15 }, { x: -2.65, z: 2.15 }, { x: -2.65, z: -0.95 }, { x: -0.88, z: -0.98, y: 0.74, activity: 'eat', facing: 0 }],
+  garden: [{ x: -10.9, z: 5.9 }, { x: -10.9, z: 9.2 }, { x: 0, z: 9.2 }, { x: 10.9, z: 9.2 }, { x: 10.9, z: 5.9 }, { x: 10.62, z: 7.6, y: -0.035, activity: 'garden', facing: -Math.PI / 2 }, { x: 10.9, z: 9.2 }, { x: 0, z: 9.2 }, { x: -10.9, z: 9.2 }, { x: -10.9, z: 5.9 }, { x: -10.62, z: 7.6, y: -0.035, activity: 'garden', facing: Math.PI / 2 }],
+  patio: [{ x: 11.9, z: 0 }, { x: 11.9, z: 1.6 }, { x: 8.0, z: 1.6 }, { x: 8.0, z: -1.6 }, { x: 11.9, z: -1.6 }, { x: 10.7, z: 0, y: 0.1, activity: 'eat', facing: -Math.PI / 2 }],
+  pool: [{ x: 0, z: -4.1, y: 0.06 }, { x: 0, z: -5.9, y: -0.34 }, { x: -2.4, z: -7.3, y: -0.34 }, { x: 2.4, z: -7.3, y: -0.34 }, { x: 0, z: -8.8, y: -0.12, activity: 'swim' }, { x: 0, z: -9.4, y: -0.34 }],
+  upstairs: [{ x: -6.2, z: -1.2, y: 3.685 }, { x: -6.2, z: -4.6, y: 3.685 }, { x: -2.2, z: -4.6, y: 3.685 }, { x: 3.9, z: -4.6, y: 3.685 }, { x: 6.4, z: -1.15, y: 3.685 }, { x: 3.9, z: -2.75, y: 3.81, activity: 'read', facing: Math.PI }, { x: 6.4, z: -1.15, y: 3.685 }, { x: 6.4, z: 0.8, y: 3.685 }, { x: -2.0, z: -1.2, y: 3.685 }, { x: -6.2, z: -1.2, y: 3.685 }, { x: -4.0, z: -2.6, y: 4.62, activity: 'sleep', facing: Math.PI / 2 }, { x: -6.2, z: -1.2, y: 3.685 }]
 };
 
 const NEST_ACTIVITY_SPOTS = [
-  { id: 'living-sofa', label: '沙發 · 坐下休息', icon: '🛋️', activity: 'sit', position: { x: -4.35, y: 0.06, z: 2.7 } },
-  { id: 'kitchen-stove', label: '廚房 · 料理', icon: '🍳', activity: 'cook', position: { x: 4.05, y: 0.06, z: 3.1 } },
-  { id: 'bedroom-bed', label: '臥室 · 睡覺', icon: '🛏️', activity: 'sleep', position: { x: -4.1, y: 0.06, z: -2.2 } },
-  { id: 'study-chair', label: '書房 · 坐下閱讀', icon: '📖', activity: 'sit', position: { x: 4.25, y: 0.06, z: -2.3 } },
-  { id: 'dining-table', label: '餐桌 · 用餐', icon: '🍽️', activity: 'sit', position: { x: 0, y: 0.06, z: 1.25 } },
-  { id: 'garden-left', label: '花園 · 澆水', icon: '🌱', activity: 'garden', expansion: 'garden', position: { x: -8.65, y: 0.06, z: 6.8 } },
-  { id: 'garden-right', label: '花園 · 澆水', icon: '🌱', activity: 'garden', expansion: 'garden', position: { x: 8.65, y: 0.06, z: 6.8 } },
-  { id: 'patio-table', label: '戶外餐桌 · 用餐', icon: '🥣', activity: 'sit', expansion: 'patio', position: { x: 10.7, y: 0.06, z: 1.3 } },
-  { id: 'pool-water', label: '游泳池 · 游泳', icon: '🏊', activity: 'swim', expansion: 'pool', position: { x: 0, y: -0.34, z: -8.8 } },
-  { id: 'upstairs-study', label: '二樓 · 閱讀', icon: '📚', activity: 'sit', expansion: 'second-floor', position: { x: 3.6, y: 3.78, z: -2.7 } },
-  { id: 'upstairs-bed', label: '二樓 · 睡覺', icon: '🛏️', activity: 'sleep', expansion: 'second-floor', position: { x: -4.0, y: 3.78, z: -2.6 } }
+  { id: 'living-sofa', label: '沙發 · 坐下休息', icon: '🛋️', activity: 'sit', facing: Math.PI, position: { x: -4.35, y: 0.48, z: 3.36 } },
+  { id: 'kitchen-stove', label: '廚房 · 料理', icon: '🍳', activity: 'cook', facing: 0, position: { x: 4.05, y: 0.06, z: 3.08 } },
+  { id: 'bedroom-bed', label: '臥室 · 睡覺', icon: '🛏️', activity: 'sleep', facing: Math.PI / 2, position: { x: -4.1, y: 1.04, z: -2.2 } },
+  { id: 'study-chair', label: '書房 · 坐下閱讀', icon: '📖', activity: 'read', facing: Math.PI, position: { x: 4.25, y: 0.43, z: -2.3 } },
+  { id: 'dining-table', label: '餐桌 · 用餐', icon: '🍽️', activity: 'eat', facing: 0, position: { x: -0.88, y: 0.74, z: -0.98 } },
+  { id: 'garden-left', label: '花園 · 澆水', icon: '🌱', activity: 'garden', facing: Math.PI / 2, expansion: 'garden', position: { x: -10.62, y: -0.035, z: 7.6 } },
+  { id: 'garden-right', label: '花園 · 澆水', icon: '🌱', activity: 'garden', facing: -Math.PI / 2, expansion: 'garden', position: { x: 10.62, y: -0.035, z: 7.6 } },
+  { id: 'patio-table', label: '戶外餐桌 · 用餐', icon: '🥣', activity: 'eat', facing: -Math.PI / 2, expansion: 'patio', position: { x: 10.7, y: 0.1, z: 0 } },
+  { id: 'pool-water', label: '游泳池 · 游泳', icon: '🏊', activity: 'swim', facing: 0, expansion: 'pool', position: { x: 0, y: -0.12, z: -8.8 } },
+  { id: 'upstairs-study', label: '二樓 · 閱讀', icon: '📚', activity: 'read', facing: Math.PI, expansion: 'second-floor', position: { x: 3.9, y: 3.81, z: -2.75 } },
+  { id: 'upstairs-bed', label: '二樓 · 睡覺', icon: '🛏️', activity: 'sleep', facing: Math.PI / 2, expansion: 'second-floor', position: { x: -4.0, y: 4.62, z: -2.6 } }
 ];
 
 const NEST_EXPANSION_VISITOR_SLOTS = {
@@ -1644,8 +1644,8 @@ const NEST_EXPANSION_VISITOR_SLOTS = {
     { room: 'pool', x: 1.1, y: -9.2 }
   ],
   'second-floor': [
-    { room: 'upstairs', x: -4.0, y: -2.6, floorY: 3.78 },
-    { room: 'upstairs', x: 3.6, y: -2.7, floorY: 3.78 }
+    { room: 'upstairs', x: -4.0, y: -2.6, floorY: 3.685 },
+    { room: 'upstairs', x: 3.6, y: -2.7, floorY: 3.685 }
   ]
 };
 
@@ -2007,6 +2007,87 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
   const rightLeg = makeLimb(0.13, 0.42, 0x555565, 0.45, 0.12);
   const leftArm = makeLimb(-0.3, 0.93, skin, 0.42, 0.085);
   const rightArm = makeLimb(0.3, 0.93, skin, 0.42, 0.085);
+  const wateringCan = new THREE.Group();
+  const canMaterial = new THREE.MeshStandardMaterial({ color: 0x6d9e9a, roughness: 0.58 });
+  const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.16, 10), canMaterial);
+  canBody.position.set(0, -0.42, 0.06);
+  wateringCan.add(canBody);
+  const canSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.2, 8), canMaterial);
+  canSpout.position.set(0, -0.38, 0.2);
+  canSpout.rotation.x = Math.PI / 3;
+  wateringCan.add(canSpout);
+  const canHandle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 12, Math.PI), canMaterial);
+  canHandle.position.set(0, -0.33, 0.015);
+  canHandle.rotation.z = Math.PI;
+  wateringCan.add(canHandle);
+  wateringCan.visible = false;
+  rightArm.add(wateringCan);
+  const cookingUtensil = new THREE.Group();
+  const spoonMaterial = new THREE.MeshStandardMaterial({ color: 0x9b7654, roughness: 0.72 });
+  const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.28, 7), spoonMaterial);
+  spoonHandle.position.set(0, -0.42, 0.08);
+  cookingUtensil.add(spoonHandle);
+  const spoonHead = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), spoonMaterial);
+  spoonHead.position.set(0, -0.55, 0.08);
+  spoonHead.scale.set(0.75, 0.55, 1.4);
+  cookingUtensil.add(spoonHead);
+  cookingUtensil.visible = false;
+  rightArm.add(cookingUtensil);
+  const eatingUtensil = new THREE.Group();
+  const forkMaterial = new THREE.MeshStandardMaterial({ color: 0xc5cbd0, metalness: 0.62, roughness: 0.34 });
+  const forkHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.022, 0.25, 7), forkMaterial);
+  forkHandle.position.set(0, -0.4, 0.08);
+  eatingUtensil.add(forkHandle);
+  const forkHead = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), forkMaterial);
+  forkHead.position.set(0, -0.53, 0.08);
+  forkHead.scale.set(0.55, 1.1, 0.72);
+  eatingUtensil.add(forkHead);
+  eatingUtensil.visible = false;
+  rightArm.add(eatingUtensil);
+  const cookingSteam = new THREE.Group();
+  [0, 1, 2].forEach(index => {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 7), new THREE.MeshBasicMaterial({ color: 0xfff8e8, transparent: true, opacity: 0.58 }));
+    puff.position.set((index - 1) * 0.12, 0.08 + index * 0.1, 0);
+    puff.scale.set(0.78, 1.3, 0.78);
+    cookingSteam.add(puff);
+  });
+  cookingSteam.position.set(0, 1.25, 0.58);
+  cookingSteam.visible = false;
+  person.add(cookingSteam);
+  const wateringDrops = new THREE.Group();
+  const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x69c5df, emissive: 0x246c83, emissiveIntensity: 0.3, roughness: 0.28 });
+  [0, 1, 2, 3].forEach(index => {
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 7), waterMaterial);
+    drop.position.set((index % 2 ? 0.055 : -0.055), 0.12 - index * 0.07, 0.46 + index * 0.11);
+    drop.scale.set(0.8, 1.35, 0.8);
+    wateringDrops.add(drop);
+  });
+  wateringDrops.visible = false;
+  person.add(wateringDrops);
+  const readingBook = new THREE.Group();
+  const bookCover = new THREE.MeshStandardMaterial({ color: 0x9d6957, roughness: 0.8 });
+  const bookPages = new THREE.MeshStandardMaterial({ color: 0xf2e6ce, roughness: 0.92 });
+  const bookLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.24), bookPages);
+  bookLeft.position.set(-0.095, 0, 0);
+  readingBook.add(bookLeft);
+  const bookRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.24), bookPages);
+  bookRight.position.set(0.095, 0, 0);
+  readingBook.add(bookRight);
+  const bookSpine = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.055, 0.25), bookCover);
+  readingBook.add(bookSpine);
+  readingBook.position.set(0, 0.53, 0.31);
+  readingBook.visible = false;
+  person.add(readingBook);
+  const swimRipples = new THREE.Group();
+  const rippleMaterial = new THREE.MeshBasicMaterial({ color: 0xb6f2f0, transparent: true, opacity: 0.62, side: THREE.DoubleSide });
+  [0, 1, 2].forEach(index => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28 + index * 0.12, 0.018, 6, 24), rippleMaterial.clone());
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set((index - 1) * 0.36, 0, 0);
+    swimRipples.add(ring);
+  });
+  swimRipples.visible = false;
+  parent.add(swimRipples);
   const head = sphere(0.245, skin, [0, 1.27, 0]);
   const hair = sphere(0.25, [0x553f38, 0x3e3540, 0x534436, 0x4b3d35][tone], [0, 1.42, -0.035], [1.02, 0.58, 1.02]);
   sphere(0.03, 0x443d37, [-0.08, 1.29, 0.2], [0.8, 0.8, 0.45]);
@@ -2047,7 +2128,11 @@ function buildNest3DPerson(THREE, parent, item, roomPosition, onOpen) {
   bubble.setAttribute('role', 'status');
   bubble.setAttribute('aria-live', 'polite');
   overlay.append(bubble);
-  return { person, label, bubble, talkButton: null, leftLeg, rightLeg, leftArm, rightArm, torso, head, hair, item };
+  const activityBadge = document.createElement('span');
+  activityBadge.className = 'nest3d-activity-badge';
+  activityBadge.setAttribute('aria-hidden', 'true');
+  overlay.append(activityBadge);
+  return { person, label, bubble, activityBadge, talkButton: null, leftLeg, rightLeg, leftArm, rightArm, torso, head, hair, wateringCan, cookingUtensil, eatingUtensil, cookingSteam, wateringDrops, readingBook, swimRipples, item };
 }
 
 async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs = [], selectedExpansions = new Set(), visitorSlots = NEST_PERSON_SLOTS) {
@@ -2235,6 +2320,9 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   prop([0.88, 1.8, 0.82], [6.0, 1.02, 2.55], 0xe7e2d7);
   prop([0.92, 0.12, 0.88], [6.0, 1.98, 2.55], 0xc7bca9);
   [[3.45, 3.72], [3.88, 3.72], [3.45, 4.14], [3.88, 4.14]].forEach(([x, z]) => cylinderProp(0.14, 0.14, 0.035, [x, 1.07, z], 0x494a49, 18));
+  cylinderProp(0.22, 0.19, 0.2, [3.67, 1.2, 3.93], 0x8b7864, 16);
+  cylinderProp(0.22, 0.22, 0.04, [3.67, 1.32, 3.93], 0xd7cbb7, 16);
+  prop([0.46, 0.045, 0.075], [3.67, 1.2, 4.17], 0x8b7864);
   prop([0.9, 0.04, 0.56], [4.95, 1.06, 3.93], 0x96a8a2, { roughness: 0.35, metalness: 0.12 });
   prop([0.06, 0.18, 0.06], [4.95, 1.17, 3.66], 0x697c76, { roughness: 0.38, metalness: 0.15 });
   // Bedroom details: headboard, duvet fold and a low storage drawer.
@@ -2263,13 +2351,15 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   [-0.55, 0.02, 0.59].forEach((offset, index) => prop([0.46, 0.1, 0.28], [6.0, 0.45 + index * 0.45, -3.38], [0x728aa3, 0xc88771, 0x82996d][index]));
   // Dining table and chairs.
   prop([2.25, 0.2, 1.35], [0, 0.98, 0], 0xb78e63);
-  prop([0.15, 0.92, 0.15], [-0.88, 0.5, -0.48], 0x886546);
-  prop([0.15, 0.92, 0.15], [0.88, 0.5, -0.48], 0x886546);
-  prop([0.15, 0.92, 0.15], [-0.88, 0.5, 0.48], 0x886546);
-  prop([0.15, 0.92, 0.15], [0.88, 0.5, 0.48], 0x886546);
-  [[-0.88, -0.48], [0.88, -0.48], [-0.88, 0.48], [0.88, 0.48]].forEach(([x, z]) => {
-    prop([0.66, 0.08, 0.12], [x, 0.97, z * 2.1], 0x886546);
-    prop([0.66, 0.68, 0.12], [x, 1.32, z * 2.45], 0x9c7a5d);
+  [[-0.88, -1], [0.88, -1], [-0.88, 1], [0.88, 1]].forEach(([x, side]) => {
+    const chairZ = side * 0.98;
+    prop([0.7, 0.1, 0.7], [x, 0.93, chairZ], 0x9c7a5d);
+    [-0.25, 0.25].forEach(dx => [-0.25, 0.25].forEach(dz => prop([0.09, 0.88, 0.09], [x + dx, 0.46, chairZ + dz], 0x886546)));
+    prop([0.7, 0.72, 0.12], [x, 1.32, chairZ + side * 0.3], 0x9c7a5d);
+  });
+  [-0.5, 0.5].forEach(x => {
+    cylinderProp(0.2, 0.2, 0.035, [x, 1.1, 0], 0xf1eadb, 16);
+    cylinderProp(0.065, 0.055, 0.14, [x, 1.19, 0.34], 0xc6aa84, 12);
   });
   // Optional unlocked decorations.
   const addCylinder = (radiusTop, radiusBottom, height, position, color) => {
@@ -2383,6 +2473,8 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     prop([2.65, 0.2, 1.95], [-4.0, 4.2, -2.6], 0xe7e2d5);
     prop([1.9, 0.16, 0.8], [3.9, 4.12, -3.8], 0xb8875f);
     prop([0.8, 0.55, 0.08], [3.9, 4.48, -4.1], 0x55555a);
+    prop([0.86, 0.1, 0.68], [3.9, 4.0, -2.75], 0x7b9082);
+    [[3.58, -2.5], [4.22, -2.5], [3.58, -3.0], [4.22, -3.0]].forEach(([x, z]) => prop([0.07, 0.52, 0.07], [x, 3.74, z], 0x806448));
   }
 
   const personRecords = [];
@@ -2393,7 +2485,8 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     const slot = visitorSlots[state.nestSceneSlotIndexes[index]] || NEST_PERSON_SLOTS[index % NEST_PERSON_SLOTS.length];
     const route = NEST_ROOM_WALK_PATHS[slot.room] || NEST_ROOM_WALK_PATHS.dining;
     const hash = Array.from(String(item.id)).reduce((value, character) => (Math.imul(value, 31) + character.codePointAt(0)) | 0, 0);
-    const startIndex = Math.abs(hash) % route.length;
+    const walkableStartIndexes = route.map((point, pointIndex) => ({ point, pointIndex })).filter(entry => !entry.point.activity).map(entry => entry.pointIndex);
+    const startIndex = walkableStartIndexes[(Math.abs(hash) + state.nestSceneSlotIndexes[index]) % walkableStartIndexes.length];
     const routeStart = route[startIndex];
     const start = { x: routeStart.x, z: routeStart.z, y: slot.floorY ?? routeStart.y ?? 0.06 };
     const built = buildNest3DPerson(THREE, house, item, start);
@@ -2518,6 +2611,14 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     record.leftArm.rotation.x = record.rightArm.rotation.x = 0;
     record.leftArm.rotation.z = record.rightArm.rotation.z = 0;
     record.leftLeg.rotation.x = record.rightLeg.rotation.x = 0;
+    record.wateringCan.visible = false;
+    record.cookingUtensil.visible = false;
+    record.eatingUtensil.visible = false;
+    record.cookingSteam.visible = false;
+    record.wateringDrops.visible = false;
+    record.readingBook.visible = false;
+    record.swimRipples.visible = false;
+    record.activityBadge.style.display = 'none';
     record.label.classList.remove('is-open');
     record.label.setAttribute('aria-expanded', 'false');
     record.label.dataset.dragSuppressed = 'true';
@@ -2538,7 +2639,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
     record.activity = null;
     record.activityUntil = Infinity;
     record.nextMoveAt = Infinity;
-    record.person.rotation.y = Math.atan2(spot.position.x - from.x, spot.position.z - from.z);
+    record.person.rotation.y = spot.facing ?? Math.atan2(spot.position.x - from.x, spot.position.z - from.z);
   };
   const restorePersonAfterDrag = (record, origin) => {
     record.person.position.set(origin.x, origin.y, origin.z);
@@ -2681,6 +2782,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
   host.querySelector('[data-nest3d-roof]').addEventListener('click', onRoof);
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   let displayedPairIndex = -2;
+  const activityLabels = { sit: '🛋️ 休息中', read: '📖 閱讀中', eat: '🍽️ 用餐中', cook: '🍳 料理中', sleep: '💤 睡覺中', swim: '🏊 游泳中', garden: '💧 澆花中' };
   const updateSocialMoment = now => {
     const pair = conversationPairs[activePairIndex];
     const participants = pair ? [peopleById.get(pair.firstId), peopleById.get(pair.secondId)].filter(Boolean) : [];
@@ -2715,10 +2817,40 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
       record.rightArm.rotation.z = 0;
       record.leftLeg.rotation.x = 0;
       record.rightLeg.rotation.x = 0;
+      record.wateringCan.visible = false;
+      record.cookingUtensil.visible = false;
+      record.eatingUtensil.visible = false;
+      record.cookingSteam.visible = false;
+      record.wateringDrops.visible = false;
+      record.readingBook.visible = false;
+      record.swimRipples.visible = false;
+      record.activityBadge.style.display = 'none';
     };
     personRecords.filter(record => record.person).forEach((record, index) => {
       const isTalking = participants.includes(record);
       record.bubble.classList.toggle('active', isTalking);
+      record.wateringCan.visible = record.activity === 'garden' && !isTalking && !record.isDragging;
+      record.cookingUtensil.visible = record.activity === 'cook' && !isTalking && !record.isDragging;
+      record.eatingUtensil.visible = record.activity === 'eat' && !isTalking && !record.isDragging;
+      record.cookingSteam.visible = record.activity === 'cook' && !isTalking && !record.isDragging;
+      record.wateringDrops.visible = record.activity === 'garden' && !isTalking && !record.isDragging;
+      record.readingBook.visible = record.activity === 'read' && !isTalking && !record.isDragging;
+      record.swimRipples.visible = record.activity === 'swim' && !isTalking && !record.isDragging;
+      record.activityBadge.textContent = activityLabels[record.activity] || '';
+      record.activityBadge.style.display = record.activity && !isTalking && !record.isDragging ? '' : 'none';
+      if (record.cookingSteam.visible) record.cookingSteam.position.y = 1.2 + (Math.sin(now * 0.004 + record.phase) + 1) * 0.11;
+      if (record.wateringDrops.visible) record.wateringDrops.children.forEach((drop, dropIndex) => {
+        const phase = (now * 0.0014 + record.phase + dropIndex * 0.23) % 1;
+        drop.position.y = 0.1 - phase * 0.23;
+      });
+      if (record.swimRipples.visible) {
+        record.swimRipples.position.set(record.person.position.x, record.person.position.y - 0.14, record.person.position.z);
+        record.swimRipples.children.forEach((ring, ringIndex) => {
+          const wave = (now * 0.00065 + record.phase * 0.1 + ringIndex * 0.34) % 1;
+          ring.scale.setScalar(0.72 + wave * 0.48);
+          ring.material.opacity = 0.52 * (1 - wave * 0.58);
+        });
+      }
       if (reduceMotion) {
         if (record.motion?.manual) {
           record.person.position.set(record.motion.toX, record.motion.toY, record.motion.toZ);
@@ -2761,45 +2893,58 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
       if (record.isDragging) return;
       if (record.activity) {
         const sway = Math.sin(now * 0.004 + record.phase);
-        if (record.activity === 'sit') {
+        if (record.activity === 'sit' || record.activity === 'read') {
           record.torso.position.y = 0.55;
           record.head.position.y = 1.12;
           record.hair.position.y = 1.27;
           record.leftLeg.rotation.x = -0.88;
           record.rightLeg.rotation.x = -0.88;
-          record.leftArm.rotation.x = -0.42 + sway * 0.08;
-          record.rightArm.rotation.x = -0.42 - sway * 0.08;
+          record.leftArm.rotation.x = record.activity === 'read' ? -0.92 + sway * 0.09 : -0.42 + sway * 0.08;
+          record.rightArm.rotation.x = record.activity === 'read' ? -0.92 - sway * 0.09 : -0.42 - sway * 0.08;
+          record.person.position.y = record.floorY + Math.sin(now * 0.002 + record.phase) * 0.012;
+        } else if (record.activity === 'eat') {
+          record.torso.position.y = 0.55;
+          record.head.position.y = 1.1 + Math.sin(now * 0.004 + record.phase) * 0.035;
+          record.hair.position.y = 1.25 + Math.sin(now * 0.004 + record.phase) * 0.035;
+          record.leftLeg.rotation.x = -0.88;
+          record.rightLeg.rotation.x = -0.88;
+          record.leftArm.rotation.x = -0.3;
+          record.rightArm.rotation.x = -1.55 + Math.sin(now * 0.006 + record.phase) * 0.72;
           record.person.position.y = record.floorY + Math.sin(now * 0.002 + record.phase) * 0.012;
         } else if (record.activity === 'cook') {
           record.torso.position.y = 0.66;
           record.head.position.y = 1.22;
           record.hair.position.y = 1.37;
-          record.leftArm.rotation.x = -0.76 + sway * 0.18;
-          record.rightArm.rotation.x = -0.92 - sway * 0.18;
+          record.leftArm.rotation.x = -1.62 + sway * 0.18;
+          record.rightArm.rotation.x = -1.85 - sway * 0.24;
           record.leftArm.rotation.z = -0.12;
           record.rightArm.rotation.z = 0.12;
           record.person.position.y = record.floorY + Math.sin(now * 0.0025 + record.phase) * 0.018;
         } else if (record.activity === 'sleep') {
           record.person.rotation.z = Math.PI / 2;
-          record.person.position.y = record.floorY + 0.66 + Math.sin(now * 0.0016 + record.phase) * 0.018;
+          record.person.position.y = record.floorY + Math.sin(now * 0.0016 + record.phase) * 0.018;
           record.leftArm.rotation.x = 0.22;
           record.rightArm.rotation.x = -0.22;
           record.leftLeg.rotation.x = 0.08;
           record.rightLeg.rotation.x = -0.08;
         } else if (record.activity === 'swim') {
-          record.person.position.y = record.floorY + 0.25 + Math.sin(now * 0.005 + record.phase) * 0.055;
-          record.leftArm.rotation.z = -0.48 + sway * 0.36;
-          record.rightArm.rotation.z = 0.48 - sway * 0.36;
-          record.leftLeg.rotation.x = Math.sin(now * 0.008 + record.phase) * 0.28;
-          record.rightLeg.rotation.x = -Math.sin(now * 0.008 + record.phase) * 0.28;
+          record.person.rotation.z = Math.PI / 2;
+          record.person.position.y = record.floorY + Math.sin(now * 0.005 + record.phase) * 0.04;
+          record.leftArm.rotation.x = Math.sin(now * 0.006 + record.phase) * 1.0;
+          record.rightArm.rotation.x = Math.sin(now * 0.006 + record.phase + Math.PI) * 1.0;
+          record.leftArm.rotation.z = -0.28;
+          record.rightArm.rotation.z = 0.28;
+          record.leftLeg.rotation.x = Math.sin(now * 0.008 + record.phase) * 0.48;
+          record.rightLeg.rotation.x = -Math.sin(now * 0.008 + record.phase) * 0.48;
         } else if (record.activity === 'garden') {
           record.torso.position.y = 0.57;
-          record.head.position.y = 1.13;
-          record.hair.position.y = 1.28;
-          record.leftArm.rotation.x = -0.72 + sway * 0.22;
-          record.rightArm.rotation.x = -0.72 - sway * 0.22;
-          record.leftLeg.rotation.x = -0.34;
-          record.rightLeg.rotation.x = -0.34;
+          record.head.position.y = 1.12;
+          record.hair.position.y = 1.27;
+          record.leftArm.rotation.x = -0.5 + sway * 0.18;
+          record.rightArm.rotation.x = -1.35 + Math.sin(now * 0.006 + record.phase) * 0.58;
+          record.rightArm.rotation.z = -0.18 + Math.sin(now * 0.003 + record.phase) * 0.22;
+          record.leftLeg.rotation.x = -0.58;
+          record.rightLeg.rotation.x = -0.28;
           record.person.position.y = record.floorY + Math.sin(now * 0.002 + record.phase) * 0.012;
         }
         return;
@@ -2814,8 +2959,8 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
         const from = record.person.position;
         const destination = record.route[record.targetIndex];
         restoreStandingPose(record);
-        record.motion = { fromX: from.x, fromY: from.y, fromZ: from.z, toX: destination.x, toY: destination.y ?? record.floorY, toZ: destination.z, activity: destination.activity || null, startedAt: now, duration: 3300 + (index % 3) * 550 };
-        record.person.rotation.y = Math.atan2(destination.x - from.x, destination.z - from.z);
+        record.motion = { fromX: from.x, fromY: from.y, fromZ: from.z, toX: destination.x, toY: destination.y ?? record.floorY, toZ: destination.z, activity: destination.activity || null, startedAt: now, duration: 2700 + (index % 3) * 450 };
+        record.person.rotation.y = destination.facing ?? Math.atan2(destination.x - from.x, destination.z - from.z);
       }
       if (record.motion) {
         const motion = record.motion;
@@ -2836,7 +2981,7 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
           record.floorY = motion.toY;
           record.motion = null;
           record.activity = motion.activity;
-          record.activityUntil = motion.manual ? Infinity : now + 5200 + ((index * 613) % 4300);
+          record.activityUntil = motion.manual ? Infinity : now + 8500 + ((index * 613) % 6000);
           record.targetIndex = (record.targetIndex + 1) % record.route.length;
           record.nextMoveAt = motion.manual ? Infinity : record.activityUntil;
         }
@@ -2866,6 +3011,10 @@ async function renderNest3D(members, selectedDecor, wallpaper, conversationPairs
       record.bubble.style.left = `${left}px`;
       record.bubble.style.top = `${bubbleTop}px`;
       record.bubble.style.display = projected.z > 1 ? 'none' : '';
+      const activityPoint = record.person.position.clone().add(new THREE.Vector3(0, 0.32, 0)).project(camera);
+      record.activityBadge.style.left = `${Math.max(34, Math.min(width - 34, (activityPoint.x * 0.5 + 0.5) * width))}px`;
+      record.activityBadge.style.top = `${(-activityPoint.y * 0.5 + 0.5) * height}px`;
+      if (projected.z > 1 || isDraggingPerson || !record.activity) record.activityBadge.style.display = 'none';
       if (record.talkButton) {
         record.talkButton.style.left = `${bubbleLeft}px`;
         record.talkButton.style.top = `${bubbleTop}px`;
