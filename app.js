@@ -1675,13 +1675,89 @@ function loadNestThree() {
 
 function buildNest3DBox(THREE, parent, size, position, color, options = {}) {
   const geometry = new THREE.BoxGeometry(size[0], size[1], size[2]);
-  const material = new THREE.MeshStandardMaterial({ color, roughness: options.roughness ?? 0.82, metalness: options.metalness ?? 0 });
+  const material = new THREE.MeshStandardMaterial({ color, map: options.map || null, roughness: options.roughness ?? 0.82, metalness: options.metalness ?? 0 });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(position[0], position[1], position[2]);
   mesh.castShadow = options.castShadow !== false;
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+function createNestFloorTexture(THREE) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#c7a77e';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const plankColors = ['#d8bd98', '#cbaa82', '#e0c6a0', '#cfb18a', '#d4b791'];
+  const plankHeight = 64;
+  for (let row = 0; row < 8; row += 1) {
+    const offset = row % 2 ? -82 : 0;
+    for (let column = -1; column < 4; column += 1) {
+      const x = column * 170 + offset;
+      context.fillStyle = plankColors[(row + column + 12) % plankColors.length];
+      context.fillRect(x + 1, row * plankHeight + 1, 168, plankHeight - 2);
+      context.fillStyle = '#9a7655';
+      context.globalAlpha = 0.18;
+      context.fillRect(x, row * plankHeight, 1, plankHeight);
+      context.fillRect(x + 169, row * plankHeight, 1, plankHeight);
+      context.fillRect(x, row * plankHeight, 170, 1);
+      context.globalAlpha = 0.12;
+      for (let grain = 0; grain < 4; grain += 1) {
+        context.beginPath();
+        context.moveTo(x + 12, row * plankHeight + 10 + grain * 12);
+        context.bezierCurveTo(x + 58, row * plankHeight + 4 + grain * 12, x + 107, row * plankHeight + 17 + grain * 12, x + 154, row * plankHeight + 9 + grain * 12);
+        context.strokeStyle = '#805e43';
+        context.lineWidth = 1;
+        context.stroke();
+      }
+      context.globalAlpha = 1;
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1.5, 1.2);
+  return texture;
+}
+
+function buildNest3DRoof(THREE, parent) {
+  const roof = new THREE.Group();
+  roof.visible = false;
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x8d685d, roughness: 0.72 });
+  const panel = (side) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.22, 11.6), roofMaterial);
+    mesh.position.set(side * 3.5, 5.45, 0);
+    mesh.rotation.z = side * -0.42;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    roof.add(mesh);
+  };
+  panel(-1);
+  panel(1);
+  const gable = new THREE.Shape();
+  gable.moveTo(-7.05, 0);
+  gable.lineTo(7.05, 0);
+  gable.lineTo(0, 3.28);
+  gable.closePath();
+  const gableGeometry = new THREE.ShapeGeometry(gable);
+  const gableMaterial = new THREE.MeshStandardMaterial({ color: 0xe8ddc9, side: THREE.DoubleSide, roughness: 0.9 });
+  [-5.65, 5.65].forEach(z => {
+    const mesh = new THREE.Mesh(gableGeometry, gableMaterial);
+    mesh.position.set(0, 3.48, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    roof.add(mesh);
+  });
+  // Eaves and ridge make the silhouette read as a pitched roof from every side.
+  buildNest3DBox(THREE, roof, [0.28, 0.28, 11.9], [0, 7.16, 0], 0x76554b);
+  [-1, 1].forEach(side => buildNest3DBox(THREE, roof, [0.25, 0.3, 11.8], [side * 7.05, 3.9, 0], 0x76554b));
+  buildNest3DBox(THREE, roof, [14.1, 0.22, 0.28], [0, 3.84, 5.78], 0x76554b);
+  buildNest3DBox(THREE, roof, [14.1, 0.22, 0.28], [0, 3.84, -5.78], 0x76554b);
+  parent.add(roof);
+  return roof;
 }
 
 function nest3DWindow(THREE, parent, x, y, z, side = 'back') {
@@ -1760,7 +1836,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   }
   if (!host.isConnected || state.view !== 'journey') return;
 
-  host.innerHTML = '<div class="nest3d-overlay" aria-hidden="true"></div><div class="nest3d-canvas" role="img" aria-label="可旋轉的小窩 3D 房屋場景"></div><div class="nest3d-toolbar"><span>拖曳旋轉 · 滾輪縮放</span><button type="button" data-nest3d-reset>重設視角</button></div>';
+  host.innerHTML = '<div class="nest3d-overlay" aria-hidden="true"></div><div class="nest3d-canvas" role="img" aria-label="可旋轉的小窩 3D 房屋場景"></div><div class="nest3d-toolbar"><span>拖曳旋轉 · 滾輪縮放</span><div><button type="button" data-nest3d-roof>看房屋外觀</button><button type="button" data-nest3d-reset>重設視角</button></div></div>';
   const canvasHost = host.querySelector('.nest3d-canvas');
   const overlay = host.querySelector('.nest3d-overlay');
   const scene = new THREE.Scene();
@@ -1804,8 +1880,9 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   const wallColor = wallpaper?.id === 'lavender-wallpaper' ? 0xd9cde4 : wallpaper?.id === 'sunny-wallpaper' ? 0xe8d5a7 : 0xeee7d8;
   const floorColors = wallpaper?.id === 'lavender-wallpaper' ? [0xded3e4, 0xe9dfee] : wallpaper?.id === 'sunny-wallpaper' ? [0xe8ddb9, 0xf0e4c4] : [0xd6c5a4, 0xe2d3b8];
   buildNest3DBox(THREE, house, [14.7, 0.55, 10.7], [0, -0.31, 0], 0x8c8173);
+  const floorTexture = createNestFloorTexture(THREE);
   buildNest3DBox(THREE, house, [14.3, 0.18, 10.3], [0, 0.02, 0], 0xb79f7d, { castShadow: false });
-  const floorZone = (x, z, color) => buildNest3DBox(THREE, house, [6.9, 0.045, 4.85], [x, 0.132, z], color, { castShadow: false });
+  const floorZone = (x, z, color) => buildNest3DBox(THREE, house, [6.9, 0.045, 4.85], [x, 0.132, z], color, { castShadow: false, map: floorTexture });
   floorZone(-3.55, 2.55, floorColors[0]);
   floorZone(3.55, 2.55, floorColors[1]);
   floorZone(-3.55, -2.55, floorColors[1]);
@@ -1819,30 +1896,84 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   nest3DWindow(THREE, house, -3.7, 2.15, -4.93, 'back');
   nest3DWindow(THREE, house, 3.7, 2.15, -4.93, 'back');
   nest3DWindow(THREE, house, -7.02, 2.1, 1.9, 'side');
+  const roof = buildNest3DRoof(THREE, house);
+  // A small porch and open doorway give the cutaway a clear front entrance.
+  buildNest3DBox(THREE, house, [2.2, 0.2, 1.15], [0, -0.06, 5.55], 0xb99d78);
+  buildNest3DBox(THREE, house, [2.0, 0.12, 0.7], [0, -0.14, 6.1], 0xa38a6d);
+  buildNest3DBox(THREE, house, [1.34, 2.45, 0.18], [-0.42, 1.24, 4.98], 0x795c4d);
+  buildNest3DBox(THREE, house, [0.1, 2.28, 0.16], [-1.1, 1.24, 4.84], 0xe9ddc9);
+  buildNest3DBox(THREE, house, [0.1, 2.28, 0.16], [0.26, 1.24, 4.84], 0xe9ddc9);
+  buildNest3DBox(THREE, house, [1.45, 0.1, 0.16], [-0.42, 2.42, 4.84], 0xe9ddc9);
+  buildNest3DBox(THREE, house, [0.12, 0.3, 0.06], [0.06, 1.15, 4.72], 0xe1c178, { roughness: 0.35 });
+  // Painted skirting boards and door trim make the room shell feel architectural.
+  buildNest3DBox(THREE, house, [14.2, 0.2, 0.13], [0, 0.2, -4.94], 0xf3ecdf, { castShadow: false });
+  buildNest3DBox(THREE, house, [0.13, 0.2, 10.0], [-7.02, 0.2, 0], 0xf3ecdf, { castShadow: false });
+  buildNest3DBox(THREE, house, [0.13, 0.2, 10.0], [7.02, 0.2, 0], 0xf3ecdf, { castShadow: false });
+  [[-3.05, -3.02], [3.05, -3.02], [-3.05, 3.02], [3.05, 3.02]].forEach(([x, z]) => buildNest3DBox(THREE, house, [0.13, 0.16, 3.7], [x, 0.22, z], 0xf3ecdf, { castShadow: false }));
 
   const prop = (size, position, color, options = {}) => buildNest3DBox(THREE, house, size, position, color, options);
+  const roundProp = (radius, position, color, scale = [1, 1, 1]) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 14), new THREE.MeshStandardMaterial({ color, roughness: 0.82 }));
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.scale.set(scale[0], scale[1], scale[2]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    house.add(mesh);
+    return mesh;
+  };
+  const cylinderProp = (radiusTop, radiusBottom, height, position, color, segments = 16) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments), new THREE.MeshStandardMaterial({ color, roughness: 0.78 }));
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    house.add(mesh);
+    return mesh;
+  };
   // Living room sofa, cushions and coffee table.
   prop([2.8, 0.48, 0.92], [-4.35, 0.48, 3.55], 0x6c9184);
   prop([2.8, 0.88, 0.26], [-4.35, 0.98, 3.92], 0x789d8d);
   prop([0.27, 0.68, 0.9], [-5.62, 0.64, 3.55], 0x789d8d);
   prop([0.27, 0.68, 0.9], [-3.08, 0.64, 3.55], 0x789d8d);
+  roundProp(0.38, [-4.95, 0.78, 3.48], 0x9db4a7, [1, 0.34, 0.65]);
+  roundProp(0.38, [-3.78, 0.78, 3.48], 0xe2c5a5, [1, 0.34, 0.65]);
   prop([1.75, 0.12, 0.8], [-4.15, 0.52, 1.25], 0xb98d67);
   prop([0.12, 0.48, 0.12], [-4.85, 0.25, 1.52], 0x8d6b4d);
   prop([0.12, 0.48, 0.12], [-3.45, 0.25, 1.52], 0x8d6b4d);
+  cylinderProp(0.16, 0.2, 0.28, [-4.15, 0.75, 1.25], 0xf0e3cb);
+  cylinderProp(0.035, 0.035, 0.42, [-4.15, 1.1, 1.25], 0x718c72);
+  roundProp(0.19, [-4.15, 1.33, 1.25], 0x8ca977, [1, 0.85, 0.82]);
   // Kitchen counters and island.
   prop([4.5, 0.82, 0.8], [4.35, 0.52, 3.92], 0xd7c5a7);
   prop([4.65, 0.12, 0.92], [4.35, 0.98, 3.92], 0xf1e7d6);
   prop([2.0, 0.88, 0.8], [3.45, 0.52, 1.62], 0xb78e6d);
   prop([2.12, 0.12, 0.92], [3.45, 0.99, 1.62], 0xe9d4b6);
+  prop([0.88, 1.8, 0.82], [6.0, 1.02, 2.55], 0xe7e2d7);
+  prop([0.92, 0.12, 0.88], [6.0, 1.98, 2.55], 0xc7bca9);
+  [[3.45, 3.72], [3.88, 3.72], [3.45, 4.14], [3.88, 4.14]].forEach(([x, z]) => cylinderProp(0.14, 0.14, 0.035, [x, 1.07, z], 0x494a49, 18));
+  prop([0.9, 0.04, 0.56], [4.95, 1.06, 3.93], 0x96a8a2, { roughness: 0.35, metalness: 0.12 });
+  prop([0.06, 0.18, 0.06], [4.95, 1.17, 3.66], 0x697c76, { roughness: 0.38, metalness: 0.15 });
+  // Bedroom details: headboard, duvet fold and a low storage drawer.
+  prop([2.95, 1.1, 0.2], [-4.1, 0.82, -3.32], 0x806c82);
   // Bedroom bed, mattress, pillows and nightstand.
   prop([2.8, 0.38, 2.15], [-4.1, 0.3, -2.2], 0x9b82a7);
   prop([2.65, 0.23, 2.0], [-4.1, 0.6, -2.2], 0xe5dce9);
   prop([0.85, 0.14, 0.48], [-4.75, 0.79, -2.92], 0xfffbf4);
   prop([0.85, 0.14, 0.48], [-3.45, 0.79, -2.92], 0xfffbf4);
+  prop([2.65, 0.11, 0.8], [-4.1, 0.77, -1.58], 0xcbb9d3);
   prop([0.78, 0.65, 0.72], [-1.0, 0.36, -3.6], 0xb99170);
+  prop([0.82, 0.13, 0.76], [-1.0, 0.75, -3.6], 0xe3d2bb);
+  cylinderProp(0.12, 0.12, 0.24, [-1.0, 0.94, -3.6], 0xeee0c6);
+  roundProp(0.12, [-1.0, 1.12, -3.6], 0xf6df9f, [1, 0.5, 1]);
   // Study desk, chair and a small bookcase.
   prop([2.55, 0.18, 0.85], [4.25, 1.02, -3.7], 0xb8875f);
   prop([0.82, 0.58, 0.72], [4.25, 0.38, -2.3], 0x739087);
+  prop([0.08, 0.62, 0.08], [3.18, 0.63, -3.98], 0x806448);
+  prop([0.08, 0.62, 0.08], [5.32, 0.63, -3.98], 0x806448);
+  prop([0.08, 0.62, 0.08], [3.18, 0.63, -3.42], 0x806448);
+  prop([0.08, 0.62, 0.08], [5.32, 0.63, -3.42], 0x806448);
+  prop([0.82, 0.53, 0.08], [4.25, 1.38, -4.0], 0x544f4c);
+  prop([0.72, 0.42, 0.035], [4.25, 1.39, -3.94], 0xa7c6c3, { roughness: 0.3 });
+  prop([0.5, 0.035, 0.36], [3.55, 1.13, -3.55], 0xbfc3a3);
   prop([0.72, 1.8, 0.55], [6.0, 0.96, -3.7], 0x9a7458);
   [-0.55, 0.02, 0.59].forEach((offset, index) => prop([0.46, 0.1, 0.28], [6.0, 0.45 + index * 0.45, -3.38], [0x728aa3, 0xc88771, 0x82996d][index]));
   // Dining table and chairs.
@@ -1851,6 +1982,10 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   prop([0.15, 0.92, 0.15], [0.88, 0.5, -0.48], 0x886546);
   prop([0.15, 0.92, 0.15], [-0.88, 0.5, 0.48], 0x886546);
   prop([0.15, 0.92, 0.15], [0.88, 0.5, 0.48], 0x886546);
+  [[-0.88, -0.48], [0.88, -0.48], [-0.88, 0.48], [0.88, 0.48]].forEach(([x, z]) => {
+    prop([0.66, 0.08, 0.12], [x, 0.97, z * 2.1], 0x886546);
+    prop([0.66, 0.68, 0.12], [x, 1.32, z * 2.45], 0x9c7a5d);
+  });
   // Optional unlocked decorations.
   const addCylinder = (radiusTop, radiusBottom, height, position, color) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 12), new THREE.MeshStandardMaterial({ color, roughness: 0.84 }));
@@ -1906,6 +2041,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
+  let roofVisible = false;
   let pointerDown = null;
   let dragged = false;
   let animationFrame = 0;
@@ -1953,7 +2089,23 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
     cameraSpherical.radius = THREE.MathUtils.clamp(cameraSpherical.radius + event.deltaY * 0.012, 14, 31);
     setCamera();
   };
-  const onReset = () => { cameraSpherical.set(22, 0.82, 0.68); setCamera(); };
+  const onReset = () => {
+    roofVisible = false;
+    roof.visible = false;
+    target.y = 0.55;
+    cameraSpherical.set(22, 0.82, 0.68);
+    host.querySelector('[data-nest3d-roof]').textContent = '看房屋外觀';
+    setCamera();
+  };
+  const onRoof = event => {
+    roofVisible = !roofVisible;
+    roof.visible = roofVisible;
+    event.currentTarget.textContent = roofVisible ? '回到室內' : '看房屋外觀';
+    target.y = roofVisible ? 1.8 : 0.55;
+    cameraSpherical.radius = roofVisible ? 25 : 22;
+    cameraSpherical.phi = roofVisible ? 1.06 : 0.82;
+    setCamera();
+  };
   const canvas = renderer.domElement;
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
@@ -1961,6 +2113,7 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
   canvas.addEventListener('pointercancel', onPointerUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   host.querySelector('[data-nest3d-reset]').addEventListener('click', onReset);
+  host.querySelector('[data-nest3d-roof]').addEventListener('click', onRoof);
   const projectOverlay = () => {
     const width = canvasHost.clientWidth;
     const height = canvasHost.clientHeight;

@@ -1050,6 +1050,7 @@
 .nest3d-room-label{position:absolute;padding:3px 7px;border:1px solid #fff9;border-radius:5px;background:#fffdf0b8;color:#514c43;font-size:calc(8px * var(--font-scale, 1));font-weight:700;white-space:nowrap;text-shadow:0 1px 2px #fff;transform:translate(-50%,-50%);pointer-events:none}
 .nest3d-toolbar{position:absolute;z-index:3;right:10px;bottom:10px;left:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
 .nest3d-toolbar span,.nest3d-toolbar button{padding:5px 9px;border:1px solid #fff9;border-radius:99px;background:#fffdf0df;color:#665b4d;font-size:calc(8px * var(--font-scale, 1));box-shadow:0 2px 7px #493b2c16;backdrop-filter:blur(4px)}
+.nest3d-toolbar>div{display:flex;gap:6px;pointer-events:auto}
 .nest3d-toolbar button{pointer-events:auto;cursor:pointer}
 .nest3d-loading,.nest3d-error{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:8px;padding:22px;color:#6f665b;text-align:center;font-size:calc(10px * var(--font-scale, 1))}
 .nest3d-error strong{color:#594f44;font-size:calc(13px * var(--font-scale, 1))}
