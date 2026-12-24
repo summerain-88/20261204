@@ -1904,9 +1904,6 @@ async function renderNest3D(members, selectedDecor, wallpaper) {
     personRecords.push({ roomLabel: label, worldPosition: new THREE.Vector3(position.x, 2.95, position.z) });
   });
 
-  const center = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  center.visible = false;
-  scene.add(house, center);
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDown = null;
