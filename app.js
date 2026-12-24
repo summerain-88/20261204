@@ -1582,7 +1582,7 @@ const NEST_DECORATIONS = [
   { id: 'lavender-wallpaper', threshold: 25, label: '薰衣草壁紙', icon: '🪻', kind: 'wallpaper' },
   { id: 'sunny-wallpaper', threshold: 50, label: '晴日壁紙', icon: '☀️', kind: 'wallpaper' }
 ];
-const NEST_PERSON_SLOTS = [{ x: 27, y: 42 }, { x: 41, y: 31 }, { x: 54, y: 44 }, { x: 68, y: 31 }, { x: 34, y: 60 }, { x: 50, y: 62 }, { x: 64, y: 58 }, { x: 45, y: 49 }];
+const NEST_PERSON_SLOTS = [{ x: 27, y: 43 }, { x: 68, y: 43 }, { x: 34, y: 61 }, { x: 65, y: 61 }, { x: 49, y: 49 }];
 
 function nestDecorSelection() {
   try {
